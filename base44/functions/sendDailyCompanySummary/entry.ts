@@ -1,6 +1,7 @@
 import {sendCompanyEmail} from '../../shared/companyGraph.ts';
 import {isScheduledPlatformJob} from './scheduledPlatformJob.ts';
 import {loadReportWork} from '../../shared/reportWork.ts';
+import {acceptedRecipientKeys, isFatalTransportCode} from '../../shared/mailDeliveryPolicy.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 import { blackPointEmail } from './blackPointEmail.ts';
@@ -391,21 +392,36 @@ function personalSummaryEmail(dateLabel: string, user: any, items: string[], com
   return { subject, content, message };
 }
 
+async function recipientDeliveryKey(email:string){
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(email).toLowerCase())))).map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+
 async function sendPersonalizedManagementEmails(base44:any,deliveries:{to:string;subject:string;html:string}[],deliveryId:string){
     const db=base44.asServiceRole.entities;
     const sentRows=await db.AuditLog.filter({entity_type:'DailyCompanySummaryRecipient',entity_id:deliveryId},'-timestamp',5000);
-    const sentKeys=new Set((sentRows||[]).map(r=>String(r.after_value||'')));
-    let sentCount=0,failedCount=0,alreadySent=0;
+    // Only an accepted delivery counts as sent, so a recorded failure is retried
+    // on the next run and an accepted one is never sent twice.
+    const sentKeys=acceptedRecipientKeys(sentRows);
+    let sentCount=0,failedCount=0,alreadySent=0,errorMessage='',errorCode='',fatal=false;
+    const recordFailure=async(key:string,error:any)=>{
+      const code=String(error?.code||'graph_error'),message=String(error?.message||error).slice(0,400);
+      if(!errorMessage){errorMessage=message;errorCode=code;}
+      await db.AuditLog.create({entity_type:'DailyCompanySummaryRecipient',entity_id:deliveryId,action:'update',actor_id:'system',actor_name:'Daily summary scheduler',field_changed:'email_delivery',after_value:JSON.stringify({recipient:key,code,error:message}),timestamp:new Date().toISOString(),description:'Graph rejected daily summary: '+message}).catch(()=>null);
+      if(isFatalTransportCode(code))fatal=true;
+    };
     for(const delivery of deliveries){
-      const key=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(delivery.to.toLowerCase())))).map(v=>v.toString(16).padStart(2,'0')).join('');
+      const key=await recipientDeliveryKey(delivery.to);
       if(sentKeys.has(key)){alreadySent++;continue;}
+      // A missing permission or credential fails identically for everyone; stop
+      // instead of repeating the same refusal for every recipient.
+      if(fatal){failedCount++;continue;}
       try{
         await sendCompanyEmail({to:delivery.to,subject:delivery.subject,body:delivery.html,html:true,from:MANAGEMENT_MAILBOX});
         await db.AuditLog.create({entity_type:'DailyCompanySummaryRecipient',entity_id:deliveryId,action:'create',actor_id:'system',actor_name:'Daily summary scheduler',after_value:key,timestamp:new Date().toISOString(),description:'Graph accepted daily summary'});
         sentKeys.add(key);sentCount++;
-      }catch(error){failedCount++;console.warn('Daily summary delivery failed',String(error?.message||error).slice(0,200));}
+      }catch(error){failedCount++;await recordFailure(key,error);}
     }
-    return {sent:sentCount+alreadySent>0,sender:MANAGEMENT_MAILBOX,total:deliveries.length,sentCount,failedCount,alreadySent};
+    return {sent:sentCount+alreadySent>0,sender:MANAGEMENT_MAILBOX,total:deliveries.length,sentCount,failedCount,alreadySent,error:errorMessage,errorCode};
 }
 
 // Creates one Notification per recipient using a PER-USER title/message
@@ -734,7 +750,8 @@ Your personnel certification file: DCJS core ${activeCertificationExpiry(user,'d
         notifications_created: notificationsCreated,
         email_sent: Boolean(emailResult.sent),
         email_sender: emailResult.sender || '',
-        email_error: emailError,
+        email_error: emailError || emailResult.error || '',
+        email_error_code: emailResult.errorCode || '',
         email_transport: 'microsoft_graph_application',
         // Internal record only -- never included in any recipient-facing
         // email or notification.
@@ -763,7 +780,8 @@ Your personnel certification file: DCJS core ${activeCertificationExpiry(user,'d
       notifications_created: notificationsCreated,
       email_sent: Boolean(emailResult.sent),
       email_sender: emailResult.sender || '',
-      email_error: emailError,
+      email_error: emailError || emailResult.error || '',
+      email_error_code: emailResult.errorCode || '',
       email_transport: 'microsoft_graph_application',
       in_app_delivered: notificationsCreated > 0,
     }, status==='completed'?200:503);

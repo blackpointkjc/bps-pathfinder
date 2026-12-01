@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {transform} from 'esbuild';
+import {build, transform} from 'esbuild';
 const originalFetch=globalThis.fetch;
 globalThis.Deno={env:{get:name=>({IA_GRAPH_CLIENT_ID:'unit-app',IA_GRAPH_CLIENT_SECRET:'unit-secret'}[name]||'')},serve:handler=>{globalThis.__registeredHandler=handler;}};
 let posts=[],grants=[],roles=['Mail.Send'];
@@ -9,7 +9,8 @@ globalThis.fetch=async(url,options={})=>{
  if(String(url).endsWith('/sendMail')){posts.push({url:String(url),payload:JSON.parse(options.body)});return new Response(null,{status:202});}
  throw Error('No network is allowed in this unit test');
 };
-const loadGraph=async()=>{const out=await transform(fs.readFileSync('base44/shared/companyGraph.ts','utf8'),{loader:'ts',format:'esm'});return import('data:text/javascript;base64,'+Buffer.from(out.code).toString('base64')+'#'+Math.random());};
+// Bundle so the module's own relative imports resolve exactly as they do at runtime.
+const loadGraph=async()=>{const out=await build({entryPoints:['base44/shared/companyGraph.ts'],bundle:true,write:false,format:'esm',platform:'neutral'});return import('data:text/javascript;base64,'+Buffer.from(out.outputFiles[0].text).toString('base64')+'#'+Math.random());};
 const graph=await loadGraph();
 await graph.sendCompanyEmail({to:'client@example.test',subject:'Unit invoice',body:'Synthetic test only'});
 assert.equal(grants[0].get('grant_type'),'client_credentials');assert.equal(grants[0].get('refresh_token'),null);

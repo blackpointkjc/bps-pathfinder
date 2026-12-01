@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {transformSync} from 'esbuild';
+import {buildSync, transformSync} from 'esbuild';
 const compile=(source,name,deps={})=>new Function(...Object.keys(deps),transformSync(source.replace(/^import .*;\n/gm,'').replaceAll('export ',''),{loader:'ts',target:'es2022'}).code+';return '+name+';')(...Object.values(deps));
 for(const folder of ['professionalStandards','professionalStandardsDeadlines']){
  let routed=0,smtp=0;
@@ -15,8 +15,8 @@ for(const folder of ['professionalStandards','professionalStandardsDeadlines']){
 let requests=[];
 globalThis.Deno={env:{get:name=>({IA_GRAPH_CLIENT_ID:'test-client',IA_GRAPH_CLIENT_SECRET:'test-secret'}[name]||'')}};
 globalThis.fetch=async(url,options)=>{requests.push({url,options});if(String(url).includes('/token')){assert.equal(options.body.get('grant_type'),'client_credentials');assert.equal(options.body.get('refresh_token'),null);return Response.json({access_token:'x.'+Buffer.from(JSON.stringify({roles:['Mail.Send']})).toString('base64url')+'.x',expires_in:3600});}const body=JSON.parse(options.body);assert.equal(body.message.toRecipients[0].emailAddress.address,'test@example.invalid');assert.equal(body.message.replyTo[0].emailAddress.address,'ia@blackpointkjc.com');assert.equal(body.message.from.emailAddress.address,'ia@blackpointkjc.com');assert.ok(String(url).includes('/users/ia%40blackpointkjc.com/sendMail'));return new Response(null,{status:202});};
-const graphSource=transformSync(fs.readFileSync('base44/shared/companyGraph.ts','utf8'),{loader:'ts',format:'esm'}).code;
-const graph=await import('data:text/javascript;base64,'+Buffer.from(graphSource).toString('base64'));
+const graphBundle=buildSync({entryPoints:['base44/shared/companyGraph.ts'],bundle:true,write:false,format:'esm',platform:'neutral'});
+const graph=await import('data:text/javascript;base64,'+Buffer.from(graphBundle.outputFiles[0].text).toString('base64'));
 const send=compile(fs.readFileSync('base44/functions/professionalStandards/graphDelivery.ts','utf8'),'sendManagementEmail',{sendCompanyEmail:graph.sendCompanyEmail});
 assert.equal((await send({},'test@example.invalid','Test subject','Test body')).accepted,true);assert.equal(requests.length,2);
 console.log('PASS: IA email uses application credentials and the IA shared mailbox, never a personal refresh token.');
