@@ -83,7 +83,7 @@ export default function AnalyticsCharts({ rows = [], unstaffedRows = [], stages 
         <div className="ra-chart-body">
           {outcomes.length ? (
             <>
-              <ResponsiveContainer width="100%" height={186}>
+              <ResponsiveContainer width="100%" height={170}>
                 <PieChart>
                   <Pie data={outcomes} dataKey="value" nameKey="name" innerRadius={46} outerRadius={76} paddingAngle={2} stroke="none">
                     {outcomes.map(entry => <Cell key={entry.key} fill={entry.color} />)}
@@ -111,7 +111,7 @@ export default function AnalyticsCharts({ rows = [], unstaffedRows = [], stages 
         <div className="ra-chart-body">
           {stageData.length ? (
             <>
-              <ResponsiveContainer width="100%" height={214}>
+              <ResponsiveContainer width="100%" height={188}>
                 <BarChart data={stageData} layout="vertical" margin={{ top: 4, right: 18, bottom: 4, left: 4 }}>
                   <CartesianGrid stroke={GRID} horizontal={false} />
                   <XAxis type="number" tick={AXIS} stroke={GRID} />
@@ -135,7 +135,7 @@ export default function AnalyticsCharts({ rows = [], unstaffedRows = [], stages 
         </header>
         <div className="ra-chart-body">
           {series.length ? (
-            <ResponsiveContainer width="100%" height={210}>
+            <ResponsiveContainer width="100%" height={188}>
               <BarChart data={series} margin={{ top: 6, right: 12, bottom: 4, left: 0 }}>
                 <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="label" tick={AXIS} stroke={GRID} interval="preserveStartEnd" />

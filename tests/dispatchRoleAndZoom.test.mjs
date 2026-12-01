@@ -40,7 +40,8 @@ test('monitor preference controls actual rendering on command, not an excluded r
  const command=readFileSync('src/pages/CommandDashboard.jsx','utf8');
  assert.ok(shell.includes('const monitorOpen=display.monitor'));
  assert.ok(shell.includes('monitor:!previous.monitor'));
- assert.ok(shell.includes('{monitorOpen && <CadIncidentMonitor'));
+ // The analytics workstation renders its own compact monitored drawer.
+ assert.ok(shell.includes('{monitorOpen && active.id !== \'response\' && <CadIncidentMonitor'));
  assert.ok(!shell.includes("monitorOpen && active.id!=='command'"));
  assert.ok(command.includes('!embedded&&monitor&&<CadIncidentMonitor'));
  assert.ok(!command.includes("invoke('updateCadCallStatus'"));

@@ -19,7 +19,9 @@ test('CAD removes the redundant sync row and uses a single resource board with w
  assert.ok(!status.includes('GracFeedIndicator'));
  assert.ok(!status.includes('CAD queue synced'));
  assert.ok(!status.includes('Oldest '));
- assert.ok(shell.includes("!['command','units'].includes(active.id)&&<CadStatusBar"));
+ // Response analytics owns its own labeled live strip, so the shell status bar
+ // renders on every other workstation.
+ assert.ok(shell.includes("!['command','units','response'].includes(active.id)&&<CadStatusBar"));
  const board=readFileSync('src/components/dispatch/cad/CadResourceBoard.jsx','utf8');
  assert.ok(!board.includes('Full board'));assert.ok(board.includes('selectedCalls.map'));assert.ok(board.includes('onClick={onRefresh}'));
  const hook=readFileSync('src/hooks/useRecentPropertyIncidents.js','utf8');
