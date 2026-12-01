@@ -75,7 +75,7 @@
 .cad-analytics-kpi span{font:10px ui-monospace,Consolas,monospace;letter-spacing:.05em;text-transform:uppercase;color:#a8bccd}
 .cad-analytics-kpi strong{font:700 19px ui-monospace,Consolas,monospace;color:#e8f3fb;font-variant-numeric:tabular-nums}
 .cad-analytics-kpi small{font-size:10px;color:#8ea3b6;overflow-wrap:anywhere}
-.cad-analytics-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:1px;flex:1 1 0;min-height:0;background:#2c3d4f}
+.cad-analytics-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-auto-rows:minmax(220px,auto);align-content:start;gap:1px;flex:1 1 0;min-height:0;overflow-y:auto;background:#2c3d4f}
 .cad-analytics-panel{display:flex;flex-direction:column;min-height:0;min-width:0;background:#111a24}
 .cad-analytics-table-wrap{flex:1 1 0;min-height:0;overflow:auto}
 .cad-analytics-table{width:100%;border-collapse:collapse;font-size:12px}
@@ -92,8 +92,10 @@
 .cad-analytics-stats{display:flex;flex-wrap:wrap;gap:4px 16px;padding:6px 10px;background:#0e1822;border-bottom:1px solid #2c3d4f;font:11px ui-monospace,Consolas,monospace;color:#9db1c3;flex:none}
 .cad-analytics-stats b{color:#e8f3fb;font-variant-numeric:tabular-nums}
 .cad-analytics-missing{display:inline-block;padding:1px 5px;border:1px solid #7d5a26;border-radius:2px;background:#2b2115;color:#f7c97e;font-size:10px;white-space:nowrap}
+.cad-monitor-scope{font-size:9px;font-style:normal;letter-spacing:.05em;color:#8ea3b6;text-transform:uppercase;white-space:nowrap}
+.cad-status-scope{display:flex;align-items:center;padding:0 8px;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#8ea3b6;white-space:nowrap}
 .cad-analytics-missing[data-complete="true"]{border-color:#2f6b52;background:#10261d;color:#9fe6c6}
-.cad-analytics-panel-wide{grid-column:span 2;max-height:34%}
+.cad-analytics-panel-wide{grid-column:span 2}
 .cad-analytics-table td small{display:block;margin-top:2px;font-size:10px;color:#9db1c3}
 
 /* ---------- Display settings ---------- */

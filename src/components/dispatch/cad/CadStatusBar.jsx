@@ -42,7 +42,10 @@ export default function CadStatusBar({
 
   return (
     <div className="cad-command-statusbar cad-status-clean" aria-label="CAD controls and workload">
-      {!compact&&<div className="cad-status-metrics">
+      {/* Fleet-wide counts from the live CAD feed. The incident monitor counts
+          only pinned incidents, so each scope states which data it covers. */}
+      {!compact&&<div className="cad-status-metrics" title="Counts cover every live CAD incident, not only the incidents in your monitor">
+        <span className="cad-status-scope">All live</span>
         {metrics.map(metric => (
           <button key={metric.key} type="button" data-tone={metric.tone} onClick={() => onOpen?.(metric.target)}>
             <span>{metric.label}</span>

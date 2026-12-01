@@ -10,19 +10,58 @@ const WINDOW_MS: Record<string, number> = {
   '30d': 30 * 24 * 60 * 60 * 1000,
   '90d': 90 * 24 * 60 * 60 * 1000,
 };
-const UNIT_EVENTS = ['unit_dispatched', 'unit_acknowledged', 'unit_enroute', 'unit_on_scene', 'unit_cleared', 'call_cleared'];
-const ALERT_LIMIT = 300;
-const MAX_CALLS = 200;
+// Only officer lifecycle transitions. call_cleared / call_updated / property_alert
+// rows are written by ingestion and oversight automation, so they never prove an
+// officer arrival or an officer clearance.
+const OFFICER_EVENTS = ['unit_dispatched', 'unit_acknowledged', 'unit_enroute', 'unit_on_scene', 'unit_cleared'];
+const ALERT_PAGE = 100;
+const ALERT_MAX = 300;
+const CALL_MAX = 200;
 const BATCH_SIZE = 40;
+const ROW_MAX = 600;
 const CONCURRENCY = 6;
 
 const isRecordId = (value: any) => /^[a-f0-9]{24}$/i.test(String(value || ''));
-const items = (page: any) => Array.isArray(page) ? page : (Array.isArray(page?.items) ? page.items : []);
 const chunk = (list: any[], size: number) => {
   const out: any[][] = [];
   for (let index = 0; index < list.length; index += size) out.push(list.slice(index, index + size));
   return out;
 };
+
+// Offset pagination is the form the rest of Pathfinder uses. A full page is
+// requested until the source is exhausted or the row cap is reached, and the
+// caller is told when the cap was hit instead of presenting a short page as all.
+async function readPages(entity: any, query: any, sort: string, pageSize: number, maxRows: number) {
+  const rows: any[] = [];
+  const seen = new Set<string>();
+  let offset = 0;
+  for (;;) {
+    const remaining = maxRows - rows.length;
+    if (remaining <= 0) return { rows, truncated: true, error: '' };
+    const limit = Math.min(pageSize, remaining);
+    let page: any;
+    try {
+      page = await entity.filter(query, sort, limit, offset);
+    } catch (error: any) {
+      return { rows, truncated: false, error: error?.message || 'read failed' };
+    }
+    const list = Array.isArray(page) ? page : (Array.isArray(page?.items) ? page.items : []);
+    let added = 0;
+    for (const row of list) {
+      const id = String(row?.id || '');
+      if (id && seen.has(id)) continue;
+      if (id) seen.add(id);
+      rows.push(row);
+      added += 1;
+    }
+    offset += list.length;
+    if (list.length < limit) return { rows, truncated: false, error: '' };
+    // A source that ignores the offset returns the same page again; stop there
+    // rather than counting the same records twice.
+    if (!added) return { rows, truncated: true, error: '' };
+    if (rows.length >= maxRows) return { rows, truncated: true, error: '' };
+  }
+}
 
 const compactCall = (row: any) => ({
   id: String(row?.id || ''),
@@ -67,105 +106,103 @@ export default async function (req: Request) {
     const body = await req.json().catch(() => ({}));
     const range = Object.keys(WINDOW_MS).includes(String(body?.range || '')) ? String(body.range) : '7d';
     const since = new Date(Date.now() - WINDOW_MS[range]).toISOString();
-    const db = base44.asServiceRole.entities;
+    // Reads run with the caller's own token, so entity access rules still apply.
+    // No service role is used for these records.
+    const db = base44.entities;
     const warnings: string[] = [];
 
-    // Persisted alert identifiers only: the window is taken from the alert's
-    // authoritative call time and from recently recorded alerts whose call time
-    // is missing on legacy rows.
-    const reads = await Promise.allSettled([
-      db.PropertyAlert.filter({ callTime: { $gte: since } }, '-callTime', ALERT_LIMIT),
-      db.PropertyAlert.filter({ created_date: { $gte: since } }, '-created_date', ALERT_LIMIT),
+    const [byCallTime, byCreated] = await Promise.all([
+      readPages(db.PropertyAlert, { callTime: { $gte: since } }, '-callTime', ALERT_PAGE, ALERT_MAX),
+      readPages(db.PropertyAlert, { created_date: { $gte: since } }, '-created_date', ALERT_PAGE, ALERT_MAX),
     ]);
-    if (reads.every(read => read.status === 'rejected')) {
+    if (byCallTime.error && byCreated.error) {
       return Response.json({ error: 'Property alert records are unavailable right now.' }, { status: 503 });
     }
+    if (byCallTime.error) warnings.push('Historical property alerts partially unavailable');
+    if (byCreated.error) warnings.push('Recent property alerts partially unavailable');
 
     const alerts: any[] = [];
     const seenAlerts = new Set<string>();
-    reads.forEach((read, index) => {
-      if (read.status === 'rejected') {
-        warnings.push(index === 0 ? 'Historical property alerts partially unavailable' : 'Recent property alerts partially unavailable');
-        return;
-      }
-      for (const row of items(read.value)) {
-        const id = String(row?.id || '');
-        if (!id || seenAlerts.has(id)) continue;
-        seenAlerts.add(id);
-        alerts.push({
-          id,
-          callId: String(row.callId || ''),
-          propertyId: String(row.propertyId || ''),
-          propertyName: String(row.propertyName || ''),
-          callIncident: String(row.callIncident || ''),
-          callLocation: String(row.callLocation || ''),
-          cadNumber: String(row.cadNumber || ''),
-          callStatus: String(row.callStatus || ''),
-          callTime: row.callTime || row.time_received || row.created_date || '',
-          lifecycle: String(row.lifecycle_status || ''),
-          isTest: row.is_test === true,
-          resolvedAt: row.resolved_at || '',
-          sourceKey: String(row.source_key || ''),
-        });
-      }
-    });
+    for (const row of [...byCallTime.rows, ...byCreated.rows]) {
+      const id = String(row?.id || '');
+      if (!id || seenAlerts.has(id)) continue;
+      seenAlerts.add(id);
+      alerts.push({
+        id,
+        callId: String(row.callId || ''),
+        propertyId: String(row.propertyId || ''),
+        propertyName: String(row.propertyName || ''),
+        callIncident: String(row.callIncident || ''),
+        callLocation: String(row.callLocation || ''),
+        cadNumber: String(row.cadNumber || ''),
+        callStatus: String(row.callStatus || ''),
+        callTime: row.callTime || row.time_received || row.created_date || '',
+        lifecycle: String(row.lifecycle_status || ''),
+        isTest: row.is_test === true,
+        resolvedAt: row.resolved_at || '',
+      });
+    }
 
     const verified = alerts.filter(alert => !alert.isTest && alert.lifecycle.toLowerCase() !== 'test');
     const excludedTest = alerts.length - verified.length;
     const callIds = [...new Set(verified.map(alert => alert.callId).filter(isRecordId))];
-    const selectedIds = callIds.slice(0, MAX_CALLS);
-    const truncated = callIds.length > selectedIds.length;
-    if (truncated) warnings.push(`Window limited to the first ${MAX_CALLS} property alert calls`);
+    const selectedIds = callIds.slice(0, CALL_MAX);
+    const truncated = callIds.length > selectedIds.length || byCallTime.truncated || byCreated.truncated;
+    if (truncated) warnings.push(`Window limited to the first ${ALERT_MAX} property alerts`);
 
     const calls: any[] = [];
     const assignments: any[] = [];
     const logs: any[] = [];
     const batches = chunk(selectedIds, BATCH_SIZE);
     for (let start = 0; start < batches.length; start += CONCURRENCY) {
-      const group = await Promise.allSettled(batches.slice(start, start + CONCURRENCY).map(batch => Promise.allSettled([
-        db.DispatchCall.filter({ id: { $in: batch } }, { limit: 200 }),
-        db.CallHistory.filter({ original_call_id: { $in: batch } }, { limit: 200 }),
-        db.CallAssignment.filter({ call_id: { $in: batch } }, { limit: 400 }),
-        db.CallStatusLog.filter({ call_id: { $in: batch }, event_type: { $in: UNIT_EVENTS } }, { limit: 400 }),
-      ])));
-      for (const settled of group) {
-        if (settled.status === 'rejected') {
+      const group = batches.slice(start, start + CONCURRENCY);
+      const settled = await Promise.allSettled(group.map(async batch => {
+        const [live, archived, assigned, events] = await Promise.all([
+          readPages(db.DispatchCall, { id: { $in: batch } }, '-created_date', 100, 200),
+          readPages(db.CallHistory, { original_call_id: { $in: batch } }, '-archived_date', 100, 200),
+          readPages(db.CallAssignment, { call_id: { $in: batch } }, '-assigned_at', 100, ROW_MAX),
+          readPages(db.CallStatusLog, { call_id: { $in: batch }, event_type: { $in: OFFICER_EVENTS } }, '-created_date', 100, ROW_MAX),
+        ]);
+        return { live, archived, assigned, events };
+      }));
+      for (const result of settled) {
+        if (result.status === 'rejected') {
           warnings.push('Officer response records partially unavailable');
           continue;
         }
-        const [live, archived, assigned, events] = settled.value;
-        if (live.status === 'fulfilled') calls.push(...items(live.value).map(compactCall));
-        else warnings.push('Live property calls partially unavailable');
-        if (archived.status === 'fulfilled') calls.push(...items(archived.value).map(compactCall));
-        else warnings.push('Archived property calls partially unavailable');
-        if (assigned.status === 'fulfilled') {
-          for (const row of items(assigned.value)) {
-            assignments.push({
-              id: String(row.id || ''),
-              call_id: String(row.call_id || ''),
-              unit_id: String(row.unit_id || ''),
-              role: String(row.role || ''),
-              status: String(row.status || ''),
-              assigned_at: row.assigned_at || '',
-              accepted_at: row.accepted_at || '',
-              cleared_at: row.cleared_at || '',
-            });
-          }
-        } else warnings.push('Officer assignments partially unavailable');
-        if (events.status === 'fulfilled') {
-          for (const row of items(events.value)) {
-            logs.push({
-              id: String(row.id || ''),
-              call_id: String(row.call_id || ''),
-              unit_id: String(row.unit_id || ''),
-              unit_name: String(row.unit_name || ''),
-              event_type: String(row.event_type || ''),
-              event_key: String(row.event_key || ''),
-              new_status: String(row.new_status || ''),
-              created_date: row.created_date || '',
-            });
-          }
-        } else warnings.push('Officer status transitions partially unavailable');
+        const { live, archived, assigned, events } = result.value;
+        if (live.error) warnings.push('Live property calls partially unavailable');
+        if (archived.error) warnings.push('Archived property calls partially unavailable');
+        if (assigned.error) warnings.push('Officer assignments partially unavailable');
+        if (events.error) warnings.push('Officer status transitions partially unavailable');
+        if (live.truncated || archived.truncated || assigned.truncated || events.truncated) {
+          warnings.push('Some property calls have more records than this window could load');
+        }
+        calls.push(...live.rows.map(compactCall), ...archived.rows.map(compactCall));
+        for (const row of assigned.rows) {
+          assignments.push({
+            id: String(row.id || ''),
+            call_id: String(row.call_id || ''),
+            unit_id: String(row.unit_id || ''),
+            role: String(row.role || ''),
+            status: String(row.status || ''),
+            assigned_at: row.assigned_at || '',
+            accepted_at: row.accepted_at || '',
+            cleared_at: row.cleared_at || '',
+          });
+        }
+        for (const row of events.rows) {
+          logs.push({
+            id: String(row.id || ''),
+            call_id: String(row.call_id || ''),
+            unit_id: String(row.unit_id || ''),
+            unit_name: String(row.unit_name || ''),
+            event_type: String(row.event_type || ''),
+            event_key: String(row.event_key || ''),
+            new_status: String(row.new_status || ''),
+            created_date: row.created_date || '',
+          });
+        }
       }
     }
 
@@ -175,9 +212,17 @@ export default async function (req: Request) {
       alerts: verified,
       excludedTest,
       truncated,
+      partial: warnings.length > 0,
       calls,
       assignments,
       logs,
+      sources: {
+        alerts: verified.length,
+        callIds: selectedIds.length,
+        calls: calls.length,
+        assignments: assignments.length,
+        transitions: logs.length,
+      },
       warnings: [...new Set(warnings)],
     });
   } catch (error: any) {

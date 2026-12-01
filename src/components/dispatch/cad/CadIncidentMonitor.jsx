@@ -34,9 +34,12 @@ export default function CadIncidentMonitor({ calls = [], loading = false, onOpen
     <section className="cad-monitor" aria-label="Incident monitor">
       <div className="cad-monitor-bar">
         <span className="cad-monitor-title"><RadioTower size={14} /> My monitored incidents ({rows.length})</span>
-        <span className="cad-monitor-counts">
+        {/* These counts cover only the incidents pinned in this monitor. The CAD
+            status bar counts the whole live feed, so the scope is named here. */}
+        <span className="cad-monitor-counts" title="Counts cover only the incidents you are monitoring, not the whole live CAD feed">
           <b data-tone={pending ? 'warning' : 'normal'}>{pending} pending</b>
           <b data-tone={overdue ? 'danger' : 'normal'}>{overdue} over SLA</b>
+          <i className="cad-monitor-scope">monitored only</i>
         </span>
         <button type="button" onClick={onCollapse} aria-label="Hide the incident monitor" title="Hide incident monitor">
           <ChevronUp size={14} />

@@ -15,11 +15,21 @@ const WINDOWS = [
   { key: '90d', label: '90 days' },
 ];
 
+const OUTCOMES = {
+  officer_cleared: 'Officer cleared',
+  external_closed: 'Externally closed',
+  on_scene: 'Officer on scene',
+  assigned: 'Officer assigned',
+  open: 'Open',
+  cancelled: 'Cancelled',
+};
+
 /**
  * Response analytics covers verified property alerts only: the persisted
  * PropertyAlert records, the calls they are attached to (live or archived) and
  * the officer assignments, acknowledgements, arrivals and clearances recorded
- * against those calls. General agency CAD calls are excluded even when assigned.
+ * against those calls. General agency CAD calls are excluded even when assigned,
+ * and property alerts with no officer activity are listed but never measured.
  */
 export default function CadResponseAnalytics(){const {user,isLoadingAuth}=useAuth();if(isLoadingAuth)return null;return canAccessCadAdminPages(user)?<AdminResponseAnalytics/>:<p role="alert">Administrator access required.</p>;}
 
@@ -45,20 +55,25 @@ function AdminResponseAnalytics() {
     { key: 'dispatch', label: 'Dispatch', note: 'received → assigned' },
     { key: 'acknowledgement', label: 'Acknowledged', note: 'assigned → accepted' },
     { key: 'travel', label: 'Travel', note: 'assigned → on scene' },
-    { key: 'clearance', label: 'Clearance', note: 'on scene → cleared' },
-    { key: 'total', label: 'Officer response', note: 'assigned → cleared' },
+    { key: 'clearance', label: 'Clearance', note: 'on scene → officer cleared' },
+    { key: 'total', label: 'Officer response', note: 'assigned → officer cleared' },
   ].map(kpi => ({ ...kpi, value: metrics.stages[kpi.key]?.median, measured: metrics.stages[kpi.key]?.measured || 0 }));
 
   const stats = [
     ['Property alerts', metrics.alerts],
-    ['Incidents', metrics.incidents],
+    ['Unstaffed · excluded', metrics.unstaffed],
+    ['Officer-handled', metrics.incidents],
     ['Officer responses', metrics.officerResponses],
-    ['Cleared', metrics.cleared],
-    ['Open now', metrics.open],
+    ['Officer cleared', metrics.cleared],
+    ['Externally closed', metrics.externallyClosed],
+    ['Open', metrics.open],
     ['Missing timestamps', metrics.incomplete],
+    ...(metrics.invalidStamps ? [['Invalid stamps', metrics.invalidStamps]] : []),
     ...(metrics.missingCallRecords ? [['Call record missing', metrics.missingCallRecords]] : []),
     ...(metrics.excludedAlerts ? [['Test alerts excluded', metrics.excludedAlerts]] : []),
   ];
+
+  const partial = Boolean(query.data?.partial || metrics.partial || metrics.truncated);
 
   return (
     <section className="cad-analytics">
@@ -67,7 +82,7 @@ function AdminResponseAnalytics() {
         <span className="cad-analytics-note">
           {query.isLoading
             ? 'Measuring verified property alert responses…'
-            : `${selectedWindow.label} · verified property alerts only`}
+            : `${selectedWindow.label} · property alerts with officer activity only`}
         </span>
         <div className="cad-analytics-range" role="group" aria-label="Measurement window">
           {WINDOWS.map(entry => (
@@ -89,6 +104,7 @@ function AdminResponseAnalytics() {
       </div>
 
       {query.isError && <p className="cad-analytics-warning" role="alert">Property alert responses could not be measured. {query.error?.message}</p>}
+      {partial && <p className="cad-analytics-warning" role="alert">Partial data: these counts cover only the records that loaded and are not a complete total.</p>}
       {!!query.data?.warnings?.length && <p className="cad-analytics-warning" role="alert">Partial sample: {query.data.warnings.join('; ')}. Missing data is not counted as zero.</p>}
 
       <div className="cad-analytics-kpis">
@@ -104,33 +120,37 @@ function AdminResponseAnalytics() {
 
       <div className="cad-analytics-grid">
         <div className="cad-analytics-panel">
-          <div className="cad-panel-bar"><span>Property alert incidents</span><span>{metrics.officerResponses} officer responses</span></div>
+          <div className="cad-panel-bar"><span>Officer-handled property alerts</span><span>{metrics.officerResponses} officer responses</span></div>
           <div className="cad-analytics-table-wrap">
             <table className="cad-analytics-table">
               <thead>
-                <tr><th>CAD #</th><th>Property</th><th>Incident</th><th>Officers</th><th>Dispatch</th><th>Travel</th><th>Clearance</th><th>Total</th><th>Missing</th></tr>
+                <tr><th>CAD #</th><th>Property</th><th>Outcome</th><th>Officers</th><th>Dispatch</th><th>Travel</th><th>Clearance</th><th>Total</th><th>Missing</th></tr>
               </thead>
               <tbody>
                 {metrics.rows.map(row => (
                   <tr key={row.key}>
-                    <td>{row.reference}<small>{row.status || 'Status unavailable'}</small></td>
+                    <td>{row.reference}<small>{row.incident}</small></td>
                     <td>{row.propertyLabel}</td>
-                    <td>{row.incident}</td>
+                    <td>
+                      {OUTCOMES[row.outcome] || row.outcome}
+                      {row.externalClosedAt && <small>Feed closed {formatEasternDateTime(row.externalClosedAt)} ET</small>}
+                    </td>
                     <td>{row.officers}</td>
                     <td>{duration(row.dispatch)}</td>
                     <td>{duration(row.travel)}</td>
                     <td>{duration(row.clearance)}</td>
                     <td>{duration(row.total)}</td>
                     <td>
-                      {row.missing.length
-                        ? <span className="cad-analytics-missing">{row.missingText}</span>
-                        : <span className="cad-analytics-missing" data-complete="true">Complete</span>}
+                      {row.complete
+                        ? <span className="cad-analytics-missing" data-complete="true">Complete</span>
+                        : <span className="cad-analytics-missing">{row.missingText}</span>}
+                      {!!row.invalid.length && <small>Invalid: {row.invalid.join('; ')}</small>}
                       {row.callMissing && <small>Call record missing</small>}
                     </td>
                   </tr>
                 ))}
                 {!metrics.rows.length && (
-                  <tr><td colSpan={9}>{query.isLoading ? 'Loading property alert incidents…' : `No verified property alerts in the last ${selectedWindow.label}.`}</td></tr>
+                  <tr><td colSpan={9}>{query.isLoading ? 'Loading officer-handled property alerts…' : `No property alerts with officer activity in the last ${selectedWindow.label}.`}</td></tr>
                 )}
               </tbody>
             </table>
@@ -154,7 +174,12 @@ function AdminResponseAnalytics() {
                     <td>{duration(row.travel)}</td>
                     <td>{duration(row.clearance)}</td>
                     <td>{duration(row.total)}</td>
-                    <td>{row.missing.length ? <span className="cad-analytics-missing">{row.missingText}</span> : <span className="cad-analytics-missing" data-complete="true">Complete</span>}</td>
+                    <td>
+                      {row.complete
+                        ? <span className="cad-analytics-missing" data-complete="true">Complete</span>
+                        : <span className="cad-analytics-missing">{row.missingText}</span>}
+                      {!!row.invalid.length && <small>Invalid: {row.invalid.join('; ')}</small>}
+                    </td>
                   </tr>
                 ))}
                 {!metrics.responses.length && (
@@ -166,7 +191,33 @@ function AdminResponseAnalytics() {
         </div>
 
         <div className="cad-analytics-panel cad-analytics-panel-wide">
-          <div className="cad-panel-bar"><span>Recently cleared property alerts</span><span>{metrics.cleared} cleared</span></div>
+          <div className="cad-panel-bar"><span>Unstaffed property alerts</span><span>{metrics.unstaffed} listed · excluded from every response measure</span></div>
+          <div className="cad-analytics-table-wrap">
+            <table className="cad-analytics-table">
+              <thead>
+                <tr><th>CAD #</th><th>Property</th><th>Incident</th><th>Received</th><th>Feed closed</th><th>Officers</th></tr>
+              </thead>
+              <tbody>
+                {metrics.unstaffedRows.map(row => (
+                  <tr key={row.key}>
+                    <td>{row.reference}</td>
+                    <td>{row.propertyLabel}</td>
+                    <td>{row.incident}</td>
+                    <td>{row.receivedAt ? `${formatEasternDateTime(row.receivedAt)} ET` : '—'}</td>
+                    <td>{row.externalClosedAt ? `${formatEasternDateTime(row.externalClosedAt)} ET` : '—'}</td>
+                    <td>0 · not counted</td>
+                  </tr>
+                ))}
+                {!metrics.unstaffedRows.length && (
+                  <tr><td colSpan={6}>{query.isLoading ? 'Loading unstaffed property alerts…' : 'Every property alert in this window had officer activity.'}</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="cad-analytics-panel cad-analytics-panel-wide">
+          <div className="cad-panel-bar"><span>Recently officer-cleared</span><span>{metrics.cleared} cleared by an officer</span></div>
           <div className="cad-analytics-recent">
             {metrics.recent.map(row => (
               <article key={row.key}>
@@ -174,7 +225,7 @@ function AdminResponseAnalytics() {
                 <div><time>{row.clearedAt ? `${formatEasternDateTime(row.clearedAt)} ET` : '—'}</time><em>{duration(row.total)}</em></div>
               </article>
             ))}
-            {!metrics.recent.length && <p className="cad-analytics-empty">{query.isLoading ? 'Loading cleared property alerts…' : 'No cleared property alerts in this window.'}</p>}
+            {!metrics.recent.length && <p className="cad-analytics-empty">{query.isLoading ? 'Loading cleared property alerts…' : 'No officer-cleared property alerts in this window.'}</p>}
           </div>
         </div>
       </div>
