@@ -999,7 +999,7 @@ function DispatchWorkspace({embedded=false}) {
 
                     {/* ═══ RIGHT: UNITS / ASSIGNMENT ═══ */}
                     <div className={`${mobileView === 'assignment' || mobileView === 'units' ? 'flex' : 'hidden'} pf-dispatch-units min-h-0 w-full flex-1 flex-col xl:flex xl:flex-none`}>
-                        {selectedCall && isVerifiedPropertyCall(selectedCall, propertyCallIds) && !showCreateDialog && mobileView !== 'units' ? (
+                        {selectedCall && !showCreateDialog && mobileView !== 'units' ? (
                             <div className="flex min-h-0 flex-1 flex-col">
                                 <div className="flex flex-none items-center gap-2 border-b border-[#1e2d4a] bg-[#0d1220] px-3 py-2">
                                     <div className="h-1.5 w-1.5 rounded-full bg-blue-400" />
@@ -1018,7 +1018,7 @@ function DispatchWorkspace({embedded=false}) {
                                     <span className="pf-dispatch-pane-title">Assign units</span>
                                 </div>
                                 <div className="flex min-h-0 flex-1 items-center justify-center p-4">
-                                    <div className="max-w-[260px] rounded-xl border border-dashed border-slate-700 bg-[#09121e] p-5 text-center text-xs text-slate-400">Select an active property call to assign a unit. Government agency calls are view-only for assignment.</div>
+                                    <div className="max-w-[260px] rounded-xl border border-dashed border-slate-700 bg-[#09121e] p-5 text-center text-xs text-slate-400">Select an active call, then return to Assignment to dispatch a unit.</div>
                                 </div>
                             </div>
                         ) : (

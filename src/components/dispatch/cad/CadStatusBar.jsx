@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MonitorPlay, RadioTower, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
+import { needsPropertyAssignment } from '@/lib/cadWorkspaceModel';
 import { cadTelemetry } from '@/lib/cadOperationalStatus';
 import './cad-command.css';
 
@@ -12,9 +13,11 @@ import './cad-command.css';
  */
 export default function CadStatusBar({
   calls = [],
-  assignmentCalls,
+  propertyIds,
   units = [],
   rosterError = '',
+  rosterLoading = false,
+  lastRosterVerifiedAt,
   monitorOpen = true,
   onRefresh,
   onFind,
@@ -33,29 +36,31 @@ export default function CadStatusBar({
   const telemetry = useMemo(() => cadTelemetry(calls, units, now), [calls, units, now]);
   const metrics = [
     { key: 'active', label: 'Active', value: telemetry.active, tone: 'normal', target: { tool: 'command', params: { cad_focus: 'all' } } },
-    { key: 'unassigned', label: assignmentCalls ? 'Property unassigned' : 'Unassigned', value: assignmentCalls ? cadTelemetry(assignmentCalls, [], now).unassigned : telemetry.unassigned, tone: 'warning', target: { tool: 'command', params: { cad_focus: 'unassigned' } } },
+    { key: 'unassigned', label: 'Property unassigned', value: calls.filter(call => needsPropertyAssignment(call, propertyIds)).length, tone: 'warning' },
     { key: 'urgent', label: 'P1 / P2', value: telemetry.urgent, tone: 'danger', target: { tool: 'command', params: { cad_focus: 'urgent' } } },
     { key: 'overdue', label: 'Over SLA', value: telemetry.overdue, tone: telemetry.overdue ? 'danger' : 'normal', target: { tool: 'command', params: { cad_focus: 'overdue' } } },
-    { key: 'onDuty', label: 'On duty', value: telemetry.onDuty, tone: 'normal', target: { tool: 'units' } },
-    { key: 'available', label: 'Available', value: telemetry.available, tone: 'ready', target: { tool: 'units', params: { cad_status: 'Available' } } },
-    { key: 'distress', label: 'Distress', value: telemetry.distress, tone: telemetry.distress ? 'danger' : 'normal', target: { tool: 'units', params: { cad_status: 'Distress' } } },
+    { key: 'onDuty', label: 'On duty', value: lastRosterVerifiedAt ? telemetry.onDuty : '—', tone: 'normal', target: { tool: 'units' } },
+    { key: 'available', label: 'Available', value: lastRosterVerifiedAt ? telemetry.available : '—', tone: 'ready', target: { tool: 'units', params: { cad_status: 'Available' } } },
+    { key: 'distress', label: 'Distress', value: lastRosterVerifiedAt ? telemetry.distress : '—', tone: telemetry.distress ? 'danger' : 'normal', target: { tool: 'units', params: { cad_status: 'Distress' } } },
   ];
 
   return (
     <div className="cad-command-statusbar cad-status-clean" aria-label="CAD controls and workload">
       {/* Fleet-wide counts from the live CAD feed. The incident monitor counts
           only pinned incidents, so each scope states which data it covers. */}
-      {!compact&&<div className="cad-status-metrics" title="Counts cover every live CAD incident, not only the incidents in your monitor">
+      {!compact&&<div className="cad-status-metrics" title="Incident counts cover live CAD calls. Property unassigned counts only open verified property calls.">
         <span className="cad-status-scope">All live</span>
         {metrics.map(metric => (
-          <button key={metric.key} type="button" data-tone={metric.tone} onClick={() => onOpen?.(metric.target)}>
+          metric.target ? <button key={metric.key} type="button" data-tone={metric.tone} onClick={() => onOpen?.(metric.target)}>
             <span>{metric.label}</span>
             <strong>{metric.value}</strong>
-          </button>
+          </button> : <div className="cad-count-static" key={metric.key} data-tone={metric.tone}><span>{metric.label}</span><strong>{metric.value}</strong></div>
         ))}
       </div>}
       <div className="cad-status-actions">
-        {rosterError && <span className="cad-status-stale" title={rosterError}>Roster delayed</span>}
+        {rosterError ? <button type="button" className="cad-status-stale" title={rosterError}
+          onClick={onRefresh}>{lastRosterVerifiedAt ? 'Retry live unit status' : 'Unit status unavailable · Retry'}</button>
+          : rosterLoading && <span role="status">Checking units…</span>}
         {onToggleMonitor&&<button type="button" aria-pressed={monitorOpen} onClick={onToggleMonitor} title="Show or hide the incident monitor">
           <RadioTower size={14} /><span>Monitor {monitorOpen?'on':'off'}</span>
         </button>}

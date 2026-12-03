@@ -16,13 +16,13 @@ export function mergeCadRoster(directory=[],live=[]) {
  return [...joined,...live.filter(p=>!known.has(emailOf(p))&&isOperationalOfficer({...p,email:p.email||p.officer_email})).map(p=>({...p,id:p.user_id||p.id,email:p.email||p.officer_email,status:p.status||'Out of Service'}))];
 }
 function useLocalCadRoster(enabled=true){
- const [rows,setRows]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[lastVerifiedAt,setLastVerifiedAt]=useState(null);
- const pending=useRef(null),directoryRef=useRef([]),liveRef=useRef([]),mounted=useRef(false);
+ const [rows,setRows]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[directoryError,setDirectoryError]=useState(''),[lastVerifiedAt,setLastVerifiedAt]=useState(null);
+ const pending=useRef(null),hasSnapshot=useRef(false),directoryRef=useRef([]),liveRef=useRef([]),mounted=useRef(false);
  const refresh=useCallback((force=false)=>{
   if(!enabled)return Promise.resolve();
   if(pending.current)return pending.current;
-  if(cadReadRetryDelay(getBase44RequestHealth())>0&&liveRef.current.length)return Promise.resolve();
-  if(!liveRef.current.length)setLoading(true);
+  if(cadReadRetryDelay(getBase44RequestHealth())>0&&hasSnapshot.current)return Promise.resolve();
+  if(!hasSnapshot.current)setLoading(true);
   const request=(async()=>{
    const errors=[];
    // Fetch live status first; defer directory enrichment until the roster paints.
@@ -30,19 +30,20 @@ function useLocalCadRoster(enabled=true){
     if(!mounted.current)return;
     const live=Array.isArray(payload.units)?payload.units:payload.users;
     if(!Array.isArray(live))throw Error('Invalid officer roster');
-    if(payload.stale){errors.push('Live status delayed; showing the last received roster.');if(liveRef.current.length)return;}
+    if(payload.stale){errors.push('Live unit status delayed. Showing the last confirmed roster.');if(hasSnapshot.current)return;}
+    hasSnapshot.current=true;
     liveRef.current=live;
     setRows(mergeCadRoster(directoryRef.current,liveRef.current));
-    if(!payload.stale&&payload.verified_at)setLastVerifiedAt(new Date(payload.verified_at));
+    if(payload.verified_at)setLastVerifiedAt(new Date(payload.verified_at));
    }).catch(()=>errors.push('Live status unavailable; retry when connected.'));
    await statusRequest;
    if(mounted.current){setError(errors.join(" "));setLoading(false);}
    if(!directoryRef.current.length&&!liveRef.current.length||force)await getAppDirectory(false).then(payload=>{
     if(!mounted.current)return;
     if(Array.isArray(payload.users)&&payload.users.length)directoryRef.current=payload.users;
-    if(payload.meta?.degraded_sources?.includes('company employees'))errors.push('Officer directory delayed.');
+    setDirectoryError(payload.meta?.degraded_sources?.includes('company employees')?'Officer directory details are delayed.':'');
     setRows(mergeCadRoster(directoryRef.current,liveRef.current));
-   }).catch(()=>errors.push('Officer directory could not refresh.'));
+   }).catch(()=>{if(mounted.current)setDirectoryError('Officer directory details could not refresh.');});
 
    if(mounted.current){setError(errors.join(' '));setLoading(false);}
   })().finally(()=>{if(pending.current===request)pending.current=null;});
@@ -73,7 +74,7 @@ function useLocalCadRoster(enabled=true){
   document.addEventListener('visibilitychange',resume);
   return()=>{mounted.current=false;unsub?.();clearInterval(timer);clearTimeout(reconcileTimer);subscriptions.forEach(off=>off());window.removeEventListener('bps-officer-status-changed',reconcile);window.removeEventListener('bps-operational-resume',resume);window.removeEventListener('online',resume);window.removeEventListener('bps-personnel-photo-updated',onPhotoUpdated);document.removeEventListener('visibilitychange',resume);};
  },[enabled,refresh]);
- return {rows,loading,error,lastVerifiedAt,refresh};
+ return {rows,loading,error,directoryError,lastVerifiedAt,refresh};
 }
 export function CadRosterProvider({children}){
  const value=useLocalCadRoster();

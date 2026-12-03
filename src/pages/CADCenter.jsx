@@ -1,4 +1,3 @@
-import { isVerifiedPropertyCall } from '@/lib/cadWorkspaceModel';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import useRecentPropertyIncidents from '@/hooks/useRecentPropertyIncidents';
@@ -65,7 +64,7 @@ function CadShell({ embedded = false }) {
   const hostRef = useRef(null);
   const { calls, loading, rateLimited, manualRefresh } = useDashboardData();
   const {ids:propertyIds}=usePropertyAssignmentCalls(calls);
-  const { rows, loading: rosterLoading, error: rosterError, refresh: refreshRoster } = useCadRoster();
+  const { rows, loading: rosterLoading, error: rosterError, directoryError, lastVerifiedAt, refresh: refreshRoster } = useCadRoster();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [display, setDisplay] = useState(() => readCadDisplaySettings());
   const monitorOpen=display.monitor;
@@ -252,6 +251,15 @@ function CadShell({ embedded = false }) {
         {branding?.logo_url && <img src={branding.logo_url} alt="" width="28" height="28" />}
         <span><b>{branding?.app_name || 'Pathfinder'}</b><small>Black Point · CAD</small></span>
       </div>
+      <label className="cad-workstation-picker">
+        <span>CAD workspace</span>
+        <select aria-label="CAD workspace" value={active.id} onChange={event => {
+          const tool = workstations.find(item => item.id === event.target.value);
+          if (tool) select(tool.section, tool.id);
+        }}>
+          {workstations.map(tool => <option key={tool.id} value={tool.id}>{tool.label}</option>)}
+        </select>
+      </label>
       <nav className="cad-terminal-nav" aria-label="CAD workstations">
         {workstations.map(item => {
           const Icon = item.icon;
@@ -284,7 +292,9 @@ function CadShell({ embedded = false }) {
     <CadMyStatus key={user?.id} user={user} />
     {!['command','units','response'].includes(active.id)&&<CadStatusBar
       calls={calls}
-      assignmentCalls={calls.filter(call => isVerifiedPropertyCall(call, propertyIds))}
+      propertyIds={propertyIds}
+      rosterLoading={rosterLoading}
+      lastRosterVerifiedAt={lastVerifiedAt}
       units={units}
       rosterError={rosterError}
       onRefresh={refreshAll}
@@ -295,7 +305,7 @@ function CadShell({ embedded = false }) {
       <Suspense fallback={<CadToolLoading label={active.label}/>}>{active.id === 'overview' ? <CadOperations calls={calls} units={units} propertyIds={propertyIds}
           loading={loading} propertyLog={propertyLog} onOpenCall={openCall} onOpenUnit={unit => select('live', 'units', { cad_unit: unit.unit_number || unit.email })}
           onMap={() => select('live', 'map')} />
-          : active.id === 'units' ? <CadResourceBoard key={(params.get('cad_status')||'All')+'|'+(params.get('cad_unit')||'')} calls={calls} propertyIds={propertyIds} units={units} loading={loading} rosterLoading={rosterLoading} rosterError={rosterError} onRefresh={()=>refreshRoster(true)} initialStatus={params.get('cad_status')||'All'} initialUnitSearch={params.get('cad_unit')||''} onOpenCall={openCall} />
+          : active.id === 'units' ? <CadResourceBoard key={(params.get('cad_status')||'All')+'|'+(params.get('cad_unit')||'')} calls={calls} units={units} loading={loading} rosterLoading={rosterLoading} rosterError={rosterError || directoryError} onRefresh={()=>refreshRoster(true)} initialStatus={params.get('cad_status')||'All'} initialUnitSearch={params.get('cad_unit')||''} onOpenCall={openCall} />
           : active.id === 'response'
           ? <CadResponseAnalytics />
           : active.id==='command' ? <CommandDashboard embedded/> : Component ? <Component embedded /> : null}</Suspense>

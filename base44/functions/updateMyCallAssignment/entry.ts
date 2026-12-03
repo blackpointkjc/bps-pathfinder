@@ -1,4 +1,3 @@
-import { hasActivePropertyAlert } from '../../shared/cadPropertyAssignment.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
@@ -50,7 +49,6 @@ Deno.serve(async (req) => {
     const now = new Date().toISOString();
 
     if (action === 'join') {
-      if (!await hasActivePropertyAlert(base44.asServiceRole.entities, String(call_id))) return Response.json({ error: 'Only verified property calls can receive CAD assignments.' }, { status: 409 });
       if(call.manual_dismissed||call.time_cleared||['cleared','cancelled','canceled','closed','resolved','completed'].includes(String(call.status||'').toLowerCase()))return Response.json({error:'Incident is no longer active'},{status:409});
       if(!roles.has('officer')&&primaryRole!=='officer')return Response.json({error:'Field officer role required to attach to an incident'},{status:403});
       if(user.dispatch_hold_new_calls===true)return Response.json({error:'Dispatch has placed new assignments on hold'},{status:409});

@@ -211,3 +211,35 @@
   color: #eef7ff;
 }
 .cad-shared-duty > small[role=alert] { color: #ffc0b9; }
+
+.cad-workstation-picker { display: none; }
+.cad-count-static {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-inline-end: 1px solid var(--ops-rule);
+  color: #c8d7e5;
+  font-size: 11px;
+}
+.cad-count-static strong { color: #f0cc83; font-size: 15px; }
+@media (max-width: 1100px), (max-height: 760px), (pointer: coarse) {
+  .cad-terminal-shell[data-cad-shell=operations] {
+    grid-template: "rail" auto "duty" auto "monitor" auto "main" minmax(0, 1fr) "status" auto / minmax(0, 1fr);
+  }
+  [data-cad-shell=operations] > .cad-workstation-toolbar { display: flex; align-items: center; min-width: 0; gap: 6px; }
+  [data-cad-shell=operations] .cad-workstation-toolbar .cad-terminal-nav,
+  [data-cad-shell=operations] .cad-shell-identity { display: none; }
+  [data-cad-shell=operations] .cad-workstation-tools { margin-inline-start: auto; border: 0; flex-wrap: nowrap; }
+  [data-cad-shell=operations] .cad-workstation-picker {
+    display: flex; align-items: center; flex: 1; gap: 7px; min-width: 0; padding: 3px 7px;
+  }
+  .cad-workstation-picker span { white-space: nowrap; font-size: 11px; color: var(--ops-muted); }
+  .cad-workstation-picker select {
+    min-width: 0; min-height: 42px; padding: 4px 7px;
+    border: 1px solid var(--ops-rule); background: #1c364e; color: #eef7ff;
+  }
+}
+@media (max-width: 540px) { .cad-workstation-picker span { display: none; } }
