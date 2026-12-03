@@ -395,11 +395,11 @@
   .cad-unified-controls :is(.cad-duty-options button,.cad-duty-privacy) { font-size: 10px; min-height: 32px; }
 }
 
-.cad-unified-controls .cad-terminal-nav button[data-cad-tab-tone=navy]:not([aria-current]) {
+.cad-unified-controls .cad-terminal-nav button:nth-child(odd):not([aria-current]) {
   background: #13253b;
   border-color: #3a516b;
 }
-.cad-unified-controls .cad-terminal-nav button[data-cad-tab-tone=blue]:not([aria-current]) {
+.cad-unified-controls .cad-terminal-nav button:nth-child(even):not([aria-current]) {
   background: #23435a;
   border-color: #55788e;
 }

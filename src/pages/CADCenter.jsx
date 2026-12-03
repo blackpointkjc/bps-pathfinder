@@ -256,13 +256,12 @@ function CadShell({ embedded = false }) {
         <span><b>{branding?.app_name || 'Pathfinder'}</b><small>Black Point · CAD</small></span>
       </div>
       <nav className="cad-terminal-nav" aria-label="CAD workstations">
-        {workstations.map((item, index) => {
+        {workstations.map(item => {
           const Icon = item.icon;
           const shortcut = permittedTools.live.findIndex(tool => tool.id === item.id) + 1;
           return <button
             type="button"
             key={item.id}
-            data-cad-tab-tone={index % 2 ? 'blue' : 'navy'}
             aria-current={active.id === item.id ? 'page' : undefined}
             aria-label={item.label}
             aria-keyshortcuts={shortcut ? 'Alt+' + shortcut : undefined}
