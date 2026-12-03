@@ -152,8 +152,10 @@ test('Operations renders real property and agency totals, ranked unit status and
   calls: [pending, active, { ...active, id: 'closed', status: 'Cleared' }],
   units: [{ id: 'u1', unit_number: '100', rank: 'Sergeant', last_name: 'Example', status: 'Available', session_active: true }],
   propertyIds: new Set(['pending']),
+  propertyLog: {rows:[{id:'archived-property',status:'Cleared',incident:'Archived property alarm',time_received:new Date().toISOString()}]},
  }));
- assert.match(html, /Property <b>1<\/b>/);
+ assert.match(html, /Archived property alarm/);
+ assert.match(html, /Property <b>2<\/b>/);
  assert.match(html, /Government Agency <b>1<\/b>/);
  assert.match(html, /Open incident REFERENCE PENDING/);
  assert.match(html, /Sergeant Example/);

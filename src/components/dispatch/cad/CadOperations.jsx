@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
-import { ArrowUpRight, List, Map, Users } from 'lucide-react';
+import { ArrowUpRight, List, Map as MapIcon, Users } from 'lucide-react';
 import { CAD_SLA, cadPriority, cadReferenceValue } from '@/lib/cadOperationalStatus';
 import { assignedCadUnitIds, isOpenIncident, isVerifiedPropertyCall, recentPropertyRows } from '@/lib/cadWorkspaceModel';
 import { signedInCommandUnits, unitDutyLabel, unitPresence } from '@/lib/cadUnitPresentation';
@@ -26,7 +26,7 @@ export default function CadOperations({ calls, units, propertyIds, loading, prop
 
   return <div className="cad-operations" data-panel={panel}>
     <div className="cad-operations-mobile" role="group" aria-label="Operations panels">
-      {[['calls', 'Calls', List], ['map', 'Map', Map], ['units', 'Units', Users]].map(([id, label, Icon]) =>
+      {[['calls', 'Calls', List], ['map', 'Map', MapIcon], ['units', 'Units', Users]].map(([id, label, Icon]) =>
         <button type="button" key={id} aria-pressed={panel === id} onClick={() => setPanel(id)}>
           <Icon size={16} aria-hidden="true" />{label}
         </button>)}

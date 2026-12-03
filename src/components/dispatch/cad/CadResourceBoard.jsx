@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import { ArrowRight, RadioTower, Users, RefreshCw } from 'lucide-react';
 import {
   cadAgeLabel,
-  cadNeedsDispatch,
   cadReferenceValue,
   cadServiceLevel,
 } from '@/lib/cadOperationalStatus';
