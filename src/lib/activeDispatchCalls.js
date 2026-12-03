@@ -1,6 +1,6 @@
 import {noteCadRead,noteCadReadFailure,noteCadSourceHealth,getConfirmedCadRead} from '@/lib/cadSourceHealth';
 import { callTimestamp, isVisibleActiveCall } from '../../base44/functions/_shared/callFeedPolicy.js';
-import { base44 } from '@/api/base44Client';
+import { base44,getBase44RequestHealth } from '@/api/base44Client';
 import { withRequestTimeout } from '@/lib/requestTimeout';
 
 const CACHE_KEY = 'bps-cad-active-calls-v8';
@@ -20,7 +20,7 @@ export function recordCadRealtimeEvent(event){
 }
 
 const CACHE_MAX_AGE_MS = 65 * 60 * 1000;
-const MEMORY_DEDUPE_MS = 3_000;
+const MEMORY_DEDUPE_MS = 12_000;
 let inFlight = null;
 let memoryRows = null;
 let memoryRowsAt = 0;
@@ -130,12 +130,13 @@ export async function loadActiveDispatchCallRows(limit = 100) {
   if (Array.isArray(memoryRows) && Date.now() - memoryRowsAt < MEMORY_DEDUPE_MS) {
     return filterVisibleActiveCalls(memoryRows).slice(0, limit);
   }
-  if (Date.now() < requestBackoffUntil) {
+  const sharedRetry=Date.parse(getBase44RequestHealth().criticalRetryAt||"")||0;
+  if (Date.now() < Math.max(requestBackoffUntil,sharedRetry)) {
     if (Array.isArray(memoryRows)) return filterVisibleActiveCalls(memoryRows).slice(0, limit);
     const cached = readLastGoodCalls();
     if (Array.isArray(lastGoodRows))return filterVisibleActiveCalls(lastGoodRows).slice(0,limit);
     if (cached.length) return cached.slice(0, limit);
-    throw new Error('Active calls are waiting for the API retry window.');
+    throw Object.assign(new Error('Active calls are waiting for the API retry window.'),{status:429,retry_after_ms:Math.max(requestBackoffUntil,sharedRetry)-Date.now()});
   }
   if (inFlight) return (await inFlight).slice(0, limit);
 

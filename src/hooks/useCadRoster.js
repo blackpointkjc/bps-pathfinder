@@ -1,8 +1,9 @@
 import {createContext,createElement,useCallback,useContext,useEffect,useRef,useState} from 'react';
-import {base44} from '@/api/base44Client';
+import {base44,getBase44RequestHealth} from '@/api/base44Client';
 import {getAppDirectory} from '@/lib/appDirectory';
 import {isOperationalOfficer} from '@/lib/directoryUtils';
 import {getOfficerLocationSnapshot,subscribeOfficerLocationChanges,applyOfficerLocationEvent,clearOfficerLocationSnapshotCache} from '@/lib/officerLocationHub';
+import {rosterEventNeedsRead,cadReadRetryDelay} from "@/lib/cadRefreshBudget";
 const CadRosterContext=createContext(null);
 const emailOf=p=>String(p?.email||p?.officer_email||'').trim().toLowerCase();
 export function mergeCadRoster(directory=[],live=[]) {
@@ -20,6 +21,7 @@ function useLocalCadRoster(enabled=true){
  const refresh=useCallback((force=false)=>{
   if(!enabled)return Promise.resolve();
   if(pending.current)return pending.current;
+  if(cadReadRetryDelay(getBase44RequestHealth())>0&&liveRef.current.length)return Promise.resolve();
   if(!liveRef.current.length)setLoading(true);
   const request=(async()=>{
    const errors=[];
@@ -35,7 +37,7 @@ function useLocalCadRoster(enabled=true){
    }).catch(()=>errors.push('Live status unavailable; retry when connected.'));
    await statusRequest;
    if(mounted.current){setError(errors.join(" "));setLoading(false);}
-   if(!directoryRef.current.length||force)await getAppDirectory(false).then(payload=>{
+   if(!directoryRef.current.length&&!liveRef.current.length||force)await getAppDirectory(false).then(payload=>{
     if(!mounted.current)return;
     if(Array.isArray(payload.users)&&payload.users.length)directoryRef.current=payload.users;
     if(payload.meta?.degraded_sources?.includes('company employees'))errors.push('Officer directory delayed.');
@@ -50,16 +52,20 @@ function useLocalCadRoster(enabled=true){
   if(!enabled)return;
   mounted.current=true;void refresh();
   let reconcileTimer;
-  const reconcile=()=>{if(reconcileTimer)return;reconcileTimer=setTimeout(()=>{reconcileTimer=null;clearOfficerLocationSnapshotCache();void refresh();},3000);};
+  const reconcile=()=>{if(reconcileTimer)return;reconcileTimer=setTimeout(()=>{
+    reconcileTimer=null;
+    if(cadReadRetryDelay(getBase44RequestHealth())>0){reconcile();return;}
+    clearOfficerLocationSnapshotCache();void refresh();
+  },Math.max(10000,cadReadRetryDelay(getBase44RequestHealth())+250));};
   const unsub=subscribeOfficerLocationChanges(event=>{
-   if(event.directory_profile||event.type==='create'||event.type==='delete'||event.data?.status!==undefined)reconcile();
+   if(rosterEventNeedsRead(liveRef.current,event))reconcile();
    if(event.directory_profile&&event.type==='delete'){directoryRef.current=directoryRef.current.filter(row=>String(row.id)!==String(event.id||event.data?.id));liveRef.current=liveRef.current.filter(row=>String(row.user_id||row.id)!==String(event.id||event.data?.id));setRows(mergeCadRoster(directoryRef.current,liveRef.current));return;}
    liveRef.current=applyOfficerLocationEvent(liveRef.current,event);
    setRows(old=>applyOfficerLocationEvent(old,event));
   });
-  const timer=setInterval(()=>{if(document.visibilityState!=='hidden')void refresh();},15000);
+  const timer=setInterval(()=>{if(document.visibilityState!=='hidden')void refresh();},20000);
   const resume=()=>{if(document.visibilityState!=='hidden')reconcile();};
-  const subscriptions=[];for(const name of ['CallAssignment','TimeEntry','Unit']){try{const off=base44.entities[name].subscribe(reconcile);if(typeof off==='function')subscriptions.push(off);}catch{}}
+  const subscriptions=[];for(const name of ['CallAssignment','TimeEntry']){try{const off=base44.entities[name].subscribe(reconcile);if(typeof off==='function')subscriptions.push(off);}catch{}}
   window.addEventListener('bps-officer-status-changed',reconcile);window.addEventListener('bps-operational-resume',resume);
   const onPhotoUpdated=event=>{const change=event.detail;if(!change?.userId||!change?.profile_photo_url)return;setRows(old=>old.map(p=>String(p.id)===String(change.userId)?{...p,profile_photo_url:change.profile_photo_url}:p));void refresh();};
   window.addEventListener('online',resume);window.addEventListener('bps-personnel-photo-updated',onPhotoUpdated);

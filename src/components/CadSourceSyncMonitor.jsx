@@ -24,13 +24,13 @@ export default function CadSourceSyncMonitor({ user }) {
       // Continue a conservative best-effort sync while minimized. Browsers may
       // suspend an entire hidden tab, so server scheduling still owns 24/7 work.
       if (!active || running || !navigator.onLine) return;
-      const minimumInterval = 60_000;
+      const minimumInterval = 90_000;
       const health=getBase44RequestHealth();
-      if(Date.parse(health.criticalRetryAt||'')>Date.now())return;
+      if(Date.parse(health.criticalRetryAt||'')>Date.now()||health.rateLimitedUntil||health.criticalQueuedReads>0)return;
       const source=getCadSourceSnapshot();
       // On startup let the scheduled feed and initial CAD read establish their
       // heartbeat before trying a rescue ingestion. No competing startup scan.
-      if(source&&/^success/.test(source.poll_status||'')&&Date.now()-Date.parse(source.poll_at||'')<95000)return;
+      if(source&&/^success/.test(source.poll_status||'')&&Date.now()-Date.parse(source.poll_at||'')<120000)return;
       if(!cadSourceNeedsPoll(source))return;
       if (Date.now() - lastSyncAttemptAt < minimumInterval) return;
       // The CAD source has an independent backoff and a server lease.

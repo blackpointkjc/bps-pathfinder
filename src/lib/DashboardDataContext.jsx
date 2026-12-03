@@ -5,6 +5,8 @@
  * a background watchdog fallback, and explicit wake/recovery refreshes.
  */
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import {getBase44RequestHealth} from '@/api/base44Client';
+import {cadReadRetryDelay} from '@/lib/cadRefreshBudget';
 import { getOfficerLocationSnapshot } from '@/lib/officerLocationHub';
 import {getCadReadFailure} from '@/lib/cadSourceHealth';
 import { clearActiveDispatchCallMemoryCache, dedupeOperationalCalls, loadActiveDispatchCallRows, getActiveDispatchCallReadTime,readLastGoodCalls,saveLastGoodCalls } from '@/lib/activeDispatchCalls';
@@ -62,7 +64,7 @@ export function DashboardDataProvider({ children, loadRoster=true }) {
 
     const loadData = useCallback(async (force = false) => {
         const now = Date.now();
-        if (force) rateLimitedUntil.current = 0;
+        if(cadReadRetryDelay(getBase44RequestHealth(),now)>0 || now<rateLimitedUntil.current)return;
 
         // A rate limit must never hide already-persisted CAD data. Continue reading
         // DispatchCall while ingestion is backed off; only syncGrac is paused.
@@ -208,7 +210,6 @@ export function DashboardDataProvider({ children, loadRoster=true }) {
 
     // Clear stale rate limit state on mount (in-memory ref resets anyway, but clear UI state)
     useEffect(() => {
-        rateLimitedUntil.current = 0;
         setRateLimited(false);
     }, []);
 

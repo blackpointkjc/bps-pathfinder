@@ -26,8 +26,8 @@ const MAX_CONCURRENT_READS = 2;
 // Concurrency alone does not limit fast completions; space starts to avoid bursts.
 // Reduce artificial startup serialization; existing 429 backoff and two-read
 // concurrency cap still protect the API when the service is throttled.
-const READ_START_GAP_MS = 125;
-const ENTITY_LIST_START_GAP_MS = 650;
+const READ_START_GAP_MS = 350;
+const ENTITY_LIST_START_GAP_MS = 1000;
 const ENTITY_LIST_PACE_KEY = 'bps:entity-list-next-start';
 const entityListWaitMs = () => { try { return Math.max(0, Number(localStorage.getItem(ENTITY_LIST_PACE_KEY) || 0) - Date.now()); } catch { return 0; } };
 let nextReadStartAt = 0;
@@ -597,7 +597,8 @@ function invalidateReadCacheForRealtimeEntity(name) {
   if (name === 'CallHistory') prefixes.add('function:getCallHistoryFeed:');
   if (name === 'GeofenceAlert') prefixes.add('function:manageGeofenceAlerts:');
   if (['LocationHistory', 'GeofenceAlert', 'TimeEntry'].includes(name)) prefixes.add('function:getLocationAuditReport:');
-  if (name === 'ActiveOfficer' || name === 'Unit') prefixes.add('function:getOnDutyUnits:');
+  // The location hub patches GPS and duty changes in place; routine
+  // heartbeat/Unit events must not evict the canonical roster read cache.
 
   for (const prefix of prefixes) invalidateReadPrefix(prefix);
   for (const cacheKey of [...readCache.keys()]) {
