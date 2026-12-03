@@ -123,7 +123,7 @@ export default async function (req: Request) {
     const until = new Date(end).toISOString();
     const since = new Date(end - WINDOW_MS[range]).toISOString();
     const paged = body?.paged === true;
-    const offset = (value: unknown) => value === null ? null : Number.isSafeInteger(value) && Number(value) >= 0 ? Number(value) : 0;
+    const offset = (value: unknown) => value === null ? null : typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
     // Reads run with the caller's own token, so entity access rules still apply.
     // No service role is used for these records.
     const db = base44.entities;
@@ -235,6 +235,7 @@ export default async function (req: Request) {
       alertPageFirst: [byCallTime.rows[0]?.id || null, byCreated.rows[0]?.id || null],
       alerts: verified,
       excludedTest,
+      excludedTestIds: paged ? alerts.filter(alert => alert.isTest || alert.lifecycle.toLowerCase() === 'test').map(alert => alert.id) : undefined,
       truncated,
       partial: warnings.length > 0,
       calls,

@@ -270,3 +270,35 @@ test('agency closure releases an assignment without reporting officer clearance'
  assert.equal(result.responses[0].enRoute,Date.parse('2026-11-20T12:08:00Z'));
  assert.equal(result.responses[0].assignmentReleased,Date.parse('2026-11-20T12:25:00Z'));
 });
+
+test('the analytics endpoint retrieves more than 300 alerts through its two index cursors', async () => {
+ const { transformSync } = await import('esbuild');
+ const source = readFileSync('base44/functions/getPropertyResponseAnalytics/entry.ts', 'utf8')
+  .replace(/^import .*;$/gm, '');
+ const compiled = transformSync(source, { loader: 'ts', format: 'cjs' }).code;
+ const stamp = new Date(Date.now() - 60000).toISOString();
+ const records = Array.from({ length: 350 }, (_, id) => ({ id: String(id), callTime: stamp, created_date: stamp }));
+ const db = {
+  PropertyAlert: { filter: async (query, sort, limit, offset) => records.slice(offset, offset + limit) },
+ };
+ const mod = { exports: {} };
+ new Function('module', 'createClientFromRequest', 'portalSessionState', compiled)(
+  mod, () => ({ auth: { me: async () => ({ role: 'admin' }) }, entities: db }), async () => ({ state: 'valid' }),
+ );
+ let cursor;
+ const ids = new Set();
+ do {
+  const request = new Request('https://example.test/analytics', {
+   method: 'POST',
+   body: JSON.stringify({ range: '7d', windowEnd: stamp, paged: true, cursor }),
+  });
+  const response = await mod.exports.default(request);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.partial, false);
+  assert.equal(result.truncated, false);
+  for (const alert of result.alerts) ids.add(alert.id);
+  cursor = result.nextCursor;
+ } while (cursor);
+ assert.equal(ids.size, 350);
+});

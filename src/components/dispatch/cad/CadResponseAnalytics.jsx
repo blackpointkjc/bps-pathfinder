@@ -33,7 +33,7 @@ export default function CadResponseAnalytics() {
 async function loadResponseWindow(range, signal) {
   const windowEnd = new Date().toISOString();
   const alerts = new Map(), calls = new Map(), assignments = new Map(), logs = new Map();
-  const warnings = new Set(), seenPages = new Set();
+  const warnings = new Set(), seenPages = new Set(), excluded = new Set();
   let cursor, partial = false, truncated = false;
   do {
     signal.throwIfAborted();
@@ -51,6 +51,7 @@ async function loadResponseWindow(range, signal) {
     for (const call of page.calls || []) calls.set(call.id, call);
     for (const assignment of page.assignments || []) assignments.set(assignment.id, assignment);
     for (const log of page.logs || []) logs.set(log.id, log);
+    for (const id of page.excludedTestIds || []) excluded.add(id);
     for (const warning of page.warnings || []) warnings.add(warning);
     partial ||= Boolean(page.partial);
     truncated ||= Boolean(page.truncated);
@@ -59,7 +60,7 @@ async function loadResponseWindow(range, signal) {
   return {
     alerts: [...alerts.values()], calls: [...calls.values()],
     assignments: [...assignments.values()], logs: [...logs.values()],
-    warnings: [...warnings], partial, truncated,
+    warnings: [...warnings], excludedTest: excluded.size, partial, truncated,
   };
 }
 
@@ -182,7 +183,7 @@ function PropertyResponseAnalytics({ user }) {
       )}
       {!!query.data?.warnings?.length && (
         <p className="ra-warning" role="alert">
-          Partial sample: {query.data.warnings.join('; ')}. Missing data is not counted as zero.
+          {query.data.warnings.join(' · ')}
         </p>
       )}
 
