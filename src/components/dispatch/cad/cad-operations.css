@@ -429,3 +429,27 @@
   outline: 2px solid #effaff;
   outline-offset: 1px;
 }
+
+/* Give each action a visible hit area and a selected cue beyond color. */
+.cad-unified-controls .cad-terminal-nav button,
+.cad-unified-controls :is(.cad-duty-options button,.cad-duty-privacy) {
+  min-height: 36px;
+  padding-inline: 7px;
+  font-weight: 650;
+}
+.cad-unified-controls .cad-terminal-nav button[aria-current=page] {
+  outline: 1px solid #8bd6ed;
+  outline-offset: -1px;
+}
+.cad-unified-controls .cad-duty-options button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cad-unified-controls .cad-duty-privacy { border-color: #6390ac; color: #cff2ff; }
+@media (pointer: coarse) {
+  .cad-unified-controls .cad-terminal-nav button,
+  .cad-unified-controls :is(.cad-duty-options button,.cad-duty-privacy) {
+    min-height: 42px;
+  }
+}

@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { officerDutyStatuses } from '../OfficerDutyStatusControl';
 import OfficerDistressButton from '../OfficerDistressButton';
@@ -45,6 +46,7 @@ export default function CadMyStatus({ user }) {
     <div className="cad-duty-options" role="group" aria-label="My duty status">
       {options.map(option => <button key={option} type="button" disabled={saving}
         data-duty-tone={DUTY_TONES[option] || 'other'} aria-pressed={option === displayStatus} onClick={() => change(option)}>
+        {option === displayStatus && <Check size={13} aria-hidden="true" />}
         {option === 'Enroute' ? 'En route' : option}
       </button>)}
     </div>

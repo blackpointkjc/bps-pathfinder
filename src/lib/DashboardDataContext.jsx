@@ -6,6 +6,7 @@
  */
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import {getBase44RequestHealth} from '@/api/base44Client';
+import { CAD_MANUAL_RECOVERY } from '@/lib/cadRequestPolicy';
 import {cadReadRetryDelay} from '@/lib/cadRefreshBudget';
 import { getOfficerLocationSnapshot } from '@/lib/officerLocationHub';
 import {getCadReadFailure} from '@/lib/cadSourceHealth';
@@ -14,7 +15,7 @@ import { applyDispatchCallEvent, subscribeDispatchCallChanges } from '@/lib/disp
 
 
 const DashboardDataContext = createContext(null);
-const POLL_INTERVAL_MS = 15_000;        // Realtime paints immediately; recover missed CAD events within seconds
+const POLL_INTERVAL_MS = 25_000;        // Realtime paints immediately; recover missed CAD events within seconds
 const RATE_LIMIT_BACKOFF_MS = 15_000;   // Brief local pause only; never make CAD appear dead for minutes after one 429
 const MIN_REFRESH_MS = 3_000;           // Keep fallback reads responsive without overlapping realtime updates
 const USER_REFRESH_MS = 60_000;         // Unit roster changes slower than calls
@@ -175,7 +176,7 @@ export function DashboardDataProvider({ children, loadRoster=true }) {
 
     // Fallback local CAD refresh. Real-time entity subscriptions handle faster updates.
     useEffect(() => {
-        const id = setInterval(() => loadData(false), POLL_INTERVAL_MS);
+        const id = setInterval(() => { if (document.visibilityState !== 'hidden' && navigator.onLine) void loadData(false); }, POLL_INTERVAL_MS);
         return () => clearInterval(id);
     }, [loadData]);
 
@@ -242,7 +243,15 @@ export function DashboardDataProvider({ children, loadRoster=true }) {
     // changes can occur every few seconds and were causing a request storm. The
     // periodic user refresh above is sufficient for the dashboard roster.
 
-    const manualRefresh = useCallback(async () => { clearActiveDispatchCallMemoryCache(); await loadData(true); }, [loadData]);
+    const manualRefresh = useCallback(async () => {
+        clearActiveDispatchCallMemoryCache();
+        await loadData(true);
+    }, [loadData]);
+    useEffect(() => {
+        const retry = event => event.detail?.add?.(manualRefresh());
+        window.addEventListener(CAD_MANUAL_RECOVERY, retry);
+        return () => window.removeEventListener(CAD_MANUAL_RECOVERY, retry);
+    }, [manualRefresh]);
 
     return (
         <DashboardDataContext.Provider value={{ calls, users, loading, lastRefresh, rateLimited, requestCount, manualRefresh }}>

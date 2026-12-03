@@ -29,3 +29,11 @@ test('CAD banner distinguishes unrelated throttling from an unconfirmed or stale
  assert.equal(cadConnectionProblem({...base,confirmedAt:now-40000,failure:'429'}),true);
  assert.equal(cadConnectionProblem({...base,officerError:true}),true);
 });
+
+test('critical CAD reads can wait out a known provider cooldown without extending ordinary reads', async () => {
+ const { cadQueueTimeout } = await import('../src/lib/cadRequestPolicy.js');
+ assert.equal(cadQueueTimeout(15000, 1000, 31000, true), 45000);
+ assert.equal(cadQueueTimeout(15000, 1000, 31000, false), 15000);
+ assert.equal(cadQueueTimeout(15000, 31000, 1000, true), 15000);
+ assert.equal(cadQueueTimeout(15000, 1000, 120000, true), 75000);
+});

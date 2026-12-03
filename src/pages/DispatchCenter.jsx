@@ -1,4 +1,5 @@
 import GracFeedIndicator from '@/components/dispatch/cad/GracFeedIndicator';
+import { CAD_MANUAL_RECOVERY } from '@/lib/cadRequestPolicy';
 import usePropertyAssignmentCalls from '@/hooks/usePropertyAssignmentCalls';
 import {needsPropertyAssignment,assignedCadUnitIds,isVerifiedPropertyCall} from '@/lib/cadWorkspaceModel';
 import CadCloneIncidentDialog from '@/components/dispatch/cad/CadCloneIncidentDialog';
@@ -223,6 +224,11 @@ function DispatchWorkspace({embedded=false}) {
             void loadActiveCalls(true);
         };
         window.addEventListener('bps-cad-ingest-finished', onCadIngestFinished);
+        const onManualCadRecovery = event => {
+            clearActiveDispatchCallMemoryCache();
+            event.detail?.add?.(loadActiveCalls(true));
+        };
+        window.addEventListener(CAD_MANUAL_RECOVERY, onManualCadRecovery);
 
         const unitsInterval = setInterval(() => {
             if (document.visibilityState === 'visible') loadUnits();
@@ -260,6 +266,7 @@ function DispatchWorkspace({embedded=false}) {
             window.clearTimeout(wakeRefreshTimer);
             clearInterval(localInterval);
             window.removeEventListener('bps-cad-ingest-finished', onCadIngestFinished);
+            window.removeEventListener(CAD_MANUAL_RECOVERY, onManualCadRecovery);
             clearInterval(unitsInterval);
             clearInterval(secondaryInterval);
             window.removeEventListener('bps-officer-status-changed', onStatusChanged);

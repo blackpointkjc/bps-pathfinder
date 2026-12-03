@@ -1,5 +1,5 @@
 import {runSecureSessionRequest} from '@/lib/secureSessionRequest';
-import {cadReadAction,isCriticalCadRead,retryDeadline} from '@/lib/cadRequestPolicy';
+import {cadQueueTimeout, cadReadAction,isCriticalCadRead,retryDeadline} from '@/lib/cadRequestPolicy';
 import {isIaRead,iaReadCacheMs} from '@/lib/iaRequestPolicy';
 import {isFullAccessOwner,effectivePortalIdentity} from '@/lib/portalAccess';
 import {offlineIdentity,rememberOfflineIdentity,forgetOfflineIdentity} from '@/lib/offlineSession';
@@ -423,8 +423,9 @@ function queuedRead(key, task, meta = {}) {
     // minutes. Background/administrative reads retain their full allowance.
     const foregroundTimeout = meta?.kind === 'function' && ['getActiveDispatchCalls', 'getOnDutyUnits', 'getRoadSpeedLimit', 'routeNavigation', 'getMyDispatchQueue'].includes(meta?.name)
       ? (meta?.name === 'routeNavigation' ? 10_000 : ['getActiveDispatchCalls','getMyDispatchQueue'].includes(meta?.name)?15_000:35_000) : READ_QUEUE_TIMEOUT_MS;
-    job.totalQueueTimeoutMs = foregroundTimeout;
-    armQueueTimeout(foregroundTimeout);
+    const queueDeadline = Math.max(readRecoveryUntil, sharedCriticalRetryAt());
+    job.totalQueueTimeoutMs = cadQueueTimeout(foregroundTimeout, Date.now(), queueDeadline, isCriticalCadRead(meta));
+    armQueueTimeout(job.totalQueueTimeoutMs);
     const insertAt = readQueue.findIndex(queued => Number(queued.priority || 0) < job.priority);
     if (insertAt < 0) readQueue.push(job);
     else readQueue.splice(insertAt, 0, job);

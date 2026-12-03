@@ -15,3 +15,9 @@ export function cadConnectionProblem({now,confirmedAt,failure,criticalQueued,cri
  const stale=!confirmedAt||now-confirmedAt>30000;
  return Boolean(officerError||(stale&&(failure||criticalQueued>0&&(criticalWait>=12000||criticalRetryAt>now))));
 }
+
+export const CAD_MANUAL_RECOVERY = 'bps-cad-manual-recovery';
+
+export function cadQueueTimeout(baseMs, now, retryAt, critical) {
+ return baseMs + (critical ? Math.min(60_000, Math.max(0, retryAt - now)) : 0);
+}
