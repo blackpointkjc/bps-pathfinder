@@ -845,7 +845,7 @@ export default function JurisdictionBoundaries({ filters = {} }) {
             )}
 
             {/* Henrico County Districts */}
-            {filteredHenricoDistricts && (
+            {filters.showHenricoDistricts !== false && filteredHenricoDistricts && (
                 <GeoJSON
                     key={`henrico-${henricoDistrict}`}
                     data={filteredHenricoDistricts}

@@ -381,7 +381,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
           registerCadIcons(map);
           if(!map.getSource('pathfinder-districts')){
             map.addSource('pathfinder-districts',{type:'geojson',data:featureCollection([])});
-            const color=['match',['get','kind'],'richmond-beat','#5cdeff','#f4c870'];
+            const color=['match',['get','kind'],'richmond-beat','#5cdeff','henrico-district','#b5a5ff','#f4c870'];
             const before=map.getLayer('pathfinder-priority-ring')?'pathfinder-priority-ring':undefined;
             map.addLayer({id:'pathfinder-district-fill',type:'fill',source:'pathfinder-districts',paint:{'fill-color':color,'fill-opacity':0.12}},before);
             map.addLayer({id:'pathfinder-district-lines',type:'line',source:'pathfinder-districts',paint:{'line-color':color,'line-width':2.4}},before);

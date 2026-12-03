@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CAD_DISTRICT_LAYERS } from '@/lib/cadDistrictLayerSettings';
 import { Layers } from 'lucide-react';
 import { emergencyStations } from '@/lib/emergencyStationCatalog';
 
@@ -23,8 +24,10 @@ export function MapIconFilterContent({ filters, onChange }) {
      </label>)}
    </div>
    {'showRichmond113' in filters && <fieldset className="pf-region-options"><legend>District overlays</legend>
-     <label><input type="checkbox" checked={filters.showRichmond113 !== false} onChange={event=>toggle('showRichmond113',event.target.checked)}/>Richmond beats 113A / 113B</label>
-     <label><input type="checkbox" checked={filters.showChesterfieldDistricts !== false} onChange={event=>toggle('showChesterfieldDistricts',event.target.checked)}/>Chesterfield magisterial districts</label>
+     {CAD_DISTRICT_LAYERS.map(({ setting, label }) => <label key={setting}>
+       <input type="checkbox" checked={filters[setting] !== false} onChange={event => toggle(setting, event.target.checked)} />
+       <span>{label}</span>
+     </label>)}
    </fieldset>}
    <fieldset className="pf-region-options"><legend>Fire & rescue coverage</legend>
      {regions.map(([key,label])=><label key={key}><input type="checkbox" checked={filters[key]!==false} onChange={event=>toggle(key,event.target.checked)}/><span>{label}</span><small>{emergencyStations.filter(station=>station.agency===key.replace('Facilities','')).length} locations</small></label>)}

@@ -1,3 +1,4 @@
+import { CAD_DISTRICT_DEFAULTS, CAD_DISTRICT_LAYERS, visibleCadDistricts } from '../src/lib/cadDistrictLayerSettings.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -52,12 +53,20 @@ test('even assigned and source-confirmed incidents expire from map at one hour b
  assert.ok(read('src/pages/Navigation.jsx').includes('const indexCalls=mapWindowCalls.filter'));
 });
 
-test('TomTom Navigation draws the two published Richmond beats and five Chesterfield districts', () => {
+test('Navigation loads the published Richmond, Henrico and Chesterfield overlays by default', () => {
  const data = JSON.parse(readFileSync('src/data/cadDistrictBoundaries.json', 'utf8'));
  const richmond = data.features.filter(row => row.properties.kind === 'richmond-beat');
  const chesterfield = data.features.filter(row => row.properties.kind === 'chesterfield-district');
  assert.deepEqual(richmond.map(row => row.properties.label).sort(), ['113A', '113B']);
  assert.equal(chesterfield.length, 5);
+ const henrico = data.features.filter(row => row.properties.kind === 'henrico-district');
+ assert.deepEqual(henrico.map(row => row.properties.label).sort(), ['Brookland', 'Fairfield', 'Three Chopt', 'Tuckahoe', 'Varina']);
+ assert.equal(visibleCadDistricts(data).features.length, 12);
+ assert.equal(visibleCadDistricts(data, CAD_DISTRICT_DEFAULTS).features.length, 12);
+ for (const layer of CAD_DISTRICT_LAYERS) {
+  const visible = visibleCadDistricts(data, { [layer.setting]: false });
+  assert.deepEqual(visible.features.map(row => row.properties.kind), data.features.filter(row => row.properties.kind !== layer.kind).map(row => row.properties.kind));
+ }
  assert.ok(data.features.every(row => ['Polygon', 'MultiPolygon'].includes(row.geometry.type)));
  const navigation = readFileSync('src/pages/Navigation.jsx', 'utf8');
  const tomtom = readFileSync('src/components/map/TomTomSdkMapPreview.jsx', 'utf8');

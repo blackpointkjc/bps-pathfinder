@@ -12,8 +12,9 @@ import { readRecentDestinations, rememberDestination } from '@/lib/recentDestina
 import { shouldSetDispatchEnroute } from '@/lib/navigationStatus';
 import { observeElementSize } from '@/lib/observeElementSize';
 import CadHeaderActions, { CadHeaderTarget } from '@/components/dispatch/cad/CadHeaderActions';
-// Published Richmond Police Beats (layer 0) and Chesterfield Administrative districts (layer 9).
+// Published Richmond Police Beats and Henrico and Chesterfield magisterial districts.
 import districtBoundaries from '@/data/cadDistrictBoundaries.json';
+import { CAD_DISTRICT_DEFAULTS, visibleCadDistricts } from '@/lib/cadDistrictLayerSettings';
 import LiveMapToolbar from '@/components/map/LiveMapToolbar';
 import usePatrolSpeeding from '@/components/usePatrolSpeeding';
 import PatrolSpeedSigns from '@/components/map/PatrolSpeedSigns';
@@ -287,16 +288,14 @@ function NavigationWorkspace({embedded=false}={}) {
     const [jurisdictionFilters, setJurisdictionFilters] = useState(() => {
         const defaults = {baseMapType:'street',showPoliceStations:true,showFireStations:true,
           showRescueStations:true,showEMS:true,showJails:true,
-          richmondFacilities:true,henricoFacilities:true,chesterfieldFacilities:true,showRichmond113:true,showChesterfieldDistricts:true};
+          richmondFacilities:true,henricoFacilities:true,chesterfieldFacilities:true,...CAD_DISTRICT_DEFAULTS};
         try { return {...defaults,...JSON.parse(localStorage.getItem('bps-map-icon-filters-v1') || '{}')}; }
         catch { return defaults; }
     });
-    const districtOverlays = useMemo(() => ({
-        ...districtBoundaries,
-        features: districtBoundaries.features.filter(feature => feature.properties.kind === 'richmond-beat'
-            ? jurisdictionFilters.showRichmond113 !== false
-            : jurisdictionFilters.showChesterfieldDistricts !== false),
-    }), [jurisdictionFilters.showRichmond113, jurisdictionFilters.showChesterfieldDistricts]);
+    const districtOverlays = useMemo(
+        () => visibleCadDistricts(districtBoundaries, jurisdictionFilters),
+        [jurisdictionFilters],
+    );
     const changeMapIconFilters = filters => {
         setJurisdictionFilters(filters);
         try { localStorage.setItem('bps-map-icon-filters-v1', JSON.stringify(filters)); } catch {}
