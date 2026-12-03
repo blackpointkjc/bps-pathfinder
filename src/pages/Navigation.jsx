@@ -1051,6 +1051,7 @@ function NavigationWorkspace({embedded=false}={}) {
             setNavDurationMinutes(Math.max(1, Math.ceil(route.duration / 60), Math.ceil((route.distance / 1609.344) * 60 / 65)));
             setFollowMyLocation(true);
             setIsNavigating(true);
+            setMapToolsPanel(null);
             // Save only the current user's active destination, not the full
             // route, which must be recalculated from a fresh GPS fix on resume.
             try{sessionStorage.setItem('bps:active-navigation',JSON.stringify({

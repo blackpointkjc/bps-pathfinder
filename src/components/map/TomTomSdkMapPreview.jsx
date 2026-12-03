@@ -663,6 +663,25 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
   const navigationFollow = navigation?.follow !== false;
   const wasNavigatingRef = useRef(false);
   useEffect(()=>{
+    const sdk=sdkRef.current;
+    if (!ready || !navigationActive || !sdk) return;
+    let cancelled=false;
+    let restoreBuildings;
+    void import('@tomtom-org/maps-sdk/map')
+      .then(({BaseMapModule}) => cancelled ? null : BaseMapModule.get(sdk))
+      .then(baseMap => {
+        if (!baseMap || cancelled) return;
+        const group={layerGroups:{show:'only',values:['buildings3D']}};
+        const wasVisible=baseMap.isVisible(group);
+        if (!wasVisible) {
+          baseMap.setVisible(true,group);
+          restoreBuildings=()=>baseMap.setVisible(false,group);
+        }
+      })
+      .catch(error => { if (!cancelled) console.warn('3D buildings unavailable',error?.message); });
+    return ()=>{cancelled=true;if(sdkRef.current===sdk)restoreBuildings?.();};
+  },[ready,navigationActive]);
+  useEffect(()=>{
     const map=sdkRef.current?.mapLibreMap;
     if (!ready || !map) return;
     if (wasNavigatingRef.current && !navigationActive) {
