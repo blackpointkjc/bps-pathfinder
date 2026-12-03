@@ -21,3 +21,15 @@ test('unit roster counts each unit once, separates duty from connectivity, and u
  assert.equal(compactLastSeen(new Date(now-1110*3600000).toISOString(),now),'46d ago');
  assert.equal(compactLastSeen('',now),'Not recorded');
 });
+
+test('officer details show saved platoon and only active attached incidents',async()=>{
+ const {unitPlatoonLabel,unitOpenCalls}=await import('../src/lib/cadUnitPresentation.js');
+ assert.equal(unitPlatoonLabel({platoon:'A'}),'Platoon A');
+ assert.equal(unitPlatoonLabel({platoon:'Command'}),'Company Command');
+ assert.equal(unitPlatoonLabel({platoon:'Platoon B'}),'Platoon B');
+ const u={id:'u',unit_number:'401',platoon:'A',current_call_id:'old'};
+ const calls=[{id:'old',status:'Cleared',assigned_units:['u']},{id:'one',status:'On Scene',assigned_units:['u']},{id:'two',status:'Dispatched',pathfinder_assignment_unit_ids:['u']},{id:'three',status:'New',assigned_units:['other']},{id:'four',status:'New',property_closed:true,assigned_units:['u']},{id:'five',status:'New',property_assignments:[{unit_id:'u',active:false}]}];
+ assert.deepEqual(new Set(unitOpenCalls(u,calls).map(c=>c.id)),new Set(['one','two']));
+ assert.deepEqual(unitOpenCalls(u,[calls[0],calls[2+1]]),[]);
+ assert.equal(rosterEventNeedsRead([{id:'u',platoon:'A'}],{type:'update',id:'u',directory_profile:true,data:{platoon:'B'}}),true);
+});

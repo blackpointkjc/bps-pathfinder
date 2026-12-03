@@ -30,3 +30,12 @@
 .cc-split-board .pf-roster-connection time{font-variant-numeric:tabular-nums;color:#b6c5d4}
 .cc-split-board .cc-grid[data-view=units] .pf-roster-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));align-content:start}
 @container(max-width:640px){.cc-split-board .pf-roster-card{min-height:64px}.cc-split-board .pf-roster-info>strong{font-size:14px}}
+
+.cc-split-board .pf-unit-detail{border-top:1px solid #46617b;background:#132438;padding:10px 12px;flex:none}
+.cc-split-board .pf-unit-detail-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cc-split-board .pf-unit-detail-heading b{font:650 15px/1.35 system-ui;color:#f0f6fc}
+.cc-split-board .pf-unit-detail-heading button{padding:4px;color:#d6e5f3}
+.cc-split-board .pf-unit-detail>p{margin:4px 0;color:#c4d5e3}
+.cc-split-board .pf-unit-call-heading{margin-top:8px;font-weight:650;color:#e0eaf4}
+.cc-split-board .pf-unit-detail .pf-unit-call{display:flex;flex-direction:column;gap:4px;width:100%;margin-top:6px;padding:8px;border:1px solid #405a73;border-radius:4px;background:#1b344c}
+.cc-split-board .pf-unit-call span{font-size:12px;color:#c7d5e3}

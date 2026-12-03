@@ -647,6 +647,8 @@ Deno.serve(async (req) => {
           full_name: user.full_name || [user.first_name, user.last_name].filter(Boolean).join(' '),
           officer_name: user.full_name || [user.first_name, user.last_name].filter(Boolean).join(' '),
           rank: user.rank || '',
+          platoon: user.platoon || '',
+          oversight_platoon: user.oversight_platoon || '',
           profile_photo_url: user.profile_photo_url || '',
           unit_number: user.unit_number || active?.unit_number || '',
           status: resolvedStatus,

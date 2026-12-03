@@ -77,7 +77,7 @@ export function applyOfficerLocationEvent(rows = [], event) {
 
     const next = { ...row };
     const fields = [
-      ...(event?.directory_profile ? ['unit_number','rank','first_name','last_name','full_name','officer_name','profile_photo_url','status_since'] : []),
+      ...(event?.directory_profile ? ['unit_number','rank','first_name','last_name','full_name','officer_name','profile_photo_url','status_since','platoon','oversight_platoon'] : []),
       'status','session_active','current_call_id','current_call_info','current_location',
       'latitude',
       'longitude','heading','speed','accuracy','gps_updated_at','gps_source','last_update',

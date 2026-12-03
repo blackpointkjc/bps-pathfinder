@@ -11,7 +11,7 @@ export function mergeCadRoster(directory=[],live=[]) {
  const known=new Set(directory.map(emailOf).filter(Boolean));
  const joined=directory.filter(isOperationalOfficer).map(p=>{
   const status=byEmail.get(emailOf(p));
-  return {...p,...status,id:p.id||status?.user_id||status?.id,user_id:p.id||status?.user_id,email:p.email,rank:p.rank||status?.rank,last_name:p.last_name||status?.last_name,additional_roles:p.additional_roles||status?.additional_roles||[],disabled:p.disabled,termination_date:p.termination_date,employment_status:p.employment_status,account_status:p.account_status,platoon:p.platoon||p.oversight_platoon||status?.platoon||status?.oversight_platoon||null,profile_photo_url:p.profile_photo_url||status?.profile_photo_url,status:status?.status||p.status||'Out of Service'};
+  return {...p,...status,id:p.id||status?.user_id||status?.id,user_id:p.id||status?.user_id,email:p.email,rank:p.rank||status?.rank,last_name:p.last_name||status?.last_name,additional_roles:p.additional_roles||status?.additional_roles||[],disabled:p.disabled,termination_date:p.termination_date,employment_status:p.employment_status,account_status:p.account_status,platoon:status?.platoon??p.platoon??null,oversight_platoon:status?.oversight_platoon??p.oversight_platoon??null,profile_photo_url:p.profile_photo_url||status?.profile_photo_url,status:status?.status||p.status||'Out of Service'};
  });
  return [...joined,...live.filter(p=>!known.has(emailOf(p))&&isOperationalOfficer({...p,email:p.email||p.officer_email})).map(p=>({...p,id:p.user_id||p.id,email:p.email||p.officer_email,status:p.status||'Out of Service'}))];
 }
@@ -60,6 +60,7 @@ function useLocalCadRoster(enabled=true){
   const unsub=subscribeOfficerLocationChanges(event=>{
    if(rosterEventNeedsRead(liveRef.current,event))reconcile();
    if(event.directory_profile&&event.type==='delete'){directoryRef.current=directoryRef.current.filter(row=>String(row.id)!==String(event.id||event.data?.id));liveRef.current=liveRef.current.filter(row=>String(row.user_id||row.id)!==String(event.id||event.data?.id));setRows(mergeCadRoster(directoryRef.current,liveRef.current));return;}
+   if(event.directory_profile)directoryRef.current=applyOfficerLocationEvent(directoryRef.current,event);
    liveRef.current=applyOfficerLocationEvent(liveRef.current,event);
    setRows(old=>applyOfficerLocationEvent(old,event));
   });
