@@ -103,7 +103,17 @@ function loadVehicleImages() {
     const image = new Image();
     image.src = source;
     await image.decode();
-    return [name, image];
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth + 16;
+    canvas.height = image.naturalHeight + 16;
+    const context = canvas.getContext('2d');
+    context.shadowColor = '#fff4c7';
+    context.shadowBlur = 8;
+    context.drawImage(image, 8, 8);
+    context.drawImage(image, 8, 8);
+    context.shadowBlur = 0;
+    context.drawImage(image, 8, 8);
+    return [name, context.getImageData(0, 0, canvas.width, canvas.height)];
   })).catch(() => []);
   return vehicleImages;
 }
@@ -397,9 +407,9 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
           if(cancelled) return;
           registerCadIcons(map);
           void loadVehicleImages().then(images => {
-            if (cancelled || !map.getStyle()) return;
+            if (cancelled || !map.getLayer('pathfinder-self-dot')) return;
             for (const [name, image] of images) {
-              if (!map.hasImage(name)) map.addImage(name, image, {pixelRatio:4});
+              if (!map.hasImage(name)) map.addImage(name, image, {pixelRatio:3});
             }
           });
           if(!map.getSource('pathfinder-districts')){
@@ -427,22 +437,28 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
           if(!map.getSource('pathfinder-units')){
             map.addSource('pathfinder-units',{type:'geojson',data:featureCollection([])});
             map.addLayer({id:'pathfinder-units-dot',type:'symbol',source:'pathfinder-units',
-              layout:{'icon-image':['coalesce',['image','bps-interceptor-front'],['image',['get','icon']]],'icon-size':1,'icon-allow-overlap':true,'icon-ignore-placement':true}});
+              layout:{'icon-image':['coalesce',['image','bps-interceptor-front'],['image',['get','icon']]],'icon-size':1.05,'icon-pitch-alignment':'viewport','icon-rotation-alignment':'viewport','icon-allow-overlap':true,'icon-ignore-placement':true}});
             map.addLayer({id:'pathfinder-units-gps-pings',type:'circle',source:'pathfinder-units',
-              paint:{'circle-radius':4,'circle-translate':[21,-10],'circle-color':['match',['get','icon'],'bps-unit-supervisor','#facc15','bps-unit-enroute','#ef4444','bps-unit-scene','#22c55e','bps-unit-busy','#f59e0b','bps-unit-offline','#64748b','#0ea5e9'],'circle-stroke-color':'#ffffff','circle-stroke-width':1.5,'circle-opacity':0.95}});
+              paint:{'circle-radius':4,'circle-translate':[29,-12],'circle-translate-anchor':'viewport','circle-color':['match',['get','icon'],'bps-unit-supervisor','#facc15','bps-unit-enroute','#ef4444','bps-unit-scene','#22c55e','bps-unit-busy','#f59e0b','bps-unit-offline','#64748b','#0ea5e9'],'circle-stroke-color':'#ffffff','circle-stroke-width':1.5,'circle-opacity':0.95}});
             map.addLayer({id:'pathfinder-units-label',type:'symbol',source:'pathfinder-units',
-              layout:{'text-field':['get','label'],'text-size':9,'text-offset':[0,2.1],'text-max-width':8,'text-optional':true,'text-allow-overlap':false},
+              layout:{'text-field':['get','label'],'text-size':9,'text-offset':[0,2.9],'text-max-width':8,'text-optional':true,'text-allow-overlap':false},
               paint:{'text-color':'#fff','text-halo-color':'#075985','text-halo-width':2}});
           }
           if(!map.getSource('pathfinder-self')){
             map.addSource('pathfinder-self',{type:'geojson',data:featureCollection([])});
+            map.addLayer({id:'pathfinder-self-halo',type:'circle',source:'pathfinder-self',
+              paint:{'circle-radius':24,'circle-color':'#142f4c','circle-opacity':0.7,'circle-stroke-width':2,'circle-stroke-color':'#c8f8ff','circle-pitch-alignment':'viewport'}});
             map.addLayer({id:'pathfinder-self-dot',type:'symbol',source:'pathfinder-self',
-              layout:{'icon-image':['coalesce',['image',['get','vehicle']],['image','bps-self-shield']],'icon-size':1,'icon-allow-overlap':true,'icon-ignore-placement':true}});
+              layout:{'icon-image':['coalesce',['image',['get','vehicle']],['image','bps-self-shield']],'icon-size':1.25,'icon-pitch-alignment':'viewport','icon-rotation-alignment':'viewport','icon-allow-overlap':true,'icon-ignore-placement':true}});
           }
           if(!map.getSource('pathfinder-route')){
             map.addSource('pathfinder-route',{type:'geojson',data:featureCollection([])});
+            map.addLayer({id:'pathfinder-route-outline',type:'line',source:'pathfinder-route',
+              layout:{'line-cap':'round','line-join':'round'},
+              paint:{'line-color':'#153d65','line-width':13}});
             map.addLayer({id:'pathfinder-route-line',type:'line',source:'pathfinder-route',
-              paint:{'line-color':'#38bdf8','line-width':6,'line-opacity':0.9}});
+              layout:{'line-cap':'round','line-join':'round'},
+              paint:{'line-color':'#6ceaff','line-width':8}});
           }
           if(!map.getSource('pathfinder-geofence')){
             map.addSource('pathfinder-geofence',{type:'geojson',data:featureCollection([])});
@@ -485,6 +501,9 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
             map.addLayer({id:'pathfinder-distress-halo',type:'circle',source:'pathfinder-distress',paint:{'circle-radius':24,'circle-color':'#ef4444','circle-opacity':0.35,'circle-stroke-color':'#ef4444','circle-stroke-width':3}});
             map.addLayer({id:'pathfinder-distress-pin',type:'circle',source:'pathfinder-distress',paint:{'circle-radius':13,'circle-color':'#b91c1c','circle-stroke-color':'#fff','circle-stroke-width':3}});
             map.addLayer({id:'pathfinder-distress-label',type:'symbol',source:'pathfinder-distress',layout:{'text-field':['get','label'],'text-size':13,'text-offset':[0,-2],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#fff','text-halo-color':'#991b1b','text-halo-width':3}});
+          }
+          for(const id of ['pathfinder-units-dot','pathfinder-units-gps-pings','pathfinder-units-label','pathfinder-self-halo','pathfinder-self-dot','pathfinder-distress-halo','pathfinder-distress-pin','pathfinder-distress-label']){
+            if(map.getLayer(id)) map.moveLayer(id);
           }
           syncCadData(map);
           // Driving-style 3D buildings need a pitched camera and sufficiently
@@ -641,26 +660,41 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
     const map=sdkRef.current?.mapLibreMap;
     if(ready&&map)syncCadData(map);
   },[ready,currentLocation,navigationActive,recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays]);
+  const navigationFollow = navigation?.follow !== false;
+  const wasNavigatingRef = useRef(false);
   useEffect(()=>{
     const map=sdkRef.current?.mapLibreMap;
-    const driving=Boolean(navigation) || Number(speedMph)>=5;
-    if (!ready || !map || !coords(currentLocation) || !driving || userInteractedRef.current) return;
+    if (!ready || !map) return;
+    if (wasNavigatingRef.current && !navigationActive) {
+      map.easeTo({pitch:0,bearing:0,duration:350});
+    }
+    if (navigationActive && !wasNavigatingRef.current) {
+      userInteractedRef.current=false;
+      lastFollowAtRef.current=0;
+    }
+    wasNavigatingRef.current=navigationActive;
+  },[ready,navigationActive]);
+  useEffect(()=>{
+    const map=sdkRef.current?.mapLibreMap;
+    const driving=navigationActive || Number(speedMph)>=5;
+    if (!ready || !map || !coords(currentLocation) || !driving || (!navigationFollow && navigationActive) || userInteractedRef.current) return;
     const now=Date.now();
     if(now-lastFollowAtRef.current<700)return;
     lastFollowAtRef.current=now;
-    const bearing=Number.isFinite(Number(heading)) ? Number(heading) : map.getBearing();
+    const bearing=heading != null && Number.isFinite(Number(heading)) ? Number(heading) : map.getBearing();
     map.easeTo({center:[Number(currentLocation[1]),Number(currentLocation[0])],
-      zoom:safeZoom(Math.max(map.getZoom(),16)),
-      // At building-level zoom, an upright camera keeps roads in frame and
-      // avoids viewing mostly sky/3D geometry on a small mobile viewport.
-      pitch:map.getZoom()>=18?TOMTOM_CLOSE_PITCH:45,
+      zoom:navigationActive ? 17.5 : safeZoom(Math.max(map.getZoom(),16)),
+      pitch:navigationActive ? 53 : map.getZoom()>=18?TOMTOM_CLOSE_PITCH:45,
+      offset:navigationActive ? [0, Math.round(map.getContainer().clientHeight * 0.19)] : [0,0],
       bearing,duration:650,essential:true});
-  },[ready,currentLocation,heading,navigation?.instruction,speedMph]);
+  },[ready,currentLocation,heading,navigationActive,navigationFollow,speedMph]);
   useEffect(()=>{
     if(!ready || !recenterRevision)return;
     userInteractedRef.current=false;
     const map=sdkRef.current?.mapLibreMap;
-    if(map && coords(currentLocation))map.flyTo({center:[Number(currentLocation[1]),Number(currentLocation[0])],zoom:16,duration:550});
+    if(map && coords(currentLocation))map.easeTo({center:[Number(currentLocation[1]),Number(currentLocation[0])],
+      zoom:navigationActive?17.5:16,pitch:navigationActive?53:map.getPitch(),
+      offset:navigationActive?[0,Math.round(map.getContainer().clientHeight*0.19)]:[0,0],duration:550});
   },[ready,recenterRevision]);
   // Explicit tactical map controls. Do not recenter on background GPS updates.
   useEffect(()=>{

@@ -43,14 +43,14 @@ const makeCurrentOfficerVehicle = (heading = null, flashAssignedEnroute = false,
         html: `
           <div style="position:relative;width:41px;height:48px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.58));">
             ${flashAssignedEnroute ? `<div style="position:absolute;left:14px;top:0;width:30px;height:7px;border-radius:5px;overflow:hidden;border:1px solid #fff;z-index:4;background:#052e16"><span style="position:absolute;left:0;top:0;width:50%;height:100%;background:#22c55e;animation:bpsCurrentAssignedFlash .75s infinite"></span><span style="position:absolute;right:0;top:0;width:50%;height:100%;background:#ffffff;animation:bpsCurrentAssignedFlash .75s .375s infinite"></span></div>` : ''}
-            <img alt="" src="${rearView ? interceptorRear : interceptorFront}" style="position:absolute;left:4px;top:5px;width:50px;height:32px;object-fit:contain;z-index:2;filter:drop-shadow(0 0 1px #fff)">
-            <span style="position:absolute;z-index:3;top:35px;left:29px;transform:translateX(-50%);color:#fff;background:#07131c;border:1px solid #67e8f9;border-radius:4px;padding:0 4px;font:900 11px Arial,sans-serif;white-space:nowrap">${unitLabel}</span>
-            ${Number.isFinite(Number(heading)) ? `<div style="position:absolute;left:25px;top:-9px;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:11px solid #67e8f9;transform:rotate(${normalizedHeading}deg);transform-origin:4px 42px;z-index:1"></div>` : ''}
+            <img alt="" src="${rearView ? interceptorRear : interceptorFront}" style="position:absolute;left:0;top:0;width:72px;height:43px;object-fit:contain;z-index:2;filter:drop-shadow(0 0 2px #fff8df) drop-shadow(0 0 2px #fff8df)">
+            <span style="position:absolute;z-index:3;top:41px;left:36px;transform:translateX(-50%);color:#fff;background:#07131c;border:1px solid #67e8f9;border-radius:4px;padding:0 4px;font:900 11px Arial,sans-serif;white-space:nowrap">${unitLabel}</span>
+            ${Number.isFinite(Number(heading)) ? `<div style="position:absolute;left:32px;top:-9px;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:11px solid #67e8f9;transform:rotate(${normalizedHeading}deg);transform-origin:4px 42px;z-index:1"></div>` : ''}
           </div>
           <style>@keyframes bpsCurrentAssignedFlash{0%,48%{opacity:1}50%,100%{opacity:.18}}</style>
         `,
-        iconSize: [58, 48],
-        iconAnchor: [29, 24],
+        iconSize: [72, 54],
+        iconAnchor: [36, 23],
         popupAnchor: [0, -42],
     });
 };
@@ -329,6 +329,7 @@ const MapView = function MapView({ currentLocation, destination, route, trafficS
             {currentUserId && safeCurrentLocation && !ownLocationHidden && (
                 <Marker
                     key="self-location"
+                    zIndexOffset={1500}
                     position={safeCurrentLocation}
                     icon={isNavigating ? makeCurrentOfficerVehicle(0, flashAssignedEnroute, unitName, true) : heading !== null ? createLocationWithHeading(heading, flashAssignedEnroute, unitName) : createCurrentLocationIcon(flashAssignedEnroute, unitName)}
                 />
@@ -362,8 +363,8 @@ const MapView = function MapView({ currentLocation, destination, route, trafficS
                     <Polyline
                         positions={safeRoute}
                         pathOptions={{
-                            color: '#ffffff',
-                            weight: 10,
+                            color: '#153d65',
+                            weight: 13,
                             opacity: 0.95,
                             lineCap: 'round',
                             lineJoin: 'round'
@@ -372,8 +373,8 @@ const MapView = function MapView({ currentLocation, destination, route, trafficS
                     <Polyline
                         positions={safeRoute}
                         pathOptions={{
-                            color: '#1a73e8',
-                            weight: 6,
+                            color: '#6ceaff',
+                            weight: 8,
                             opacity: 1,
                             lineCap: 'round',
                             lineJoin: 'round'

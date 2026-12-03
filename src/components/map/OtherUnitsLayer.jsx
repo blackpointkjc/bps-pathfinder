@@ -39,14 +39,14 @@ const createOtherUnitIcon = (status, heading, flashAssignedEnroute, isSupervisor
         html: `
           <div style="position:relative;width:38px;height:46px;filter:drop-shadow(0 5px 8px rgba(0,0,0,.55));">
             ${emergency ? `<div style="position:absolute;left:13px;top:0;width:28px;height:6px;border-radius:5px;overflow:hidden;border:1px solid rgba(255,255,255,.95);z-index:4;background:#052e16"><span style="position:absolute;left:0;top:0;width:50%;height:100%;background:#22c55e;animation:bpsAssignedEnrouteFlash .8s infinite"></span><span style="position:absolute;right:0;top:0;width:50%;height:100%;background:#ffffff;animation:bpsAssignedEnrouteFlash .8s .4s infinite"></span></div>` : ''}
-            <img alt="" src="${interceptorFront}" style="position:absolute;left:4px;top:5px;width:50px;height:32px;object-fit:contain;z-index:2;filter:drop-shadow(0 0 1px #fff)">
-            <span style="position:absolute;z-index:3;top:35px;left:29px;transform:translateX(-50%);color:#fff;background:#07131c;border:1px solid ${statusColor};border-radius:4px;padding:0 4px;font:900 11px Arial,sans-serif;white-space:nowrap">${unitLabel}${isSupervisor ? ' · SUPV' : ''}</span>
-            ${Number.isFinite(Number(heading)) ? `<div style="position:absolute;left:24px;top:-8px;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:10px solid ${isSupervisor ? '#facc15' : '#67e8f9'};transform:rotate(${normalizedHeading}deg);transform-origin:4px 39px;z-index:1"></div>` : ''}
+            <img alt="" src="${interceptorFront}" style="position:absolute;left:0;top:0;width:72px;height:43px;object-fit:contain;z-index:2;filter:drop-shadow(0 0 2px #fff8df) drop-shadow(0 0 2px #fff8df)">
+            <span style="position:absolute;z-index:3;top:41px;left:36px;transform:translateX(-50%);color:#fff;background:#07131c;border:1px solid ${statusColor};border-radius:4px;padding:0 4px;font:900 11px Arial,sans-serif;white-space:nowrap">${unitLabel}${isSupervisor ? ' · SUPV' : ''}</span>
+            ${Number.isFinite(Number(heading)) ? `<div style="position:absolute;left:32px;top:-8px;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:10px solid ${isSupervisor ? '#facc15' : '#67e8f9'};transform:rotate(${normalizedHeading}deg);transform-origin:4px 39px;z-index:1"></div>` : ''}
           </div>
           <style>@keyframes bpsAssignedEnrouteFlash{0%,48%{opacity:1}50%,100%{opacity:.2}}</style>
         `,
-        iconSize: [58, 46],
-        iconAnchor: [29, 24],
+        iconSize: [72, 54],
+        iconAnchor: [36, 23],
         popupAnchor: [0, -40],
     });
 };
