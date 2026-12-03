@@ -35,7 +35,7 @@ export default function DataConnectionStatus() {
       const officerFailure=failed.some(q=>q.queryKey?.[0]==='myDispatchQueue');
       const cadProblem=cadConnectionProblem({now,confirmedAt:getConfirmedCadRead(),failure:getCadReadFailure(),criticalQueued:health.criticalQueuedReads||0,criticalWait:health.oldestCriticalQueuedReadMs||0,criticalRetryAt:Date.parse(health.criticalRetryAt||'')||0,officerError:officerFailure});
       const persistent=cad?cadProblem:waiting || (liveThrottle && failed.length>=3);
-      setStatus(persistent ? {cad,rateLimited:throttled,failed:failed.length,waiting,queue:cad?health.criticalQueuedReads:health.queuedReads,retryAt:health.criticalRetryAt} : null);
+      setStatus(persistent ? {cad,rateLimited:cad?Date.parse(health.criticalRetryAt||"")>now||/429|throttl|rate limit/i.test(getCadReadFailure()):throttled,failed:failed.length,waiting,queue:cad?health.criticalQueuedReads:health.queuedReads,retryAt:health.criticalRetryAt} : null);
       // Do not automatically refetch every failing active query in parallel.
       // That turns a single 429 into another rate-limit storm. Individual
       // query owners retry on their own schedule; this banner is read-only.
