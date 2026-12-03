@@ -57,12 +57,13 @@ test('Navigation loads the published Richmond, Henrico and Chesterfield overlays
  const data = JSON.parse(readFileSync('src/data/cadDistrictBoundaries.json', 'utf8'));
  const richmond = data.features.filter(row => row.properties.kind === 'richmond-beat');
  const chesterfield = data.features.filter(row => row.properties.kind === 'chesterfield-district');
- assert.deepEqual(richmond.map(row => row.properties.label).sort(), ['113A', '113B']);
+ assert.equal(richmond.length, 36);
+ assert.ok(['113A', '113B', '113C'].every(label => richmond.some(row => row.properties.label === label)));
  assert.equal(chesterfield.length, 5);
  const henrico = data.features.filter(row => row.properties.kind === 'henrico-district');
  assert.deepEqual(henrico.map(row => row.properties.label).sort(), ['Brookland', 'Fairfield', 'Three Chopt', 'Tuckahoe', 'Varina']);
- assert.equal(visibleCadDistricts(data).features.length, 12);
- assert.equal(visibleCadDistricts(data, CAD_DISTRICT_DEFAULTS).features.length, 12);
+ assert.equal(visibleCadDistricts(data).features.length, 46);
+ assert.equal(visibleCadDistricts(data, CAD_DISTRICT_DEFAULTS).features.length, 46);
  for (const layer of CAD_DISTRICT_LAYERS) {
   const visible = visibleCadDistricts(data, { [layer.setting]: false });
   assert.deepEqual(visible.features.map(row => row.properties.kind), data.features.filter(row => row.properties.kind !== layer.kind).map(row => row.properties.kind));

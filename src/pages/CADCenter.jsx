@@ -9,7 +9,7 @@ import {useAuth} from '@/lib/AuthContext';
 import {canAccessDispatchCenter,canAccessCadAdminPages} from '@/lib/dispatchPermissions';
 import useCadMonitorSelection from '@/hooks/useCadMonitorSelection';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Activity, AlertTriangle, ClipboardList, History, LayoutDashboard, Map, RadioTower, Search, Shield, Users } from 'lucide-react';
+import { Activity, AlertTriangle, ClipboardList, History, LayoutDashboard, Map, MoreHorizontal, RadioTower, Search, Shield, Users } from 'lucide-react';
 import { CadClock } from '@/components/dispatch/CadTerminal';
 import '@/components/dispatch/cad-center-terminal.css';
 import '@/components/dispatch/cad/cad-workspace-layout.css';
@@ -69,6 +69,7 @@ function CadShell({ embedded = false }) {
   const { rows, loading: rosterLoading, error: rosterError, directoryError, lastVerifiedAt, refresh: refreshRoster } = useCadRoster();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [headerTarget, setHeaderTarget] = useState(null);
+  const [pageToolsOpen, setPageToolsOpen] = useState(false);
   const [universalHeader, setUniversalHeader] = useState(null);
   useLayoutEffect(() => {
     setUniversalHeader(document.getElementById('pathfinder-cad-header-slot'));
@@ -89,6 +90,7 @@ function CadShell({ embedded = false }) {
     ? OVERVIEW
     : tools.find(tool => tool.id === requestedTool) || tools[0];
   const Component = active.component;
+  useEffect(() => setPageToolsOpen(false), [active.id]);
   const propertyLog = useRecentPropertyIncidents(user?.id, active.id === 'overview');
   const tenantId = user?.tenant_id;
   const { data: branding } = useQuery({
@@ -282,7 +284,14 @@ function CadShell({ embedded = false }) {
         </button>
       </div>
       <CadMyStatus key={user?.id} user={user} />
-      <div ref={setHeaderTarget} className="cad-context-actions" aria-label={active.label + ' controls'} />
+      <button type="button" className="cad-page-tools-toggle" aria-label={active.label + ' controls'}
+        title={active.label + ' controls'} aria-controls="cad-current-page-tools" aria-expanded={pageToolsOpen}
+        onClick={() => setPageToolsOpen(open => !open)}>
+        <MoreHorizontal size={16} aria-hidden="true" />
+      </button>
+      <div ref={setHeaderTarget} id="cad-current-page-tools" className="cad-context-actions"
+        data-open={pageToolsOpen} aria-label={active.label + ' controls'}
+        onKeyDown={event => { if (event.key === 'Escape') setPageToolsOpen(false); }} />
     </div>;
 
   return <section ref={hostRef} className={'cad-console-shell cad-terminal-shell cad-shell-' + active.id+(active.id==='command'?' cad-command-v2':'')} data-workstation={active.id} data-cad-shell="operations" data-high-zoom={scale>1.24} style={shellStyle}>

@@ -1,5 +1,5 @@
 export const CAD_DISTRICT_LAYERS = [
-  { kind: 'richmond-beat', setting: 'showRichmond113', label: 'Richmond beats 113A / 113B' },
+  { kind: 'richmond-beat', setting: 'showRichmond113', label: 'Richmond police beats' },
   { kind: 'henrico-district', setting: 'showHenricoDistricts', label: 'Henrico magisterial districts' },
   { kind: 'chesterfield-district', setting: 'showChesterfieldDistricts', label: 'Chesterfield magisterial districts' },
 ];
