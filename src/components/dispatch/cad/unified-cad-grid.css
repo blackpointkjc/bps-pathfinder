@@ -290,3 +290,102 @@
 .cc-workspace-v2.cc-split-board .cc-grid[data-view=units] .cc-unit-roster>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px;align-items:start}
 .cc-workspace-v2.cc-split-board .cc-grid[data-view=units] .cc-unit-group{grid-column:1/-1}
 .cc-workspace-v2.cc-split-board .cc-grid[data-view=units] .cc-radio-row{margin:0}
+
+/* The officer board gives each queue a continuous ledger and keeps row actions in reach. */
+.cc-split-board {
+  --cad-row-columns: minmax(125px, 0.85fr) minmax(0, 2fr) minmax(100px, 1fr);
+}
+.cc-workspace-v2.cc-split-board .cc-grid .cc-panel .cc-call-list {
+  padding: 0;
+  gap: 0;
+  background: #0b1724;
+}
+.cc-split-board .cad-incident-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  border-bottom: 1px solid #33485c;
+  background: #101e2d;
+}
+.cc-split-board .cad-incident-row:nth-child(even) { background: #142536; }
+.cc-split-board .cad-incident-row:focus-within,
+.cc-split-board .cad-incident-row:hover { background: #1c354a; }
+.cc-split-board .cad-incident-open {
+  display: grid;
+  grid-template-columns: var(--cad-row-columns);
+  align-items: start;
+  gap: 4px 10px;
+  width: 100%;
+  min-height: 56px;
+  border-inline-start: 3px solid #6a8197;
+  padding: 7px 7px 7px 8px;
+  color: #e7f1fa;
+  text-align: left;
+  font: 500 max(12px, var(--pf-fit-label, 12px))/1.35 system-ui, sans-serif;
+}
+.cc-split-board .cad-incident-open[aria-pressed=true] { background: #21435b; }
+.cc-split-board .cad-incident-open:focus-visible,
+.cc-split-board .cad-incident-pin:focus-visible { outline: 2px solid #9de7ff; outline-offset: -2px; }
+.cc-split-board .cad-incident-reference {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.cc-split-board .cad-incident-priority {
+  flex: none;
+  padding: 2px 4px;
+  border-radius: 2px;
+  background: #32485b;
+  color: #f4f8fd;
+  font: 700 11px/1.2 ui-monospace, monospace;
+}
+.cc-split-board .cad-incident-open[data-priority=critical][data-closed=false] { border-inline-start-color: #ff6574; }
+.cc-split-board .cad-incident-open[data-priority=high][data-closed=false] { border-inline-start-color: #f8ce59; }
+.cc-split-board [data-priority=critical][data-closed=false] .cad-incident-priority { background: #ab2639; }
+.cc-split-board [data-priority=high][data-closed=false] .cad-incident-priority { background: #f8ce59; color: #241c06; }
+.cc-split-board [data-closed=true] .cad-incident-response strong { color: #a8d4be; }
+.cc-split-board .cad-incident-reference > span,
+.cc-split-board .cad-incident-summary,
+.cc-split-board .cad-incident-response {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cc-split-board .cad-incident-reference b,
+.cc-split-board .cad-incident-reference time { font-variant-numeric: tabular-nums; }
+.cc-split-board .cad-incident-reference time,
+.cc-split-board .cad-incident-summary > span,
+.cc-split-board .cad-incident-response > span { color: #b6cadc; }
+.cc-split-board .cad-incident-summary strong {
+  font-size: max(13px, var(--pf-fit-body, 13px));
+  font-weight: 650;
+}
+.cc-split-board .cad-incident-summary .cad-incident-hazard { color: #ffd38a; }
+.cc-split-board .cad-incident-pin {
+  align-self: start;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  color: #a9c0d3;
+}
+.cc-split-board .cad-incident-pin[aria-pressed=true] { color: #8ce4ff; background: #1c3b51; }
+.cc-split-board .pf-roster-summary { gap: 0; padding: 0; }
+.cc-split-board .pf-roster-summary > div { padding: 6px 2px; border: 0; border-radius: 0; background: transparent; }
+.cc-split-board .pf-roster-summary strong { font-size: 17px; }
+@container (min-width: 1400px) {
+  .cc-workspace-v2.cc-split-board .cc-grid[data-map=false][data-view=queues] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(250px, 16%);
+    grid-template-areas: "pending active units";
+  }
+}
+@container (max-width: 1100px) {
+  .cc-split-board .cad-incident-open { grid-template-columns: minmax(105px, .7fr) minmax(0, 2fr); }
+  .cc-split-board .cad-incident-response { grid-column: 2; }
+}
+@container (max-width: 420px) {
+  .cc-split-board .cad-incident-open { grid-template-columns: minmax(0, 1fr); }
+  .cc-split-board .cad-incident-response { grid-column: 1; }
+  .cc-split-board .cad-incident-reference > span { flex-direction: row; flex-wrap: wrap; gap: 3px 8px; }
+}
