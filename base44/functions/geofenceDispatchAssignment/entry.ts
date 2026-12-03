@@ -377,11 +377,33 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Read persisted assignment history, not roster order, for fair rotation.
+    const workload = new Map<string, {open:number,last:number}>();
+    if (ranked.length && !simulation) {
+      const ids = ranked.map(r => String(r.unit_id));
+      const recent = await withRetry(() => base44.asServiceRole.entities.CallAssignment.filter({unit_id:{$in:ids}}, '-assigned_at', 1000));
+      for (const a of recent || []) {
+        const id = String(a.unit_id);
+        if (!ids.includes(id) || String(a.call_id) === callId) continue;
+        const w = workload.get(id) || {open:0,last:0};
+        if (!a.cleared_at && !['cleared','cancelled','canceled','closed','completed','resolved'].includes(lower(a.status))) w.open++;
+        w.last = Math.max(w.last, Date.parse(a.assigned_at || '') || 0);
+        workload.set(id,w);
+      }
+    }
     ranked.sort((a, b) => {
       if(Boolean(a.site_clocked_in)!==Boolean(b.site_clocked_in))return a.site_clocked_in?-1:1;
-      if (Boolean(a.location_fallback) !== Boolean(b.location_fallback)) return a.location_fallback ? 1 : -1;
-      if (a.score !== b.score) return a.score - b.score;
-      return new Date(a.clock_in_time || 0).getTime() - new Date(b.clock_in_time || 0).getTime();
+      const aw = workload.get(String(a.unit_id)) || {open:0,last:0};
+      const bw = workload.get(String(b.unit_id)) || {open:0,last:0};
+      const busy = (r:any) => !['available','on patrol'].includes(lower(r.status));
+      if (busy(a) !== busy(b)) return busy(a) ? 1 : -1;
+      if (aw.open !== bw.open) return aw.open - bw.open;
+      // At the same property rotate by longest time since assignment. Off-site
+      // units retain nearest-first priority, rotating within a quarter mile.
+      if (!a.site_clocked_in && Math.abs(a.score-b.score)>0.25) return a.score-b.score;
+      if (aw.last !== bw.last) return aw.last-bw.last;
+      if (a.score !== b.score) return a.score-b.score;
+      return String(a.unit_id).localeCompare(String(b.unit_id));
     });
     const existingCallAssignments = (assignments || []).filter((item: any) =>
       String(item.call_id) === callId && !['cleared', 'cancelled','canceled','closed','completed','resolved'].includes(lower(item.status))
@@ -616,7 +638,7 @@ Deno.serve(async (req) => {
         live_approved_by: property.auto_dispatch_live_approved_by || null,
         response_radius_miles: radius,
         required_units: requiredUnits,
-        primary_selection_policy:'clocked_in_at_property_first_then_nearest_eligible',
+        primary_selection_policy:'site_first_available_least_loaded_rotation_then_nearest',
         staffed_units: totalStaffedUnits,
         staffing_shortfall: staffingShortfall,
         backup_required: Boolean(property.auto_dispatch_backup_required),
