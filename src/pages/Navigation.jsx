@@ -4,6 +4,7 @@ import MapCallPanel from '@/components/map/MapCallPanel';
 import '@/components/map/mapWorkspace.css';
 import '@/components/dispatch/cad-center-terminal.css';
 import {cadDestination} from '@/lib/cadNavigation';
+import {preferTomTomRoute} from '@/lib/preferredNavigationRoute';
 import {navigationManeuver} from '@/lib/navigationManeuver';
 import ManeuverIcon from '@/components/navigation/ManeuverIcon';
 import { createPortal } from 'react-dom';
@@ -967,9 +968,8 @@ function NavigationWorkspace({embedded=false}={}) {
             const plainRoutePath = `${lng},${lat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`;
             let route = null;
             let routeProvider = '';
-            // Fastest valid route wins: server TomTom and browser OSRM race.
-            // Slow TomTom credentials/providers must not hold an officer's
-            // navigation for 12s plus serial 7s fallback requests.
+            // Start both providers together; allow TomTom a short preference window.
+            // A ready fallback is retained rather than interrupting an active route.
             const serverRoute = async () => {
                 const routed = await withRequestTimeout(base44.functions.invoke('routeNavigation', {
                     origin_lat: lat, origin_lng: lng, dest_lat: destLat, dest_lng: destLng,
@@ -981,28 +981,25 @@ function NavigationWorkspace({embedded=false}={}) {
                 return { route: payload.route, provider: payload.provider === 'TomTom' ? 'TomTom' : 'Fallback routing' };
             };
             const browserRoute = async () => {
-                const urls = [
-                    `https://router.project-osrm.org/route/v1/driving/${plainRoutePath}`,
-                    `https://routing.openstreetmap.de/routed-car/route/v1/driving/${plainRoutePath}`,
-                ];
-                const attempts = urls.map(async url => {
+                const hosts = ['https://router.project-osrm.org/route/v1/driving/','https://routing.openstreetmap.de/routed-car/route/v1/driving/'];
+                const request = async url => {
                     const response = await fetch(url, { signal: AbortSignal.timeout(6500) });
                     if (!response.ok) throw new Error(`Routing provider ${response.status}`);
                     const data = await response.json();
                     if (!data.routes?.[0]?.geometry?.coordinates?.length || data.routes[0].geometry.coordinates.length < 2) throw new Error('No drivable route returned');
                     return { route: data.routes[0], provider: 'Fallback routing' };
-                });
-                return Promise.any(attempts);
+                };
+                try {return await Promise.any(hosts.map(host=>request(host+routePath)));}
+                catch(error){if(routePath===plainRoutePath)throw error;return Promise.any(hosts.map(host=>request(host+plainRoutePath)));}
             };
             try {
-                const winner = await Promise.any([serverRoute(), browserRoute()]);
+                const winner = await preferTomTomRoute(serverRoute(), browserRoute());
                 route = winner.route;
                 routeProvider = winner.provider;
             } catch (routingError) {
                 console.warn('[NAV] Routing providers unavailable:', routingError?.message || routingError);
             }
             if (!route) throw new Error('In-app routing is unavailable. Open driving directions in Google Maps below.');
-            setNavRouteProvider(String(route.provider || '').includes('TomTom') ? 'TomTom' : 'Fallback');
             setNavOffRoute(false);
             setNavDestination({ coords: [destLat, destLng], name: destination.name || destination.address || 'Destination' });
             const routeCoords = (route.geometry?.coordinates || []).map(([x, y]) => [y, x]);
@@ -1638,6 +1635,7 @@ function NavigationWorkspace({embedded=false}={}) {
     const unassignedCalls = mapWindowCalls.filter(c => !c.assigned_units?.length && !c.source);
     const displayedCalls = showOnlyCriticalCalls ? criticalCalls : mapWindowCalls;
     const activeNavStep = navSteps[navStepIndex] || null;
+    const maneuverDisplay=navigationManeuver(activeNavStep);
     const nextNavStep = navSteps[navStepIndex + 1] || null;
     const navDistanceLabel = navTurnDistanceFeet < 1000
         ? `${Math.max(0, Math.round(navTurnDistanceFeet / 50) * 50)} ft`
@@ -1859,14 +1857,16 @@ function NavigationWorkspace({embedded=false}={}) {
                         )}
                         <div className="flex min-h-[132px] items-stretch">
                             <div className="flex w-[118px] shrink-0 flex-col items-center justify-center bg-[#17a566] px-3 py-4 text-white">
-                                <ManeuverIcon step={activeNavStep} className="h-11 w-11"/>
+                                <ManeuverIcon step={activeNavStep} className="h-14 w-14"/>
+                                <span className="mt-1 text-center text-[10px] font-black tracking-wide">{maneuverDisplay.category}</span>
                                 <div className="mt-2 text-2xl font-black leading-none">{navDistanceLabel}</div>
                             </div>
                             <div className="min-w-0 flex-1 bg-[#0a1612] px-5 py-4">
                                 <div className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-emerald-300">
-                                    <span>Next maneuver</span>
-                                    <span className="rounded border border-emerald-700/60 bg-emerald-950/40 px-1.5 py-0.5 text-[9px] normal-case tracking-normal text-emerald-100">{navRouteProvider === 'TomTom' ? 'TomTom turn-by-turn' : 'Fallback turn-by-turn'}</span>
+                                    <span>Next maneuver</span><span title="Maneuver guidance version" className="text-[9px] text-slate-400">NAV 2</span>
+                                    <span className="rounded border border-emerald-700/60 bg-emerald-950/40 px-1.5 py-0.5 text-[9px] normal-case tracking-normal text-emerald-100">{navRouteProvider === 'TomTom' ? 'TomTom turn-by-turn' : 'OSRM turn-by-turn'}</span>
                                 </div>
+                                {maneuverDisplay.glyph==='exit'&&maneuverDisplay.exitNumber&&<div className="mt-2 inline-flex rounded border border-white/60 bg-emerald-800 px-2 py-1 text-sm font-black text-white">EXIT {maneuverDisplay.exitNumber}</div>}
                                 <div className="mt-1 text-[22px] font-black leading-[1.12] text-white">{formatInstruction(activeNavStep)}</div>
                                 {nextNavStep && (
                                     <div className="mt-3 flex items-center gap-2 border-t border-slate-700 pt-3 text-xs text-slate-100">

@@ -7,7 +7,7 @@ const paths={
  turn:{main:'M6 21V12a4 4 0 0 1 4-4h11 M15 2l6 6-6 6'},
  bear:{main:'M8 21v-6q0-4 4-8l5-5 M10 3l7-1 1 7'},
  sharp:{main:'M6 21V8q0-5 4-5 3 0 5 4l5 9 M13 14l7 2 1-7'},
- exit:{other:'M7 15V3',main:'M7 21v-5q0-3 3-5l11-8 M14 3h7v7'},
+ exit:{other:'M6 21V2 M2.5 5.5L6 2l3.5 3.5',main:'M6 21v-4q0-3 4-6l11-8 M14 3h7v7'},
  ramp:{other:'M17 21V3',main:'M3 21v-3q0-3 4-6l10-9 M10 3h7v7'},
  merge:{other:'M17 21V12',main:'M5 21v-4q0-3 5-6l4-3q3-2 3-5 M11 9l6-6 5 6'},
  fork:{other:'M12 15L3 5',main:'M12 21v-6l9-12 M14 3h7v7'},

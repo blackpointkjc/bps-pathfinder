@@ -4,8 +4,8 @@ export function navigationManeuver(step){
  let type=String(m.type||'continue').trim().toLowerCase().replace(/_/g,' ');
  const modifier=String(m.modifier||'').toLowerCase();
  const code=String(m.provider_maneuver||'').toUpperCase();
- const exitNumber=String(m.exit_number||step?.exit_number||'').trim();
- if(!/roundabout|rotary|arrive/.test(type)&&(code.includes('EXIT')||exitNumber))type='off ramp';
+ const exitNumber=String(m.exit_number||step?.exit_number||step?.exits||'').trim();
+ if(!/roundabout|rotary|arrive|depart/.test(type)&&(code.includes('EXIT')||exitNumber))type='off ramp';
  const side=modifier.includes('left')?'left':modifier.includes('right')?'right':'ahead';
  let glyph='straight';
  if(type==='arrive')glyph='arrive';
@@ -18,5 +18,6 @@ export function navigationManeuver(step){
  else if(type==='turn'||type==='end of road'){
   glyph=side==='ahead'?'straight':modifier.includes('sharp')?'sharp':modifier.includes('slight')?'bear':'turn';
  }else if(side!=='ahead'&&(type==='continue'||type==='depart'))glyph='bear';
- return {type,modifier,side,glyph,exitNumber};
+ const category={exit:'HIGHWAY EXIT',ramp:'ENTRANCE RAMP',merge:'MERGE',fork:'KEEP / FORK',turn:'TURN',sharp:'SHARP TURN',bear:'BEAR',roundabout:'ROUNDABOUT',uturn:'U-TURN',arrive:'ARRIVAL',straight:'CONTINUE'}[glyph];
+ return {type,modifier,side,glyph,exitNumber,category};
 }

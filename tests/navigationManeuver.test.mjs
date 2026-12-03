@@ -33,3 +33,16 @@ test('both navigation panels use the same renderer rather than generic right-tur
  const icon=readFileSync('src/components/navigation/ManeuverIcon.jsx','utf8');
  assert.match(icon,/exit:\{other:/);assert.match(icon,/turn:\{main:/);
 });
+test('OSRM exit metadata and normal unnumbered turns render different categories',()=>{
+ assert.equal(navigationManeuver({maneuver:{type:'turn',modifier:'right'},exits:'75B'}).glyph,'exit');
+ assert.equal(navigationManeuver({maneuver:{type:'turn',modifier:'left'},name:'Farrells West Avenue'}).category,'TURN');
+ assert.equal(navigationManeuver({maneuver:{type:'off ramp',modifier:'right'},exits:'75B'}).exitNumber,'75B');
+ assert.equal(navigationManeuver({maneuver:{type:'roundabout',modifier:'right',exit:2}}).glyph,'roundabout');
+});
+test('TomTom gets priority over a quick fallback with a bounded grace window',async()=>{
+ const {preferTomTomRoute}=await import('../src/lib/preferredNavigationRoute.js');
+ const tomtom={provider:'TomTom'},fallback={provider:'Fallback routing'};
+ assert.equal(await preferTomTomRoute(new Promise(resolve=>setTimeout(()=>resolve(tomtom),10)),Promise.resolve(fallback),100),tomtom);
+ assert.equal(await preferTomTomRoute(Promise.reject(Error('unavailable')),Promise.resolve(fallback),100),fallback);
+ assert.equal(await preferTomTomRoute(new Promise(()=>{}),Promise.resolve(fallback),10),fallback);
+});
