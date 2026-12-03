@@ -163,7 +163,7 @@ const TOMTOM_CLOSE_PITCH = 30;
 const safeZoom = value => Math.min(TOMTOM_CLOSE_ZOOM, Number(value) || 16);
 
 /** TomTom main CAD map, with automatic fallback to the original map on failure. */
-export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls=[],otherUnits=[],route=[],destination,mapTheme='day',navigation=null,onCallClick,embedded=false,heading=null,onSelectPoint,onMapUnavailable,onMapReady,searchPins=[],selectedPin=null,speedMph=0,recenterRevision=0,mapPickEnabled=false,facilityFilters={},showPoliceStations=true,showFireStations=true,showJails=true,onSelectFacility,initialCenter=null,fitMarkers=false,geofence=null,allowBlankMapFallback=false,showDistress=false,centerDistress=false,tacticalCamera=null}) {
+export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls=[],otherUnits=[],route=[],destination,mapTheme='day',navigation=null,onCallClick,embedded=false,heading=null,onSelectPoint,onMapUnavailable,onMapReady,searchPins=[],selectedPin=null,speedMph=0,recenterRevision=0,mapPickEnabled=false,facilityFilters={},showPoliceStations=true,showFireStations=true,showJails=true,onSelectFacility,initialCenter=null,fitMarkers=false,geofence=null,allowBlankMapFallback=false,showDistress=false,centerDistress=false,tacticalCamera=null,districtOverlays=null}) {
   const recentMapCalls=useLiveMapWindow(activeCalls);
   const distressAlerts=useActiveDistress(showDistress);
   const centeredDistressRef=useRef(new Set());
@@ -179,7 +179,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
   const onSelectFacilityRef=useRef(onSelectFacility);
   const onMapUnavailableRef=useRef(onMapUnavailable);
   const onMapReadyRef=useRef(onMapReady);
-  const cadDataRef=useRef({currentLocation,activeCalls:recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress});
+  const cadDataRef=useRef({currentLocation,activeCalls:recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays});
   const layerSnapshotRef=useRef({});
   const trafficRef=useRef({flow:null,incidents:null});
   const trafficModulesRef=useRef(null);
@@ -204,13 +204,19 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
   onSelectFacilityRef.current=onSelectFacility;
   onMapUnavailableRef.current=onMapUnavailable;
   onMapReadyRef.current=onMapReady;
-  cadDataRef.current={currentLocation,activeCalls:recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress};
+  cadDataRef.current={currentLocation,activeCalls:recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays};
   mapClickEnabledRef.current=mapPickEnabled;
   // A traffic style reload creates new sources. Immediately repopulate them
   // from the latest CAD snapshot instead of waiting for the next GPS update.
   const syncCadData=(map)=>{
     if(!map || !map.getSource('pathfinder-calls'))return;
     const snapshot=cadDataRef.current;
+    const districtSource=map.getSource('pathfinder-districts');
+    if(districtSource && (layerSnapshotRef.current.districtSource!==districtSource || layerSnapshotRef.current.districtOverlays!==snapshot.districtOverlays)){
+      districtSource.setData(snapshot.districtOverlays || featureCollection([]));
+      layerSnapshotRef.current.districtSource=districtSource;
+      layerSnapshotRef.current.districtOverlays=snapshot.districtOverlays;
+    }
     // The GPS marker updates every few seconds. Do not rebuild hundreds of CAD
     // icons and unit features unless those collections or their map source
     // actually changed (e.g. a theme/style reload).
@@ -373,6 +379,14 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
         const dataInit=()=>{
           if(cancelled) return;
           registerCadIcons(map);
+          if(!map.getSource('pathfinder-districts')){
+            map.addSource('pathfinder-districts',{type:'geojson',data:featureCollection([])});
+            const color=['match',['get','kind'],'richmond-beat','#5cdeff','#f4c870'];
+            const before=map.getLayer('pathfinder-priority-ring')?'pathfinder-priority-ring':undefined;
+            map.addLayer({id:'pathfinder-district-fill',type:'fill',source:'pathfinder-districts',paint:{'fill-color':color,'fill-opacity':0.12}},before);
+            map.addLayer({id:'pathfinder-district-lines',type:'line',source:'pathfinder-districts',paint:{'line-color':color,'line-width':2.4}},before);
+            map.addLayer({id:'pathfinder-district-labels',type:'symbol',source:'pathfinder-districts',minzoom:10,layout:{'text-field':['get','label'],'text-size':13},paint:{'text-color':color,'text-halo-color':'#08111d','text-halo-width':2}},before);
+          }
           if(!map.getSource('pathfinder-calls')){
             map.addSource('pathfinder-calls',{type:'geojson',data:featureCollection([])});
             map.addLayer({id:'pathfinder-priority-ring',type:'circle',source:'pathfinder-calls',filter:['in',['get','priority'],['literal',['critical','high']]],paint:{'circle-radius':20,'circle-color':'transparent','circle-stroke-width':3,'circle-stroke-color':['match',['get','priority'],'critical','#ef4444','#facc15'],'circle-stroke-opacity':1}});
@@ -605,7 +619,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
   useEffect(()=>{
     const map=sdkRef.current?.mapLibreMap;
     if(ready&&map)syncCadData(map);
-  },[ready,currentLocation,recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress]);
+  },[ready,currentLocation,recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays]);
   useEffect(()=>{
     const map=sdkRef.current?.mapLibreMap;
     const driving=Boolean(navigation) || Number(speedMph)>=5;

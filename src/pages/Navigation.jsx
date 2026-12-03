@@ -11,10 +11,12 @@ import { createPortal } from 'react-dom';
 import { readRecentDestinations, rememberDestination } from '@/lib/recentDestinations';
 import { shouldSetDispatchEnroute } from '@/lib/navigationStatus';
 import { observeElementSize } from '@/lib/observeElementSize';
+import CadHeaderActions, { CadHeaderTarget } from '@/components/dispatch/cad/CadHeaderActions';
+import districtBoundaries from '@/data/cadDistrictBoundaries.json';
 import LiveMapToolbar from '@/components/map/LiveMapToolbar';
 import usePatrolSpeeding from '@/components/usePatrolSpeeding';
 import PatrolSpeedSigns from '@/components/map/PatrolSpeedSigns';
-import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useContext, useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import { base44, clearBase44ReadCacheMatching } from '@/api/base44Client';
@@ -92,6 +94,7 @@ export default function Navigation(props={}){
  return shared?<NavigationWorkspace {...props}/>:<DashboardDataProvider><NavigationWorkspace {...props}/></DashboardDataProvider>;
 }
 function NavigationWorkspace({embedded=false}={}) {
+    const unifiedHeader = Boolean(useContext(CadHeaderTarget));
     const navigate = useNavigate();
     const [currentLocation, setCurrentLocation] = useState(null);
     const [currentUser, setCurrentUser] = useState(null);
@@ -283,10 +286,16 @@ function NavigationWorkspace({embedded=false}={}) {
     const [jurisdictionFilters, setJurisdictionFilters] = useState(() => {
         const defaults = {baseMapType:'street',showPoliceStations:true,showFireStations:true,
           showRescueStations:true,showEMS:true,showJails:true,
-          richmondFacilities:true,henricoFacilities:true,chesterfieldFacilities:true};
+          richmondFacilities:true,henricoFacilities:true,chesterfieldFacilities:true,showRichmond113:true,showChesterfieldDistricts:true};
         try { return {...defaults,...JSON.parse(localStorage.getItem('bps-map-icon-filters-v1') || '{}')}; }
         catch { return defaults; }
     });
+    const districtOverlays = useMemo(() => ({
+        ...districtBoundaries,
+        features: districtBoundaries.features.filter(feature => feature.properties.kind === 'richmond-beat'
+            ? jurisdictionFilters.showRichmond113 !== false
+            : jurisdictionFilters.showChesterfieldDistricts !== false),
+    }), [jurisdictionFilters.showRichmond113, jurisdictionFilters.showChesterfieldDistricts]);
     const changeMapIconFilters = filters => {
         setJurisdictionFilters(filters);
         try { localStorage.setItem('bps-map-icon-filters-v1', JSON.stringify(filters)); } catch {}
@@ -1771,6 +1780,7 @@ function NavigationWorkspace({embedded=false}={}) {
                       searchPins={showAddressSearch ? addressResults : []}
                       mapPickEnabled={mapPickMode}
                       facilityFilters={jurisdictionFilters}
+                      districtOverlays={districtOverlays}
                       showPoliceStations={jurisdictionFilters.showPoliceStations}
                       showFireStations={jurisdictionFilters.showFireStations}
                       showJails={jurisdictionFilters.showJails}
@@ -1834,7 +1844,8 @@ function NavigationWorkspace({embedded=false}={}) {
             </div>
 
             <div ref={toolbarRef} className="absolute left-0 right-0 top-0 z-[1010]">
-                <LiveMapToolbar user={currentUser} status={unitStatus} saving={statusSaving} onStatusChange={handleStatusChange}
+             <CadHeaderActions inline={mapFullscreen}>
+                <LiveMapToolbar unified={unifiedHeader && !mapFullscreen} user={currentUser} status={unitStatus} saving={statusSaving} onStatusChange={handleStatusChange}
                     onBack={() => navigate(cadDestination('CommandDashboard'))} onToggleIndex={embedded&&!isNavigating&&!mapFullscreen?()=>setCadIndexOpen(v=>!v):undefined} indexOpen={cadIndexOpen} onRecenter={recenter}
                     onRefreshCalls={() => { clearBase44ReadCacheMatching('function:getActiveDispatchCalls:'); clearBase44ReadCacheMatching('entity:DispatchCall:'); clearActiveDispatchCallMemoryCache(); fetchCalls(); }} callsRefreshing={callsRefreshing}
                     callsStatus={callsError || (callsCheckedAt ? 'Calls checked ' + formatEasternTime(callsCheckedAt) : cadLoading?'Loading calls':'CAD read not yet confirmed')}
@@ -1842,11 +1853,11 @@ function NavigationWorkspace({embedded=false}={}) {
                     fullscreen={mapFullscreen} onToggleFullscreen={toggleMapFullscreen}
                     gpsLabel={!isLiveTracking && (externalReceiver.connected || externalReceiver.connecting) ? (externalReceiver.connecting&&!externalReceiver.connected?'External antenna reconnecting…':externalReceiver.lastFixAt ? 'External antenna connected · Waiting for fresh satellite fix' : 'External antenna connected · No satellite fix yet') : !isLiveTracking && externalReceiver.portGranted ? 'External antenna authorized · Reconnecting receiver' : isLiveTracking ? `${gpsFixSource === 'external_serial' ? 'External antenna' : 'Device GPS'} · ${Math.round(Number(gpsQuality?.accuracy || 0))} m` : gpsQuality?.state === 'denied' ? 'Allow location access' : gpsQuality?.state === 'acquiring' ? 'Acquiring GPS…' : 'GPS signal lost · last known position'}
                     gpsActive={isLiveTracking} online={isOnline} speed={speed} unitCount={onlineUnits.length} callCount={displayedCalls.length} unassignedCount={unassignedCalls.length} />
-
+             </CadHeaderActions>
             </div>
 
             {isNavigating && navDestination && (
-                <div style={{ top: toolbarHeight + 12 }} className="pf-route-guidance pointer-events-auto absolute left-3 right-3 z-[1215] md:right-auto md:w-[560px]">
+                <div style={{ top: (unifiedHeader && !mapFullscreen ? 0 : toolbarHeight) + 12 }} className="pf-route-guidance pointer-events-auto absolute left-3 right-3 z-[1215] md:right-auto md:w-[560px]">
                     <div className="overflow-hidden rounded-2xl border border-slate-700 bg-[#06100d] shadow-[0_22px_70px_rgba(0,0,.72)]">
                         {routePreviewOnly && <div role="status" className="border-b border-amber-600/50 bg-amber-950 px-4 py-2 text-xs font-semibold text-amber-200">Route preview · Live GPS is not available. Directions will not advance automatically until GPS is enabled.</div>}
                         {(routing || navOffRoute) && (
@@ -1896,7 +1907,7 @@ function NavigationWorkspace({embedded=false}={}) {
             )}
 
             {!isNavigating && currentLocation && (gpsQuality?.state === 'live' || Number(speed) > 0) && (
-                <div style={{ top: toolbarHeight + 12 }} className="pf-idle-speed pointer-events-none absolute left-3 z-[1214]">
+                <div style={{ top: (unifiedHeader && !mapFullscreen ? 0 : toolbarHeight) + 12 }} className="pf-idle-speed pointer-events-none absolute left-3 z-[1214]">
                     <PatrolSpeedSigns speed={speed} limit={roadSpeedLimit} live={isLiveTracking}
                       qualified={speedSignQualified} estimated={roadSpeedLimitEstimated}
                       road={roadSpeedLimitRoad} status={roadSpeedLimitStatus} source={roadSpeedLimitSource} />
@@ -1906,10 +1917,10 @@ function NavigationWorkspace({embedded=false}={}) {
 
             {patrolSpeedMonitor.level==='critical' && <div role="status" aria-live="polite" className="sr-only">Critical speeding warning: more than ten miles per hour over the mapped speed limit.</div>}
             {patrolSpeedMonitor.level==='warning' && <div role="status" aria-live="polite" className="sr-only">Speed warning: more than five miles per hour over the mapped speed limit.</div>}
-            {mapPickMode && <div style={{ top: toolbarHeight + 8 }} className="pointer-events-none absolute left-3 right-24 z-[1220] rounded-lg bg-emerald-950/95 p-3 text-sm text-emerald-100" role="status">Tap the map to drop a pin. Drag to move the map. Tap Pick Point again to cancel.</div>}
+            {mapPickMode && <div style={{ top: (unifiedHeader && !mapFullscreen ? 0 : toolbarHeight) + 8 }} className="pointer-events-none absolute left-3 right-24 z-[1220] rounded-lg bg-emerald-950/95 p-3 text-sm text-emerald-100" role="status">Tap the map to drop a pin. Drag to move the map. Tap Pick Point again to cancel.</div>}
             {/* Street address search and destination routing */}
             {showAddressSearch && !mapPickMode && (
-                <div style={{ top: toolbarHeight + 12 }} className={`pf-map-search-panel pointer-events-auto absolute z-[1220] overflow-x-hidden overflow-y-auto rounded-xl ${isNavigating ? 'pf-search-routing' : ''}`}>
+                <div style={{ top: (unifiedHeader && !mapFullscreen ? 0 : toolbarHeight) + 12 }} className={`pf-map-search-panel pointer-events-auto absolute z-[1220] overflow-x-hidden overflow-y-auto rounded-xl ${isNavigating ? 'pf-search-routing' : ''}`}>
                     <div className="pf-address-search-heading flex items-center justify-between gap-2 px-2 py-2 text-sm font-bold text-white"><span>Find destination</span><button type="button" className="rounded-lg border border-slate-600 px-3 py-2 text-sm text-white" onClick={() => { setShowAddressSearch(false); setAddressResults([]); setAddressQuery(''); }} aria-label="Close destination search"><X className="h-4 w-4" /></button></div>
                     <form onSubmit={searchAddress} className="flex items-center gap-2 rounded-xl border border-[#45637f] bg-[#07111f] p-2 shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
                         <Search className="ml-2 h-4 w-4 text-slate-400" />
@@ -2022,7 +2033,7 @@ function NavigationWorkspace({embedded=false}={}) {
 
             {/* ══ UNMAPPED CALLS PANEL ══ */}
             {unmappedCalls.length > 0 && (
-                <div style={{ top: toolbarHeight }} className="absolute right-14 z-[1005] pointer-events-auto">
+                <div style={{ top: unifiedHeader && !mapFullscreen ? 0 : toolbarHeight }} className="absolute right-14 z-[1005] pointer-events-auto">
                     <button
                         onClick={() => setShowUnmapped(v => !v)}
                         className="flex items-center gap-1.5 px-2.5 py-1 bg-yellow-900/80 border border-yellow-500/50 rounded-b-lg text-yellow-400 font-mono text-[10px] font-bold backdrop-blur-sm"
@@ -2065,12 +2076,12 @@ function NavigationWorkspace({embedded=false}={}) {
 
             <MapToolDock actions={mapToolActions} panel={mapToolsPanel} onPanelChange={panel=>{
               setMapToolsPanel(panel); if(panel){setShowCallSidebar(false);setShowAddressSearch(false);setMapPickMode(false);}
-            }} filters={jurisdictionFilters} onFiltersChange={changeMapIconFilters} top={toolbarHeight+12}/>
+            }} filters={jurisdictionFilters} onFiltersChange={changeMapIconFilters} top={(unifiedHeader && !mapFullscreen ? 0 : toolbarHeight)+12}/>
 
             {showCallSidebar && selectedCall && <MapCallPanel
               call={selectedCall} currentUser={currentUser} district={callDistrict}
               collapsed={callSidebarCollapsed} onCollapse={setCallSidebarCollapsed}
-              onClose={()=>setShowCallSidebar(false)} top={toolbarHeight+12}
+              onClose={()=>setShowCallSidebar(false)} top={(unifiedHeader && !mapFullscreen ? 0 : toolbarHeight)+12}
               onLocate={()=>{if(validPosition(selectedCall.latitude,selectedCall.longitude)){setMapCenter([Number(selectedCall.latitude),Number(selectedCall.longitude)]);setShowActiveCalls(true);}}}
               onNavigate={()=>{setShowCallSidebar(false);startInAppNavigation();}} routing={routing} assigning={assigning}
               onAssign={handleSelfAssign} onUnassign={handleSelfUnassign} onStreetView={openInAppStreetView}

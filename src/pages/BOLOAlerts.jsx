@@ -1,3 +1,4 @@
+import CadHeaderActions from '@/components/dispatch/cad/CadHeaderActions';
 import {CadTerminalHeader,CadRefresh,CadPanelBar,CadMetricStrip,CadStatus} from '@/components/dispatch/CadTerminal';
 import '@/components/dispatch/cad-center-terminal.css';
 import AIRewriteField from '@/components/AIRewriteField';
@@ -171,7 +172,7 @@ export default function BOLOAlerts() {
   const switchView=(next,type='all')=>{setView(next);setTypeFilter(type);setSelectedId(null);};
   return (
     <div className="tac-console cad-terminal-page cad-bolo-terminal">
-      <CadTerminalHeader title="BOLO / Alerts" icon={AlertOctagon} subtitle="Officer safety, subjects, vehicles and watch notices"><CadRefresh busy={loading} onClick={load}/>{canCreate&&<button className="tac-primary" onClick={()=>setModal({mode:'create',bolo:{alert_type:'wanted_person',priority:'medium',status:'active'}})}><Plus size={15}/> New BOLO</button>}</CadTerminalHeader>
+      <CadHeaderActions><CadTerminalHeader title="BOLO / Alerts" icon={AlertOctagon} subtitle="Officer safety, subjects, vehicles and watch notices"><CadRefresh busy={loading} onClick={load}/>{canCreate&&<button className="tac-primary" onClick={()=>setModal({mode:'create',bolo:{alert_type:'wanted_person',priority:'medium',status:'active'}})}><Plus size={15}/> New BOLO</button>}</CadTerminalHeader></CadHeaderActions>
       <CadMetricStrip items={[{label:'Active',value:activeCount,tone:'ready',selected:view==='active'&&typeFilter==='all',onClick:()=>switchView('active')},{label:'Drafts',value:draftCount,tone:'warning',selected:view==='drafts',onClick:()=>switchView('drafts')},{label:'Officer safety / critical',value:criticalSafetyCount,tone:'danger',selected:typeFilter==='critical_safety',onClick:()=>switchView('active','critical_safety')},{label:'Resolved / past',value:historyCount,selected:view==='history',onClick:()=>switchView('history')}]}/>
       {pageError&&<p className="tac-warning" role="alert">{pageError} <button onClick={load}>Retry</button></p>}
       <div className="cad-terminal-filter"><label><Search size={15}/><input aria-label="Find intelligence record" value={search} onChange={e=>setSearch(e.target.value)} placeholder="BOLO / subject / plate / case"/></label><select aria-label="Alert type" value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}><option value="all">All types</option><option value="critical_safety">Critical / officer safety</option>{Object.entries(TYPE_CONFIG).map(([key,cfg])=><option key={key} value={key}>{cfg.label}</option>)}</select><button onClick={()=>{setSearch('');setTypeFilter('all')}}>Reset</button></div>

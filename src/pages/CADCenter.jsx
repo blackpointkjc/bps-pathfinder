@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import useRecentPropertyIncidents from '@/hooks/useRecentPropertyIncidents';
+import { CadHeaderTarget } from '@/components/dispatch/cad/CadHeaderActions';
 import CadMyStatus from '@/components/dispatch/cad/CadMyStatus';
 import usePropertyAssignmentCalls from '@/hooks/usePropertyAssignmentCalls';
 import {useAuth} from '@/lib/AuthContext';
@@ -66,6 +67,7 @@ function CadShell({ embedded = false }) {
   const {ids:propertyIds}=usePropertyAssignmentCalls(calls);
   const { rows, loading: rosterLoading, error: rosterError, directoryError, lastVerifiedAt, refresh: refreshRoster } = useCadRoster();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [headerTarget, setHeaderTarget] = useState(null);
   const [display, setDisplay] = useState(() => readCadDisplaySettings());
   const monitorOpen=display.monitor;
 
@@ -78,8 +80,7 @@ function CadShell({ embedded = false }) {
   const tools = permittedTools[section] || permittedTools.live;
   const rawTool=params.get(toolKey);
   const requestedTool=['resources','statusboard','units'].includes(rawTool)||rawSection==='resources'&&!rawTool?'units':rawTool;
-  const defaultOverview = rawSection === 'live' && !rawTool && !TRANSIENT_PARAMS.some(key => params.has(key));
-  const active = defaultOverview || requestedTool === OVERVIEW.id
+  const active = requestedTool === OVERVIEW.id
     ? OVERVIEW
     : tools.find(tool => tool.id === requestedTool) || tools[0];
   const Component = active.component;
@@ -189,7 +190,7 @@ function CadShell({ embedded = false }) {
   }, [active.id,scale]);
 
   const workstations = useMemo(
-    () => [OVERVIEW, ...Object.entries(permittedTools).flatMap(([group, items]) => items.map(item => ({ ...item, section: group })))],
+    () => Object.entries(permittedTools).flatMap(([group, items]) => items.map(item => ({ ...item, section: group }))),
     [permittedTools],
   );
 
@@ -245,21 +246,12 @@ function CadShell({ embedded = false }) {
   return <section ref={hostRef} className={'cad-console-shell cad-terminal-shell cad-shell-' + active.id+(active.id==='command'?' cad-command-v2':'')} data-workstation={active.id} data-cad-shell="operations" data-high-zoom={scale>1.24} style={shellStyle}>
     {/* The analytics workstation carries its own compact live strip and
         collapsible monitored drawer, so the shell rows are not repeated there. */}
-    {monitorOpen && active.id !== 'response' && <CadIncidentMonitor calls={calls} loading={loading} onOpen={openCall} onCollapse={toggleMonitor} selectedIds={monitoredIds} onTogglePin={togglePin} propertyIds={propertyIds} />}
+    {monitorOpen && monitoredIds.length > 0 && active.id !== 'response' && <CadIncidentMonitor calls={calls} loading={loading} onOpen={openCall} onCollapse={toggleMonitor} selectedIds={monitoredIds} onTogglePin={togglePin} propertyIds={propertyIds} />}
     <div className="cad-workstation-toolbar">
       <div className="cad-shell-identity">
         {branding?.logo_url && <img src={branding.logo_url} alt="" width="28" height="28" />}
         <span><b>{branding?.app_name || 'Pathfinder'}</b><small>Black Point · CAD</small></span>
       </div>
-      <label className="cad-workstation-picker">
-        <span>CAD workspace</span>
-        <select aria-label="CAD workspace" value={active.id} onChange={event => {
-          const tool = workstations.find(item => item.id === event.target.value);
-          if (tool) select(tool.section, tool.id);
-        }}>
-          {workstations.map(tool => <option key={tool.id} value={tool.id}>{tool.label}</option>)}
-        </select>
-      </label>
       <nav className="cad-terminal-nav" aria-label="CAD workstations">
         {workstations.map(item => {
           const Icon = item.icon;
@@ -288,8 +280,9 @@ function CadShell({ embedded = false }) {
           <Search size={16} aria-hidden="true" /><span>Find</span>
         </button>
       </div>
+      <CadMyStatus key={user?.id} user={user} />
+      <div ref={setHeaderTarget} className="cad-context-actions" aria-label={active.label + ' controls'} />
     </div>
-    <CadMyStatus key={user?.id} user={user} />
     {!['command','units','response'].includes(active.id)&&<CadStatusBar
       calls={calls}
       propertyIds={propertyIds}
@@ -302,6 +295,7 @@ function CadShell({ embedded = false }) {
       onDetach={openDetachedMap}
     />}
     <div className={'cad-active-screen cad-terminal-screen cad-screen-' + active.id} role="region" aria-label={active.label}>
+      <CadHeaderTarget.Provider value={headerTarget}>
       <Suspense fallback={<CadToolLoading label={active.label}/>}>{active.id === 'overview' ? <CadOperations calls={calls} units={units} propertyIds={propertyIds}
           loading={loading} propertyLog={propertyLog} onOpenCall={openCall} onOpenUnit={unit => select('live', 'units', { cad_unit: unit.unit_number || unit.email })}
           onMap={() => select('live', 'map')} />
@@ -309,6 +303,7 @@ function CadShell({ embedded = false }) {
           : active.id === 'response'
           ? <CadResponseAnalytics />
           : active.id==='command' ? <CommandDashboard embedded/> : Component ? <Component embedded /> : null}</Suspense>
+      </CadHeaderTarget.Provider>
     </div>
     {paletteOpen&&<Suspense fallback={<CadToolLoading label="Quick find"/>}><CadCommandPalette
       open={paletteOpen}
