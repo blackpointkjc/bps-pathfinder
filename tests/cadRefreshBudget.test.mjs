@@ -33,3 +33,37 @@ test('officer details show saved platoon and only active attached incidents',asy
  assert.deepEqual(unitOpenCalls(u,[calls[0],calls[2+1]]),[]);
  assert.equal(rosterEventNeedsRead([{id:'u',platoon:'A'}],{type:'update',id:'u',directory_profile:true,data:{platoon:'B'}}),true);
 });
+
+test('a realtime call update stays visible on a cached CAD read without another request', async () => {
+ const { build } = await import('esbuild');
+ const { createRequire } = await import('node:module');
+ const require = createRequire(import.meta.url);
+ const bundle = await build({
+  entryPoints: ['src/lib/activeDispatchCalls.js'], bundle: true, write: false, platform: 'node', format: 'cjs',
+  plugins: [{ name: 'mock-cad-client', setup(builder) {
+   builder.onResolve({ filter: /^@\/api\/base44Client$/ }, () => ({ path: 'cad-client', namespace: 'mock' }));
+   builder.onLoad({ filter: /cad-client/, namespace: 'mock' }, () => ({ contents: `
+    export const getBase44RequestHealth = () => ({});
+    export const base44 = { functions: { invoke: () => globalThis.__testCadRead() } };
+   ` }));
+   builder.onResolve({ filter: /^@\// }, args => ({ path: require.resolve('../src/' + args.path.slice(2) + '.js') }));
+  } }],
+ });
+ const mod = { exports: {} };
+ new Function('module', bundle.outputFiles[0].text)(mod);
+ const { loadActiveDispatchCallRows, recordCadRealtimeEvent } = mod.exports;
+ const stamp = new Date().toISOString();
+ const row = { id:'call', source:'richmond', incident:'Service call', location:'100 Example St', status:'New', time_received:stamp, updated_date:stamp };
+ let reads = 0;
+ globalThis.__testCadRead = async () => { reads++; return {data:{calls:[row],fetched_at:stamp}}; };
+ try {
+  assert.equal((await loadActiveDispatchCallRows())[0].status, 'New');
+  recordCadRealtimeEvent({type:'update', data:{...row,status:'On Scene'}});
+  assert.equal((await loadActiveDispatchCallRows())[0].status, 'On Scene');
+  recordCadRealtimeEvent({type:'delete', id:'call'});
+  assert.deepEqual(await loadActiveDispatchCallRows(), []);
+  assert.equal(reads, 1);
+ } finally {
+  delete globalThis.__testCadRead;
+ }
+});

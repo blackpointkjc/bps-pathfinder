@@ -183,13 +183,15 @@ export default function GlobalOperationsTicker({ user, currentPageName }) {
   useEffect(() => {
     if (!internal) return undefined;
     let mounted = true;
+    let lastAttempt = 0;
 
     const load = async (force = false) => {
       if (loadingRef.current || document.visibilityState==='hidden' || !navigator.onLine) return;
       const health=getBase44RequestHealth();
       const cooldown=Math.max(Date.parse(health.rateLimitedUntil||'')||0,Date.parse(health.readRetryAt||'')||0);
       if(Date.now()<cooldown || health.queuedReads>=4) return;
-      if (!force && Date.now() < backoffUntilRef.current) return;
+      if (!force && (Date.now() < backoffUntilRef.current || Date.now() - lastAttempt < 45000)) return;
+      lastAttempt = Date.now();
       loadingRef.current = true;
       try {
         const [callRows, bolos, distressRows, propertyRows] = await Promise.all([
@@ -213,7 +215,7 @@ export default function GlobalOperationsTicker({ user, currentPageName }) {
       }
     };
 
-    load(true);
+    const startup = window.setTimeout(() => load(true), 7000);
     const callUnsubscribe = subscribeDispatchCallChanges(event => {
       setCalls(current => applyDispatchCallEvent(current, event, { hideClosed: true, limit: 200 }));
     });
@@ -260,6 +262,7 @@ export default function GlobalOperationsTicker({ user, currentPageName }) {
 
     return () => {
       mounted = false;
+      window.clearTimeout(startup);
       window.clearInterval(interval);
       window.removeEventListener('bps-operational-resume', refresh);
       window.removeEventListener('online', refresh);
