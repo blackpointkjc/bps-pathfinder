@@ -509,7 +509,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
         // was still loading at 18 seconds. Only a fatal init error or the
         // user's explicit backup-map choice should replace TomTom.
         errorTimer=window.setTimeout(()=>{
-          if(cancelled)return;
+          if(cancelled||mapReadyRef.current)return;
           let rendered=false;
           try{rendered=map.isStyleLoaded() && map.queryRenderedFeatures().length>0;}catch{}
           if(!rendered){
@@ -523,14 +523,14 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
             // must not unexpectedly replace an active driver map.
             if(allowBlankMapFallback){
               window.setTimeout(()=>{
-                if(cancelled||!sdkRef.current)return;
+                if(cancelled||!sdkRef.current||mapReadyRef.current)return;
                 let hasStreets=false;
                 try{hasStreets=map.isStyleLoaded()&&map.queryRenderedFeatures().length>0;}catch{}
                 if(!hasStreets){setError('TomTom streets unavailable. Switching to detailed CAD map for automatic recovery.');onMapUnavailableRef.current?.();}
-              },3500);
+              },10000);
             }
           }
-        },8000);
+        },30000);
       }catch(e){if(!cancelled){setError(`TomTom map could not start: ${e?.message||'Unknown error'}.`);if(embedded)onMapUnavailableRef.current?.();}}
     }
     init();
@@ -569,8 +569,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
         if(cancelled)return;
         requestedThemeRef.current=activeThemeRef.current;
         console.warn('TomTom theme change failed:',error?.message||error);
-        setError('TomTom day/night map style failed. Retrying the map automatically.');
-        if(embedded)onMapUnavailableRef.current?.();
+        setError('TomTom day/night style unavailable. Existing map retained.');
       });
     return()=>{cancelled=true;};
   },[mapTheme,ready]);
@@ -610,7 +609,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
   useEffect(()=>{
     const map=sdkRef.current?.mapLibreMap;
     const driving=Boolean(navigation) || Number(speedMph)>=5;
-    if (!ready || !map || !coords(currentLocation) || !driving) return;
+    if (!ready || !map || !coords(currentLocation) || !driving || userInteractedRef.current) return;
     const now=Date.now();
     if(now-lastFollowAtRef.current<700)return;
     lastFollowAtRef.current=now;
@@ -624,6 +623,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
   },[ready,currentLocation,heading,navigation?.instruction,speedMph]);
   useEffect(()=>{
     if(!ready || !recenterRevision)return;
+    userInteractedRef.current=false;
     const map=sdkRef.current?.mapLibreMap;
     if(map && coords(currentLocation))map.flyTo({center:[Number(currentLocation[1]),Number(currentLocation[0])],zoom:16,duration:550});
   },[ready,recenterRevision]);

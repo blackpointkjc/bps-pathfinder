@@ -199,39 +199,8 @@ function NavigationWorkspace({embedded=false}={}) {
         tomTomErrorCountRef.current=0;
         setTomTomRetryAt(0);
     };
-    useEffect(()=>{
-        if(!useTomTomMainMap || !tomTomMainMapFailed || !isOnline)return undefined;
-        // Bounded exponential backoff: 8s, 16s, 32s, then up to 2 minutes.
-        // Prevents a failing TomTom provider or API key from being flooded.
-        const delay=Math.min(120000,8000*Math.pow(2,Math.min(4,tomTomErrorCountRef.current-1)));
-        const next=Date.now()+delay;
-        setTomTomRetryAt(next);
-        tomTomRetryTimerRef.current=window.setTimeout(()=>{
-            tomTomRetryTimerRef.current=null;
-            if(!navigator.onLine)return;
-            setTomTomMainMapFailed(false);
-            setTomTomRecoveryAttempt(n=>n+1);
-            setTomTomRetryAt(0);
-        },delay);
-        return()=>{window.clearTimeout(tomTomRetryTimerRef.current);tomTomRetryTimerRef.current=null;};
-    },[useTomTomMainMap,tomTomMainMapFailed,isOnline]);
-    useEffect(()=>{
-        if(!useTomTomMainMap)return undefined;
-        const recover=()=>{
-            if(!navigator.onLine || document.visibilityState!=='visible')return;
-            if(!tomTomMainMapFailed)return;
-            // Immediately retry when internet returns or the user returns to
-            // the GPS page. Cancel the scheduled backoff for this one attempt.
-            window.clearTimeout(tomTomRetryTimerRef.current);
-            tomTomRetryTimerRef.current=null;
-            setTomTomMainMapFailed(false);
-            setTomTomRecoveryAttempt(n=>n+1);
-            setTomTomRetryAt(0);
-        };
-        window.addEventListener('online',recover);
-        document.addEventListener('visibilitychange',recover);
-        return()=>{window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover);};
-    },[useTomTomMainMap,tomTomMainMapFailed]);
+    // Keep the backup map stable after a fatal provider failure. Retry only
+    // on explicit operator action rather than repeatedly replacing the canvas.
     const [assigning, setAssigning] = useState(false);
     const [unmappedCalls, setUnmappedCalls] = useState([]);
     const [showUnmapped, setShowUnmapped] = useState(false);
@@ -1796,7 +1765,7 @@ function NavigationWorkspace({embedded=false}={}) {
 
             {/* ══ MAP BASE LAYER ══ */}
             <div className="absolute inset-0">
-                {useTomTomMainMap && isOnline && !tomTomMainMapFailed ? (
+                {useTomTomMainMap && !tomTomMainMapFailed ? (
                   <Suspense fallback={<div role="status" className="absolute inset-0 flex items-center justify-center bg-slate-950 text-sm text-white">Loading TomTom live map…</div>}>
                     <TomTomSdkMapPreview showDistress
                       key={'tomtom-gps-'+tomTomRecoveryAttempt}
