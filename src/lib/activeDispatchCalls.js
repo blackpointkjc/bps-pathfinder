@@ -165,13 +165,19 @@ export async function loadActiveDispatchCallRows(limit = 100) {
       const serverReadAt = Date.parse(payload.fetched_at || '');
       memoryRowsAt = Number.isFinite(serverReadAt) ? Math.min(serverReadAt, Date.now()) : Date.now();
       saveLastGoodCalls(deduped,memoryRowsAt);
-      noteCadRead(memoryRowsAt);
-      if(payload.warnings?.length)noteCadReadFailure(payload.warnings.join('; '));
-      requestBackoffUntil=0;
+      if (payload.stale === true) {
+        noteCadReadFailure(payload.warnings?.join('; ') || 'Live call snapshot could not refresh.');
+        requestBackoffUntil = Date.now() + Math.max(0, Number(payload.retry_after_ms) || 0);
+      } else {
+        noteCadRead(memoryRowsAt);
+        requestBackoffUntil = 0;
+      }
       return deduped;
     } catch (error) {
       primaryError = error;
       noteCadReadFailure(error);
+      const serverWait = Number(error?.response?.data?.retry_after_ms || error?.data?.retry_after_ms);
+      if (Number.isFinite(serverWait) && serverWait > 0) requestBackoffUntil = Date.now() + Math.min(120000, serverWait);
       if (Number(error?.status || error?.response?.status) === 429 || /429|rate limit|too many requests/i.test(String(error?.message || error?.response?.data?.error || ''))) {
         const retrySeconds=Number(String(error?.message||error?.response?.data?.error||'').match(/retry after\s+(\d+(?:\.\d+)?)\s*s/i)?.[1]);
         requestBackoffUntil=Date.now()+Math.min(60000,Math.max(2000,Number(error?.retry_after_ms)||(Number.isFinite(retrySeconds)?retrySeconds*1000:8000)));

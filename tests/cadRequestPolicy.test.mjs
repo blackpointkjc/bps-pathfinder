@@ -37,3 +37,29 @@ test('critical CAD reads can wait out a known provider cooldown without extendin
  assert.equal(cadQueueTimeout(15000, 31000, 1000, true), 15000);
  assert.equal(cadQueueTimeout(15000, 1000, 120000, true), 75000);
 });
+
+test('a failed heartbeat or metadata lookup does not stop fresh verified call rows', async () => {
+ const { transform } = await import('esbuild');
+ const source = readFileSync('base44/functions/getActiveDispatchCalls/entry.ts', 'utf8').replace(/^import .*;$/gm, '');
+ const compiled = (await transform(source, {loader:'ts', format:'cjs'})).code;
+ const stamp = new Date().toISOString();
+ const row = {id:'1234567890abcdef12345678', incident:'Service call', location:'100 Example St', status:'New', source:'richmond',time_received:stamp};
+ const unavailable = async () => {throw new Error('Support lookup unavailable');};
+ const sdk = {
+  auth:{me:async()=>({id:'operator',role:'admin',is_service:true})},
+  asServiceRole:{entities:{
+   CadCounter:{filter:unavailable},PropertyAlert:{filter:unavailable},CallAssignment:{filter:unavailable},
+   DispatchCall:{filter:async()=>[row]},
+  }},
+ };
+ let handler;
+ new Function('createClientFromRequest','Deno',compiled)(()=>sdk,{serve:fn=>{handler=fn;}});
+ const response = await handler(new Request('https://example.test/cad',{method:'POST',body:'{}'}));
+ assert.equal(response.status,200);
+ const body = await response.json();
+ assert.equal(body.stale,false);
+ assert.equal(body.calls[0].id,row.id);
+ assert.equal(body.calls[0].pathfinder_property_alert,false);
+ assert.deepEqual(body.calls[0].pathfinder_assignment_unit_ids,[]);
+ assert.ok(body.warnings.includes('GRAC heartbeat temporarily unavailable'));
+});

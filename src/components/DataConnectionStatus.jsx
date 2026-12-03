@@ -66,7 +66,7 @@ export default function DataConnectionStatus() {
       const officerFailure=failed.some(q=>q.queryKey?.[0]==='myDispatchQueue');
       const cadProblem=cadConnectionProblem({now,confirmedAt:getConfirmedCadRead(),failure:getCadReadFailure(),criticalQueued:health.criticalQueuedReads||0,criticalWait:health.oldestCriticalQueuedReadMs||0,criticalRetryAt:Date.parse(health.criticalRetryAt||'')||0,officerError:officerFailure});
       const persistent=cad?cadProblem:waiting || (liveThrottle && failed.length>=3);
-      setStatus(persistent ? {cad,rateLimited:cad?Date.parse(health.criticalRetryAt||"")>now||/429|throttl|rate limit/i.test(getCadReadFailure()):throttled,failed:failed.length,waiting,queue:cad?health.criticalQueuedReads:health.queuedReads,retryAt:health.criticalRetryAt} : null);
+      setStatus(persistent ? {cad,rateLimited:cad?Date.parse(health.criticalRetryAt||"")>now:throttled,failed:failed.length,waiting,queue:cad?health.criticalQueuedReads:health.queuedReads,retryAt:health.criticalRetryAt} : null);
       // Individual query owners handle background retries without a global refetch.
     };
     const timer = window.setInterval(inspect, 5_000);
