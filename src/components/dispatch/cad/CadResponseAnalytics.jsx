@@ -30,6 +30,39 @@ export default function CadResponseAnalytics() {
   return <PropertyResponseAnalytics user={user} />;
 }
 
+async function loadResponseWindow(range, signal) {
+  const windowEnd = new Date().toISOString();
+  const alerts = new Map(), calls = new Map(), assignments = new Map(), logs = new Map();
+  const warnings = new Set(), seenPages = new Set();
+  let cursor, partial = false, truncated = false;
+  do {
+    signal.throwIfAborted();
+    const response = await base44.functions.invoke('getPropertyResponseAnalytics', { range, windowEnd, paged: true, cursor });
+    const page = response?.data || {};
+    if (page.error) throw new Error(page.error);
+    const signature = JSON.stringify(page.alertPageFirst || []);
+    if (page.nextCursor && seenPages.has(signature)) {
+      warnings.add('An alert index repeated a page. Some alerts could not be verified.');
+      partial = true;
+      break;
+    }
+    seenPages.add(signature);
+    for (const alert of page.alerts || []) alerts.set(alert.id, alert);
+    for (const call of page.calls || []) calls.set(call.id, call);
+    for (const assignment of page.assignments || []) assignments.set(assignment.id, assignment);
+    for (const log of page.logs || []) logs.set(log.id, log);
+    for (const warning of page.warnings || []) warnings.add(warning);
+    partial ||= Boolean(page.partial);
+    truncated ||= Boolean(page.truncated);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return {
+    alerts: [...alerts.values()], calls: [...calls.values()],
+    assignments: [...assignments.values()], logs: [...logs.values()],
+    warnings: [...warnings], partial, truncated,
+  };
+}
+
 function PropertyResponseAnalytics({ user }) {
   const dashboard = useOptionalDashboardData();
   const calls = dashboard?.calls || [];
@@ -44,12 +77,7 @@ function PropertyResponseAnalytics({ user }) {
 
   const query = useQuery({
     queryKey: ['cadPropertyResponseAnalytics', range],
-    queryFn: async () => {
-      const response = await base44.functions.invoke('getPropertyResponseAnalytics', { range });
-      const data = response?.data || {};
-      if (data.error) throw new Error(data.error);
-      return data;
-    },
+    queryFn: ({ signal }) => loadResponseWindow(range, signal),
     staleTime: 60000,
     refetchOnWindowFocus: false,
   });

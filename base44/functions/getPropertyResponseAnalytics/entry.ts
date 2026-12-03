@@ -63,6 +63,18 @@ async function readPages(entity: any, query: any, sort: string, pageSize: number
   }
 }
 
+// Each request advances both alert indexes independently. Null means exhausted.
+async function readAlertPage(entity: any, field: string, since: string, until: string, offset: number | null) {
+  if (offset === null) return { rows: [], truncated: false, error: '', next: null };
+  try {
+    const page = await entity.filter({ [field]: { $gte: since, $lte: until } }, '-' + field, ALERT_PAGE, offset);
+    const rows = Array.isArray(page) ? page : (Array.isArray(page?.items) ? page.items : []);
+    return { rows, truncated: false, error: '', next: rows.length === ALERT_PAGE ? offset + rows.length : null };
+  } catch (error: any) {
+    return { rows: [], truncated: false, error: error?.message || 'read failed', next: null };
+  }
+}
+
 const compactCall = (row: any) => ({
   id: String(row?.id || ''),
   original_call_id: String(row?.original_call_id || ''),
@@ -105,15 +117,25 @@ export default async function (req: Request) {
 
     const body = await req.json().catch(() => ({}));
     const range = Object.keys(WINDOW_MS).includes(String(body?.range || '')) ? String(body.range) : '7d';
-    const since = new Date(Date.now() - WINDOW_MS[range]).toISOString();
+    const now = Date.now();
+    const requestedEnd = Date.parse(String(body?.windowEnd || ''));
+    const end = Number.isFinite(requestedEnd) ? Math.min(requestedEnd, now) : now;
+    const until = new Date(end).toISOString();
+    const since = new Date(end - WINDOW_MS[range]).toISOString();
+    const paged = body?.paged === true;
+    const offset = (value: unknown) => value === null ? null : Number.isSafeInteger(value) && Number(value) >= 0 ? Number(value) : 0;
     // Reads run with the caller's own token, so entity access rules still apply.
     // No service role is used for these records.
     const db = base44.entities;
     const warnings: string[] = [];
 
+    const readAlerts = (field: string, cursor: unknown) => paged
+      ? readAlertPage(db.PropertyAlert, field, since, until, offset(cursor))
+      : readPages(db.PropertyAlert, { [field]: { $gte: since } }, '-' + field, ALERT_PAGE, ALERT_MAX)
+        .then(result => ({ ...result, next: null }));
     const [byCallTime, byCreated] = await Promise.all([
-      readPages(db.PropertyAlert, { callTime: { $gte: since } }, '-callTime', ALERT_PAGE, ALERT_MAX),
-      readPages(db.PropertyAlert, { created_date: { $gte: since } }, '-created_date', ALERT_PAGE, ALERT_MAX),
+      readAlerts('callTime', body?.cursor?.callTime),
+      readAlerts('created_date', body?.cursor?.created),
     ]);
     if (byCallTime.error && byCreated.error) {
       return Response.json({ error: 'Property alert records are unavailable right now.' }, { status: 503 });
@@ -209,6 +231,8 @@ export default async function (req: Request) {
     return Response.json({
       range,
       since,
+      nextCursor: byCallTime.next == null && byCreated.next == null ? null : { callTime: byCallTime.next, created: byCreated.next },
+      alertPageFirst: [byCallTime.rows[0]?.id || null, byCreated.rows[0]?.id || null],
       alerts: verified,
       excludedTest,
       truncated,
