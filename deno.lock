@@ -1,7 +1,6 @@
 {
   "version": "5",
   "specifiers": {
-    "npm:@base44/vite-plugin@^1.0.47": "1.0.47",
     "npm:@capacitor/android@^8.5.2": "8.5.3_@capacitor+core@8.5.3",
     "npm:@capacitor/cli@^7.6.9": "7.6.9",
     "npm:@capacitor/core@^8.5.2": "8.5.3",
@@ -86,8 +85,7 @@
     "npm:three@0.171": "0.171.0",
     "npm:typescript@^5.8.2": "5.9.3",
     "npm:vaul@^1.1.2": "1.1.2_react@18.3.1_react-dom@18.3.1_@types+react@18.3.31_@types+react-dom@18.3.7",
-    "npm:vite@^6.1.0": "6.4.4_@types+node@22.20.5",
-    "npm:zod@^3.24.2": "3.25.76"
+    "npm:vite@^6.1.0": "6.4.4_@types+node@22.20.5"
   },
   "npm": {
     "@alloc/quick-lru@5.3.0": {
@@ -5734,14 +5732,17 @@
   "workspace": {
     "packageJson": {
       "dependencies": [
-        "npm:@base44/sdk@~0.8.56",
-        "npm:@base44/vite-plugin@^1.0.47",
+        "npm:@base44/sdk@~0.8.64",
+        "npm:@base44/vite-plugin@^1.0.56",
         "npm:@capacitor/android@^8.5.2",
         "npm:@capacitor/cli@^7.6.9",
         "npm:@capacitor/core@^8.5.2",
         "npm:@eslint/js@^9.19.0",
+        "npm:@ffmpeg/core@0.12.10",
+        "npm:@ffmpeg/ffmpeg@0.12.15",
         "npm:@hello-pangea/dnd@17",
         "npm:@hookform/resolvers@^4.1.2",
+        "npm:@huggingface/transformers@3.8.1",
         "npm:@radix-ui/react-accordion@^1.2.3",
         "npm:@radix-ui/react-alert-dialog@^1.1.6",
         "npm:@radix-ui/react-aspect-ratio@^1.1.2",
@@ -5770,6 +5771,7 @@
         "npm:@radix-ui/react-toggle@^1.1.2",
         "npm:@radix-ui/react-tooltip@^1.1.8",
         "npm:@tanstack/react-query@^5.102.8",
+        "npm:@tomtom-org/maps-sdk@^1.0.0-rc.7",
         "npm:@types/node@^22.13.5",
         "npm:@types/react-dom@^18.2.22",
         "npm:@types/react@^18.2.66",
@@ -5790,6 +5792,7 @@
         "npm:exceljs@^4.4.0",
         "npm:framer-motion@^11.16.4",
         "npm:globals@^15.14.0",
+        "npm:heic2any@0.0.4",
         "npm:html2canvas@^1.4.1",
         "npm:html5-qrcode@^2.3.8",
         "npm:input-otp@^1.5.0",
@@ -5821,7 +5824,7 @@
         "npm:typescript@^5.8.2",
         "npm:vaul@^1.1.2",
         "npm:vite@^6.1.0",
-        "npm:zod@^3.24.2"
+        "npm:zod@^4.6.7"
       ]
     }
   }

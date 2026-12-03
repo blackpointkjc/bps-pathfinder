@@ -1,18 +1,18 @@
-const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
+const __portalAppIdentity=(user:any)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 
 import { createClientFromRequest } from 'npm:@base44/sdk';
 
 // Shared by the backend feed and every browser live-call consumer.
 const ACTIVE_WINDOW_MS = 60 * 60 * 1000;
 const TERMINAL = new Set(['cleared', 'cancelled', 'canceled', 'closed', 'completed', 'resolved']);
-function callTimestamp(call) {
+function callTimestamp(call:any) {
   const value = call?.time_received || call?.created_date;
   if (!value) return 0;
   const raw = String(value).trim();
   const stamp = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw) ? raw : raw + 'Z');
   return Number.isFinite(stamp) ? stamp : 0;
 }
-function isValidCallRecord(call) {
+function isValidCallRecord(call:any) {
   if (!call || call.is_test === true || call.is_demo === true || call.is_sample === true) return false;
   const incident = String(call.incident || '').trim();
   const location = String(call.location || '').trim();
@@ -20,7 +20,7 @@ function isValidCallRecord(call) {
   if (/^(?:incident(?: type)?|call type|time received|loading\.{0,3}|no (?:active )?calls(?: found)?)$/i.test(incident)) return false;
   return !['test', 'demo', 'sample'].includes(String(call.lifecycle_status || '').toLowerCase());
 }
-function isVisibleActiveCall(call, now = Date.now()) {
+function isVisibleActiveCall(call:any, now = Date.now()) {
   if (!isValidCallRecord(call) || call.manual_dismissed === true || call.time_cleared || call.time_closed
     || TERMINAL.has(String(call.status || '').trim().toLowerCase())) return false;
   const stamp = callTimestamp(call);
@@ -31,11 +31,11 @@ function isVisibleActiveCall(call, now = Date.now()) {
   if(imported&&call.pathfinder_source_absent===true&&!locallyAssigned)return false;
   // Public requests remain visible until a real disposition, even if
   // waiting on a dispatcher or eligible unit for more than an hour.
-  const retained = call.pathfinder_source_active===true || call.pathfinder_property_alert===true || (Array.isArray(call.pathfinder_assignment_unit_ids)&&call.pathfinder_assignment_unit_ids.length>0) || ['public_helpme','dispatch_manual','field_initiated','CAD clone'].includes(call.source) || (call.agency==='BPS' && call.cad_number_source==='bps_internal' && !call.external_call_id) || (!imported && Array.isArray(call.assigned_units) && call.assigned_units.some(id=>String(id||'').trim()));
+  const retained = call.pathfinder_source_active===true || call.pathfinder_property_alert===true || (Array.isArray(call.pathfinder_assignment_unit_ids)&&call.pathfinder_assignment_unit_ids.length>0) || ['public_helpme','dispatch_manual','field_initiated','CAD clone'].includes(call.source) || (call.agency==='BPS' && call.cad_number_source==='bps_internal' && !call.external_call_id) || (!imported && Array.isArray(call.assigned_units) && call.assigned_units.some((id:unknown)=>String(id||'').trim()));
   return stamp > 0 && stamp <= now + 120000 && (retained || now - stamp <= ACTIVE_WINDOW_MS);
 }
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
-async function __portalLoginIsCurrent(request,sdk,user){
+async function __portalLoginIsCurrent(request:Request,sdk:ReturnType<typeof createClientFromRequest>,user:any){
  try{
   if(!user||user.disabled||user.termination_date||['suspended','denied','terminated'].includes(String(user.account_status||'').toLowerCase())||['suspended','terminated'].includes(String(user.employment_status||'').toLowerCase()))return false;
   const token=String(request.headers.get('authorization')||request.headers.get('on-behalf-of')||'').replace(/^Bearer\s+/i,'');
@@ -43,7 +43,7 @@ async function __portalLoginIsCurrent(request,sdk,user){
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))).map(v=>v.toString(16).padStart(2,'0')).join('');
   const rows=await sdk.asServiceRole.entities.PortalAuthSession.filter({token_hash:hash},'-created_date',1),session=rows[0];
   return !!session&&session.user_id===user.id&&!session.revoked&&Date.parse(session.started_at)>=Date.parse(__portalReauthAfter)&&Date.now()-Date.parse(session.last_activity_at)<13*60*60*1000;
- }catch(error){if(Number(error?.status||error?.response?.status)===429||/rate limit|too many requests/i.test(String(error?.message)))throw error;return false;}
+ }catch(error:any){if(Number(error?.status||error?.response?.status)===429||/rate limit|too many requests/i.test(String(error?.message)))throw error;return false;}
 }
 
 // All authorized viewers share bounded server reads within this worker.
@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
           // Reuse only previously verified links while their source is unavailable.
           const previousRows = readCache.get(cacheKey)?.rows || [];
           const previousSource = readCache.get(cacheKey)?.source;
-          const propertyIds=new Set((alerts||[]).filter(a=>a.callId&&a.propertyId&&a.propertyId!=='public-helpme'&&!TERMINAL.has(lower(a.callStatus))).map(a=>String(a.callId)));
+          const propertyIds=new Set<string>((alerts||[]).filter((a:any)=>a.callId&&a.propertyId&&a.propertyId!=='public-helpme'&&!TERMINAL.has(lower(a.callStatus))).map((a:any)=>String(a.callId)));
           const propertyNames=new Map<string,Set<string>>();for(const a of alerts||[]){if(propertyIds.has(String(a.callId))&&a.propertyName){if(!propertyNames.has(String(a.callId)))propertyNames.set(String(a.callId),new Set());propertyNames.get(String(a.callId))!.add(String(a.propertyName));}}
           if (alerts === null) {
             for (const row of previousRows) {
