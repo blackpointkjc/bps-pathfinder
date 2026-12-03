@@ -7,7 +7,7 @@ import {cadUnitAvailable,cadAgeLabel} from '@/lib/cadOperationalStatus';
 import {splitCadIncidents,isFieldInitiated,cadDisplayUnitState,isOpenIncident,assignedCadUnitIds,isVerifiedPropertyCall,recentPropertyRows} from '@/lib/cadWorkspaceModel';
 import './unified-cad-grid.css';
 import OfficerUnitRoster from './OfficerUnitRoster';
-import {unitPlatoonLabel,unitDutyLabel,unitOpenCalls} from '@/lib/cadUnitPresentation';
+import {unitPlatoonLabel,unitDutyLabel,unitOpenCalls,signedInCommandUnits} from '@/lib/cadUnitPresentation';
 
 const TacticalCommandMap=lazy(()=>import('../TacticalCommandMap'));
 
@@ -55,7 +55,8 @@ export default function UnifiedCadGrid({calls=[],allCalls=[],units=[],loading,ro
  const pending=officerMode&&propertyRows!==undefined?recentPropertyRows([...propertyRows,...calls.filter(c=>isOpenIncident(c)&&isVerifiedPropertyCall(c,propertyIds)).map(c=>{const prior=propertyRows.find(row=>row.id===c.id);return {...prior,...c,property_log:true,property_closed:false,property_read_only:false,property_record_available:true,property_names:c.pathfinder_property_names||prior?.property_names||[],property_assignments:assignedCadUnitIds(c).map(id=>{const previous=prior?.property_assignments?.find(a=>String(a.unit_id)===String(id));const u=units.find(u=>[u.id,u.user_id,u.active_officer_id,u.email].some(key=>key&&String(key)===String(id)));return previous?.active?previous:{unit_id:id,label:u?[u.unit_number?'Unit '+u.unit_number:'',name(u)].filter(Boolean).join(' '):'Assigned officer',status:'Attached',active:true};}).concat((prior?.property_assignments||[]).filter(a=>!a.active))};})],now):split.pending;
  const propertyLogIds=new Set(pending.map(c=>String(c.id)));
  const active=officerMode?calls.filter(c=>isOpenIncident(c)&&!propertyLogIds.has(String(c.id))):split.active;
- const roster=officerMode?units:units.filter(u=>(unitFilter==='all'||String(u.status||'').toLowerCase()===unitFilter)&&[u.unit_number,u.rank,u.last_name,u.full_name,u.email,u.status,u.platoon].join(' ').toLowerCase().includes(unitSearch.toLowerCase()));
+ const roster=officerMode?signedInCommandUnits(units):units.filter(u=>(unitFilter==='all'||String(u.status||'').toLowerCase()===unitFilter)&&[u.unit_number,u.rank,u.last_name,u.full_name,u.email,u.status,u.platoon].join(' ').toLowerCase().includes(unitSearch.toLowerCase()));
+ useEffect(()=>{if(unitDetail&&!roster.some(u=>unitKey(u)===unitDetail))setUnitDetail(null);},[unitDetail,roster]);
  const unitsById=useMemo(()=>{const map=new Map();for(const u of units)for(const id of [u.id,u.user_id,u.active_officer_id,u.unit_number,u.email])if(id!=null)map.set(String(id),u);return map;},[units]);
  const groups=[['Available',roster.filter(available)],['Assigned & busy',roster.filter(u=>!available(u)&&!['offline','stale','out of service','hold'].includes(cadDisplayUnitState(u)))],['Unavailable / offline',roster.filter(u=>!available(u)&&['offline','stale','out of service','hold'].includes(cadDisplayUnitState(u)))]];
  const card=c=><div className="cc-call-wrap" key={c.id}><button type="button" className="cc-call" data-priority={c.property_closed?undefined:priorityOf(c)} data-property-closed={c.property_closed===true} aria-pressed={!draftSelected&&selected?.id===c.id} onClick={()=>open(c)}>

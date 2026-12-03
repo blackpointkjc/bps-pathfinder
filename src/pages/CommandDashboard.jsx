@@ -150,8 +150,8 @@ function CommandDashboardInner({embedded=false}) {
     };
 
     const cadOfficerUnits = roster.filter(isOperationalOfficer);
-    // Dispatchers who mark themselves "Dispatch" are running the board, not working
-    // the street — pull them off the unit status board so only field units appear.
+    // Preserve full identities for incident attachments; the Command Dashboard
+    // unit panel filters to signed-in sessions independently of duty status.
     const statusUnits = cadOfficerUnits;
     const isAdmin            = currentUser?.role === 'admin';
     const currentRoles = new Set((currentUser?.additional_roles || []).map(r => String(r).trim().toLowerCase()));
@@ -184,7 +184,7 @@ export default function CommandDashboard({embedded=false}) {
     const existing = useOptionalDashboardData();
     if (existing) return <CommandDashboardInner embedded={embedded}/>;
     return (
-        <DashboardDataProvider>
+        <DashboardDataProvider loadRoster={false}>
             <CommandDashboardInner embedded={embedded}/>
         </DashboardDataProvider>
     );

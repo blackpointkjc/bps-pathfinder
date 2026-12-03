@@ -100,3 +100,21 @@ test('unit roster gives the middle panel a readable minimum width, full names an
  assert.ok(css.includes('grid-template-areas:"pending units active"'));
  assert.ok(css.includes('repeat(auto-fit,minmax(min(100%,300px),1fr))'));
 });
+
+test('command unit roster lists only signed-in officers without losing assigned-unit identities',()=>{
+ const units=[
+  {id:'u1',unit_number:'100',rank:'Colonel',last_name:'SignedIn',status:'Available',session_active:true},
+  {id:'u2',unit_number:'102',rank:'Lt Colonel',last_name:'StaleSession',status:'Busy',session_active:true,connection_stale:true,presence_state:'stale'},
+  {id:'u3',unit_number:'400',rank:'Lieutenant',last_name:'SignedOut',status:'Out of Service',session_active:false,clocked_in:true},
+  {id:'u4',unit_number:'401',rank:'Lieutenant',last_name:'NoSession',status:'Available',clocked_in:true},
+  {id:'u5',unit_number:'650',rank:'Officer',last_name:'SignedInOOS',status:'Out of Service',session_active:true}
+ ];
+ const html=render({officerMode:true,units});
+ const panel=html.slice(html.indexOf('aria-label="Units"'),html.indexOf('data-queue-side="property"'));
+ assert.match(panel,/Unit roster \(3\)/);
+ assert.match(panel,/SignedIn/);assert.match(panel,/StaleSession/);assert.match(panel,/SignedInOOS/);
+ assert.doesNotMatch(panel,/SignedOut|NoSession/);
+ assert.match(render({officerMode:true,units:[units[2],units[3]]}),/No officers currently signed in/);
+ const dispatch=render({officerMode:false,units});
+ assert.match(dispatch,/Units \(5\)/);
+});

@@ -53,3 +53,9 @@ export function unitOpenCalls(u,calls=[]){
  }
  return [...matches.values()].sort((a,b)=>Number(String(b.id)===String(u.current_call_id))-Number(String(a.id)===String(u.current_call_id))||String(b.time_received||'').localeCompare(String(a.time_received||'')));
 }
+
+// Sign-in and duty are different. A retained stale session still represents
+// a signed-in officer, while a clocked-in but signed-out officer does not.
+export function signedInCommandUnits(units=[]){
+ return units.filter(u=>u?.session_active===true&&u.presence_state!=='offline');
+}

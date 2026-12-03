@@ -21,7 +21,7 @@ export default function OfficerUnitRoster({units,now,selected,onSelect,loading})
       <span className="pf-roster-connection" data-presence={presence}><span><i aria-hidden="true"/>{presence==='online'?'Online':presence==='stale'?'Stale':'Offline'}</span><time dateTime={stamp||undefined} title={stamp?'Last recorded contact: '+stamp:'No contact timestamp'}>{compactLastSeen(stamp,now)}</time></span>
     </button>;
    })}
-   {!units.length&&<p className="cc-empty">{loading?'Loading roster…':'No units available'}</p>}
+   {!units.length&&<p className="cc-empty">{loading?'Loading roster…':'No officers currently signed in'}</p>}
   </div>
  </>;
 }
