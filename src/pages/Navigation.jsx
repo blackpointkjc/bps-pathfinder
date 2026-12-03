@@ -4,6 +4,8 @@ import MapCallPanel from '@/components/map/MapCallPanel';
 import '@/components/map/mapWorkspace.css';
 import '@/components/dispatch/cad-center-terminal.css';
 import {cadDestination} from '@/lib/cadNavigation';
+import {navigationManeuver} from '@/lib/navigationManeuver';
+import ManeuverIcon from '@/components/navigation/ManeuverIcon';
 import { createPortal } from 'react-dom';
 import { readRecentDestinations, rememberDestination } from '@/lib/recentDestinations';
 import { shouldSetDispatchEnroute } from '@/lib/navigationStatus';
@@ -20,7 +22,7 @@ import { projectOntoRoute } from '@/lib/navigationGeometry';
 import {
     Layers, MapPin, Users,
     Eye, EyeOff, Crosshair, Flame, X, AlertTriangle, Navigation2, Square, Search,
-    ArrowUp, CornerUpLeft, CornerUpRight, RotateCcw, Volume2, VolumeX, LocateFixed, Home
+    RotateCcw, Volume2, VolumeX, LocateFixed, Home
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { lookupDistrict } from '@/utils/districtLookup';
@@ -804,14 +806,13 @@ function NavigationWorkspace({embedded=false}={}) {
 
     const formatInstruction = (step) => {
         if (!step) return 'Continue to destination';
-        const type = String(step.maneuver?.type || 'continue').toLowerCase();
-        const modifier = String(step.maneuver?.modifier || '').toLowerCase();
+        const {type,modifier,side,exitNumber}=navigationManeuver(step);
         const name = String(step.name || step.ref || '').trim();
         const destinations = String(step.destinations || '').trim();
         const onto = name ? ` onto ${name}` : '';
         const onRoad = name ? ` on ${name}` : '';
         const toward = destinations ? ` toward ${destinations.split(';')[0].trim()}` : '';
-        const side = modifier.includes('left') ? 'left' : modifier.includes('right') ? 'right' : 'ahead';
+        const direction=side==='ahead'?'':' '+side;
 
         if (type === 'arrive') {
             if (modifier.includes('left')) return 'Your destination is on the left';
@@ -831,8 +832,8 @@ function NavigationWorkspace({embedded=false}={}) {
         if (modifier.includes('uturn') || modifier.includes('u-turn')) return `Make a U-turn${onto}`;
         if (type === 'merge') return `Merge ${side}${onto}${toward}`;
         if (type === 'fork') return `Keep ${side}${onto}${toward}`;
-        if (type === 'on ramp') return `Take the ramp ${side}${onto}${toward}`;
-        if (type === 'off ramp') return `Take the exit ${side}${onto}${toward}`;
+        if (type === 'on ramp') return `Take the ramp${direction}${onto}${toward}`;
+        if (type === 'off ramp') return `Take ${exitNumber?'exit '+exitNumber:'the exit'}${direction}${onto}${toward}`;
         if (type === 'end of road') return `Turn ${side === 'ahead' ? 'right' : side}${onto}`;
         if (type === 'continue') {
             if (modifier.includes('slight left')) return `Keep slightly left${onRoad}`;
@@ -855,16 +856,6 @@ function NavigationWorkspace({embedded=false}={}) {
         if (modifier.includes('left')) return `Keep left${onRoad}`;
         if (modifier.includes('right')) return `Keep right${onRoad}`;
         return `Continue${onRoad}`;
-    };
-
-    const maneuverIconForStep = (step, className = 'h-8 w-8') => {
-        const type = String(step?.maneuver?.type || 'continue').toLowerCase();
-        const modifier = String(step?.maneuver?.modifier || '').toLowerCase();
-        if (modifier.includes('uturn') || modifier.includes('u-turn')) return <RotateCcw className={className} />;
-        if (modifier.includes('left')) return <CornerUpLeft className={className} />;
-        if (modifier.includes('right')) return <CornerUpRight className={className} />;
-        if (type === 'arrive') return <MapPin className={className} />;
-        return <ArrowUp className={className} />;
     };
 
     const recoverExternalReceiver = async () => {
@@ -1868,7 +1859,7 @@ function NavigationWorkspace({embedded=false}={}) {
                         )}
                         <div className="flex min-h-[132px] items-stretch">
                             <div className="flex w-[118px] shrink-0 flex-col items-center justify-center bg-[#17a566] px-3 py-4 text-white">
-                                {maneuverIconForStep(activeNavStep, 'h-11 w-11 stroke-[2.8]')}
+                                <ManeuverIcon step={activeNavStep} className="h-11 w-11"/>
                                 <div className="mt-2 text-2xl font-black leading-none">{navDistanceLabel}</div>
                             </div>
                             <div className="min-w-0 flex-1 bg-[#0a1612] px-5 py-4">
@@ -1879,7 +1870,7 @@ function NavigationWorkspace({embedded=false}={}) {
                                 <div className="mt-1 text-[22px] font-black leading-[1.12] text-white">{formatInstruction(activeNavStep)}</div>
                                 {nextNavStep && (
                                     <div className="mt-3 flex items-center gap-2 border-t border-slate-700 pt-3 text-xs text-slate-100">
-                                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-800 text-emerald-300">{maneuverIconForStep(nextNavStep, 'h-4 w-4')}</span>
+                                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-800 text-emerald-300"><ManeuverIcon step={nextNavStep} className="h-5 w-5"/></span>
                                         <span className="min-w-0 truncate"><span className="mr-1 font-black text-emerald-300">THEN</span>{formatInstruction(nextNavStep)}</span>
                                     </div>
                                 )}

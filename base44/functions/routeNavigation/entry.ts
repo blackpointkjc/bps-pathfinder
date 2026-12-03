@@ -1,5 +1,6 @@
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
+import {tomtomManeuver} from './tomtomManeuver.ts';
 
 const valid = (value: unknown) => Number.isFinite(Number(value));
 // Every TomTom operation stays server-side. A key that is disabled or
@@ -37,19 +38,6 @@ async function fetchTomTomRoute(lat:number,lng:number,destLat:number,destLng:num
       // existing step engine/voice prompts must continue to work without any
       // browser-side TomTom SDK or new exposed keys.
       const osmSteps = instructions.map((instruction:any, index:number) => {
-        const maneuver = String(instruction.maneuver || '').toUpperCase();
-        const kind = maneuver.includes('ARRIVE') ? 'arrive'
-          : maneuver.includes('DEPART') ? 'depart'
-          : maneuver.includes('ROUNDABOUT') ? 'roundabout'
-          : maneuver.includes('EXIT') ? 'off ramp'
-          : maneuver.includes('UTURN') ? 'turn'
-          : maneuver.includes('RAMP') ? 'on ramp'
-          : maneuver.includes('KEEP') || maneuver.includes('BEAR') ? 'fork'
-          : maneuver.includes('TURN') ? 'turn' : 'continue';
-        const modifier = maneuver.includes('UTURN') ? 'uturn'
-          : maneuver.includes('LEFT') ? (maneuver.includes('SHARP') ? 'sharp left' : maneuver.includes('BEAR') ? 'slight left' : 'left')
-          : maneuver.includes('RIGHT') ? (maneuver.includes('SHARP') ? 'sharp right' : maneuver.includes('BEAR') ? 'slight right' : 'right')
-          : 'straight';
         const here = Number(instruction.routeOffsetInMeters) || 0;
         const following = instructions[index+1];
         const next = following ? Number(following.routeOffsetInMeters) : meters;
@@ -62,7 +50,7 @@ async function fetchTomTomRoute(lat:number,lng:number,destLat:number,destLng:num
           // durations. Allocate its traffic-aware ETA by remaining road distance
           // so the browser cannot collapse a long route to one minute.
           duration: seconds * Math.max(0, (Number.isFinite(next) ? next : meters) - here) / Math.max(1, meters),
-          maneuver: { type: kind, modifier, exit: instruction.roundaboutExitNumber,
+          maneuver: { ...tomtomManeuver(instruction),
             location: [Number(instruction.point?.longitude || pts[0].longitude), Number(instruction.point?.latitude || pts[0].latitude)] },
           instruction: String(instruction.message || ''),
         };
