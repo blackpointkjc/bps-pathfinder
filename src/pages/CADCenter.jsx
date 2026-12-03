@@ -3,10 +3,11 @@ import {useAuth} from '@/lib/AuthContext';
 import {canAccessDispatchCenter,canAccessCadAdminPages} from '@/lib/dispatchPermissions';
 import useCadMonitorSelection from '@/hooks/useCadMonitorSelection';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, AlertTriangle, ClipboardList, History, Map, RadioTower, Search, Shield, Users } from 'lucide-react';
+import { Activity, AlertTriangle, ClipboardList, History, LayoutDashboard, Map, RadioTower, Search, Shield, Users } from 'lucide-react';
 import { CadClock } from '@/components/dispatch/CadTerminal';
 import '@/components/dispatch/cad-center-terminal.css';
 import '@/components/dispatch/cad/cad-workspace-layout.css';
+import '@/components/dispatch/cad/cad-operations.css';
 import { Navigate,useLocation, useNavigate } from 'react-router-dom';
 import { DashboardDataProvider, useDashboardData, useOptionalDashboardData } from '@/lib/DashboardDataContext';
 import useCadRoster,{CadRosterProvider} from '@/hooks/useCadRoster';
@@ -17,6 +18,8 @@ import { cadScaleValue, readCadDisplaySettings, writeCadDisplaySettings } from '
 import { createPageUrl } from '@/utils';
 import CommandDashboard from './CommandDashboard';
 
+const OVERVIEW = { id: 'overview', section: 'live', icon: LayoutDashboard, short: 'Operations', label: 'Operations' };
+const CadOperations = lazy(() => import('@/components/dispatch/cad/CadOperations'));
 const CadCommandPalette=lazy(()=>import('@/components/dispatch/cad/CadCommandPalette'));
 const CadResourceBoard=lazy(()=>import('@/components/dispatch/cad/CadResourceBoard'));
 const CadResponseAnalytics=lazy(()=>import('@/components/dispatch/cad/CadResponseAnalytics'));
@@ -71,7 +74,11 @@ function CadShell({ embedded = false }) {
   const tools = permittedTools[section] || permittedTools.live;
   const rawTool=params.get(toolKey);
   const requestedTool=['resources','statusboard','units'].includes(rawTool)||rawSection==='resources'&&!rawTool?'units':rawTool;
-  const active = tools.find(tool => tool.id === requestedTool) || tools[0];
+  const legacy = params.get('shell') === 'classic';
+  const defaultOverview = !legacy && section === 'live' && !rawTool && !TRANSIENT_PARAMS.some(key => params.has(key));
+  const active = defaultOverview || requestedTool === OVERVIEW.id
+    ? OVERVIEW
+    : tools.find(tool => tool.id === requestedTool) || tools[0];
   const Component = active.component;
   const scale = cadScaleValue(display.scale);
   const [viewportHeight,setViewportHeight]=useState(null);
@@ -170,7 +177,7 @@ function CadShell({ embedded = false }) {
   }, [active.id,scale]);
 
   const workstations = useMemo(
-    () => Object.entries(permittedTools).flatMap(([group, items]) => items.map(item => ({ ...item, section: group }))),
+    () => [OVERVIEW, ...Object.entries(permittedTools).flatMap(([group, items]) => items.map(item => ({ ...item, section: group })))],
     [permittedTools],
   );
 
@@ -223,11 +230,20 @@ function CadShell({ embedded = false }) {
     </section>;
   }
 
-  return <section ref={hostRef} className={'cad-console-shell cad-terminal-shell cad-shell-' + active.id+(active.id==='command'?' cad-command-v2':'')} data-workstation={active.id} data-high-zoom={scale>1.24} style={shellStyle}>
+  const switchShell = () => {
+    const next = new URLSearchParams(location.search);
+    if (legacy) next.delete('shell');
+    else next.set('shell', 'classic');
+    next.set(toolKey, active.id);
+    navigate({ pathname: location.pathname, search: '?' + next.toString() }, { replace: true });
+  };
+
+  return <section ref={hostRef} className={'cad-console-shell cad-terminal-shell cad-shell-' + active.id+(active.id==='command'?' cad-command-v2':'')} data-workstation={active.id} data-cad-shell={legacy ? 'classic' : 'operations'} data-high-zoom={scale>1.24} style={shellStyle}>
     {/* The analytics workstation carries its own compact live strip and
         collapsible monitored drawer, so the shell rows are not repeated there. */}
     {monitorOpen && active.id !== 'response' && <CadIncidentMonitor calls={calls} loading={loading} onOpen={openCall} onCollapse={toggleMonitor} selectedIds={monitoredIds} onTogglePin={togglePin} propertyIds={propertyIds} />}
     <div className="cad-workstation-toolbar">
+      {!legacy && <div className="cad-shell-identity"><Shield size={19} aria-hidden="true"/><span>Pathfinder <b>CAD</b></span></div>}
       <nav className="cad-terminal-nav" aria-label="CAD workstations">
         {workstations.map(item => {
           const Icon = item.icon;
@@ -248,6 +264,7 @@ function CadShell({ embedded = false }) {
         })}
       </nav>
       <div className="cad-workstation-tools">
+        <button type="button" onClick={switchShell} title="Switch CAD layout">{legacy ? 'New shell' : 'Classic shell'}</button>
         {rateLimited && <span role="status" className="cad-inline-feed-warning">Feed delayed</span>}
         <button type="button" aria-label="Incident monitor" aria-pressed={monitorOpen} onClick={toggleMonitor} title="Incident monitor">
           <RadioTower size={16} aria-hidden="true" /><span>Monitor</span>
@@ -257,7 +274,7 @@ function CadShell({ embedded = false }) {
         </button>
       </div>
     </div>
-    {!['command','units','response'].includes(active.id)&&<CadStatusBar
+    {(!legacy ? active.id !== 'response' : !['command','units','response'].includes(active.id))&&<CadStatusBar
       calls={calls}
       units={units}
       rosterError={rosterError}
@@ -266,7 +283,10 @@ function CadShell({ embedded = false }) {
       onDetach={openDetachedMap}
     />}
     <div className={'cad-active-screen cad-terminal-screen cad-screen-' + active.id} role="region" aria-label={active.label}>
-      <Suspense fallback={<CadToolLoading label={active.label}/>}>{active.id === 'units' ? <CadResourceBoard key={(params.get('cad_status')||'All')+'|'+(params.get('cad_unit')||'')} calls={calls} units={units} loading={loading} rosterLoading={rosterLoading} rosterError={rosterError} onRefresh={()=>refreshRoster(true)} initialStatus={params.get('cad_status')||'All'} initialUnitSearch={params.get('cad_unit')||''} onOpenCall={openCall} />
+      <Suspense fallback={<CadToolLoading label={active.label}/>}>{active.id === 'overview' ? <CadOperations calls={calls} units={units} propertyIds={propertyIds}
+          loading={loading} onOpenCall={openCall} onOpenUnit={unit => select('live', 'units', { cad_unit: unit.unit_number || unit.email })}
+          onCommand={() => select('live', 'command')} onMap={() => select('live', 'map')} />
+          : active.id === 'units' ? <CadResourceBoard key={(params.get('cad_status')||'All')+'|'+(params.get('cad_unit')||'')} calls={calls} units={units} loading={loading} rosterLoading={rosterLoading} rosterError={rosterError} onRefresh={()=>refreshRoster(true)} initialStatus={params.get('cad_status')||'All'} initialUnitSearch={params.get('cad_unit')||''} onOpenCall={openCall} />
           : active.id === 'response'
           ? <CadResponseAnalytics />
           : active.id==='command' ? <CommandDashboard embedded/> : Component ? <Component embedded /> : null}</Suspense>
