@@ -12,6 +12,7 @@ import './cad-command.css';
  */
 export default function CadStatusBar({
   calls = [],
+  assignmentCalls,
   units = [],
   rosterError = '',
   monitorOpen = true,
@@ -32,7 +33,7 @@ export default function CadStatusBar({
   const telemetry = useMemo(() => cadTelemetry(calls, units, now), [calls, units, now]);
   const metrics = [
     { key: 'active', label: 'Active', value: telemetry.active, tone: 'normal', target: { tool: 'command', params: { cad_focus: 'all' } } },
-    { key: 'unassigned', label: 'Unassigned', value: telemetry.unassigned, tone: 'warning', target: { tool: 'command', params: { cad_focus: 'unassigned' } } },
+    { key: 'unassigned', label: assignmentCalls ? 'Property unassigned' : 'Unassigned', value: assignmentCalls ? cadTelemetry(assignmentCalls, [], now).unassigned : telemetry.unassigned, tone: 'warning', target: { tool: 'command', params: { cad_focus: 'unassigned' } } },
     { key: 'urgent', label: 'P1 / P2', value: telemetry.urgent, tone: 'danger', target: { tool: 'command', params: { cad_focus: 'urgent' } } },
     { key: 'overdue', label: 'Over SLA', value: telemetry.overdue, tone: telemetry.overdue ? 'danger' : 'normal', target: { tool: 'command', params: { cad_focus: 'overdue' } } },
     { key: 'onDuty', label: 'On duty', value: telemetry.onDuty, tone: 'normal', target: { tool: 'units' } },

@@ -1,3 +1,4 @@
+import { isVerifiedPropertyCall } from '@/lib/cadWorkspaceModel';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import useRecentPropertyIncidents from '@/hooks/useRecentPropertyIncidents';
@@ -283,6 +284,7 @@ function CadShell({ embedded = false }) {
     <CadMyStatus key={user?.id} user={user} />
     {!['command','units','response'].includes(active.id)&&<CadStatusBar
       calls={calls}
+      assignmentCalls={calls.filter(call => isVerifiedPropertyCall(call, propertyIds))}
       units={units}
       rosterError={rosterError}
       onRefresh={refreshAll}

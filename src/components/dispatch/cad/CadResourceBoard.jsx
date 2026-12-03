@@ -1,3 +1,4 @@
+import { needsPropertyAssignment } from '@/lib/cadWorkspaceModel';
 import { useMemo, useState } from 'react';
 import { ArrowRight, RadioTower, Users, RefreshCw } from 'lucide-react';
 import {
@@ -28,6 +29,7 @@ const STATUS_TONE = {
  */
 export default function CadResourceBoard({
   calls = [],
+  propertyIds,
   units = [],
   loading = false,
   rosterLoading = false,
@@ -44,10 +46,10 @@ export default function CadResourceBoard({
   const [platoon,setPlatoon]=useState('All');
 
   const backlog = useMemo(() => calls
-    .filter(cadNeedsDispatch)
+    .filter(call => needsPropertyAssignment(call, propertyIds))
     .map(call => ({ call, level: cadServiceLevel(call, now) }))
     .sort((a, b) => Number(b.level.state === 'overdue') - Number(a.level.state === 'overdue')
-      || (b.level.minutes ?? 0) - (a.level.minutes ?? 0)), [calls, now]);
+      || (b.level.minutes ?? 0) - (a.level.minutes ?? 0)), [calls, propertyIds, now]);
 
   const statuses = useMemo(
     () => ['All', ...new Set(units.map(unit => String(unit.status || 'Unknown')))],
@@ -98,7 +100,7 @@ export default function CadResourceBoard({
                 <em>Assign unit <ArrowRight size={13} /></em>
               </button>
             ))}
-            {!backlog.length && <p className="tac-empty">{loading ? 'Loading incidents…' : 'Every active incident has an assigned unit.'}</p>}
+            {!backlog.length && <p className="tac-empty">{loading ? 'Loading incidents…' : 'No property calls are waiting for a unit.'}</p>}
           </div>
         </section>
         <section className="cad-terminal-panel">

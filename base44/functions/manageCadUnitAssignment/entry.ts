@@ -1,3 +1,4 @@
+import { hasActivePropertyAlert } from '../../shared/cadPropertyAssignment.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
@@ -36,6 +37,7 @@ Deno.serve(async (req) => {
     }
     const call = await base44.asServiceRole.entities.DispatchCall.get(call_id);
     if (!call) return Response.json({ error: 'Call not found' }, { status: 404 });
+    if (action === 'assign' && !await hasActivePropertyAlert(base44.asServiceRole.entities, String(call_id))) return Response.json({ error: 'Only verified property calls can receive CAD assignments.' }, { status: 409 });
     const assigned = Array.isArray(call.assigned_units) ? call.assigned_units : [];
 
     // Resolve which officer (if any) sits behind this unit so the person
