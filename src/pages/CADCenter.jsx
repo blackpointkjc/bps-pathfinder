@@ -86,7 +86,8 @@ function CadShell({ embedded = false }) {
   const tools = permittedTools[section] || permittedTools.live;
   const rawTool=params.get(toolKey);
   const requestedTool=['resources','statusboard','units'].includes(rawTool)||rawSection==='resources'&&!rawTool?'units':rawTool;
-  const active = requestedTool === OVERVIEW.id
+  const defaultOverview = rawSection === 'live' && !rawTool && !TRANSIENT_PARAMS.some(key => params.has(key));
+  const active = defaultOverview || requestedTool === OVERVIEW.id
     ? OVERVIEW
     : tools.find(tool => tool.id === requestedTool) || tools[0];
   const Component = active.component;
