@@ -374,6 +374,9 @@ Deno.serve(async (req) => {
         const arrivalDistance = distanceMeters(latitude, longitude, call.latitude, call.longitude);
         if (!Number.isFinite(arrivalDistance) || arrivalDistance > 15.24) continue;
 
+        const latestOfficer=await base44.asServiceRole.entities.User.get(user.id).catch(()=>null);
+        if(!latestOfficer||!['dispatched','enroute','en route'].includes(String(latestOfficer.status||'').toLowerCase())||
+          Math.max(Date.parse(latestOfficer.status_since||'')||0,Date.parse(latestOfficer.last_updated||'')||0)>deviceFixAt)continue;
         const arrivalAt = new Date(deviceFixAt).toISOString();
         await base44.asServiceRole.entities.CallAssignment.update(assignment.id, {
           status: 'on_scene',

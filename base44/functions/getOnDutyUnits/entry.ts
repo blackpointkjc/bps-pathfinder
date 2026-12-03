@@ -569,7 +569,6 @@ Deno.serve(async (req) => {
         const active = newestActiveByEmail.get(email);
         const openEntry = openByEmail.get(email) || null;
         const activeTs = new Date(active?.last_update || active?.updated_date || active?.created_date || 0).getTime();
-        const userStatusTs = new Date(user.last_updated || user.status_since || user.updated_date || 0).getTime();
         const signedInRetained = Boolean(active && active.session_active !== false && Number.isFinite(activeTs) && activeTs >= sessionRetentionCutoff);
         const connectionStale = signedInRetained && activeTs < sessionHealthyCutoff;
         const clockedIn = Boolean(openEntry);
@@ -584,7 +583,6 @@ Deno.serve(async (req) => {
         const actionAfterAssignment=verifiedAction&&Date.parse(verifiedAction.created_date||'')>=Date.parse(confirmedDispatch.assignment.assigned_at||'');
         const sceneConfirmed=Boolean(confirmedDispatch && (
           pendingStatus==='on_scene' ||
-          (lower(active?.status)==='on scene' && String(active.current_call_id||'')===String(confirmedDispatch.call.id)) ||
           (actionAfterAssignment && verifiedAction.event_type==='unit_on_scene')));
         const assignmentStatus = sceneConfirmed?'On Scene'
           : pendingStatus==='enroute'||pendingStatus==='en_route'||(actionAfterAssignment&&verifiedAction.event_type==='unit_enroute')?'Enroute'
@@ -653,7 +651,7 @@ Deno.serve(async (req) => {
           unit_number: user.unit_number || active?.unit_number || '',
           status: resolvedStatus,
           status_source: duty.source,
-          status_since: user.status_since || user.last_updated || '',
+          status_since: duty.at || (Date.parse(user.last_updated||'')>Date.parse(user.status_since||'')?user.last_updated:user.status_since||user.last_updated||''),
           additional_roles: user.additional_roles || [],
           dispatch_hold_new_calls:user.dispatch_hold_new_calls===true,
           dispatch_hold_reason:user.dispatch_hold_reason||'',

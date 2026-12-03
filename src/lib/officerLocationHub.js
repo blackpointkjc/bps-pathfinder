@@ -18,6 +18,7 @@ const PUBLISH_STAMP_PREFIX = 'bps:pathfinder:location-publish-at:';
 const snapshotCache = new Map();
 const inflight = new Map();
 const lastForcedAt = new Map();
+const latestDutyEvents = new Map();
 let localPublishPromise = null;
 
 function cacheKey(locationOnly, includeLastKnown) { if (includeLastKnown) return 'admin-location'; return locationOnly ? 'location' : 'full'; }
@@ -110,6 +111,15 @@ export function applyOfficerLocationEvent(rows = [], event) {
 }
 
 function applyRealtimeEventToSnapshotCache(event) {
+  const row=realtimeOfficerRecord(event);
+  if(event?.directory_profile&&row?.status){
+    const id=String(row.id||event.id||row.email||'');
+    const at=Date.parse(row.status_since||row.last_updated||'')||0;
+    if(id&&at){
+      const old=latestDutyEvents.get(id);
+      if(!old||at>=old.at)latestDutyEvents.set(id,{at,event});
+    }
+  }
   for (const [key, cached] of snapshotCache.entries()) {
     if (!cached?.payload) continue;
     const payload = cached.payload;
@@ -344,6 +354,13 @@ export async function getOfficerLocationSnapshot({ locationOnly = false, force =
       // estimate (for example ±50,000m) to any Pathfinder map as a live officer fix.
       if(!Array.isArray(rawPayload.units)&&!Array.isArray(rawPayload.users))throw new Error('Officer roster returned an invalid response.');
       const cachedAt = Date.now();
+      // Reapply newer authoritative events to a request that began before
+      // the status changed, rather than replacing the board with stale data.
+      for(const [id,entry] of latestDutyEvents){
+        if(cachedAt-entry.at>5*60*1000){latestDutyEvents.delete(id);continue;}
+        if(Array.isArray(rawPayload.units))rawPayload.units=applyOfficerLocationEvent(rawPayload.units,entry.event);
+        if(Array.isArray(rawPayload.users))rawPayload.users=applyOfficerLocationEvent(rawPayload.users,entry.event);
+      }
       const payload = {...scrubSnapshot(rawPayload),verified_at:new Date(cachedAt).toISOString()};
       snapshotCache.set(key, { at: cachedAt, payload });
       // A full roster contains the live-location fields required by ordinary map
@@ -375,9 +392,17 @@ export async function getOfficerLocationHistory(officerEmail) {
 
 const locationListeners=new Set();
 let sharedLocationSubscriptions=[];
+function localDutyChange(e){
+  const d=e.detail||{};
+  if(!d.status||(!d.officer_id&&!d.email))return;
+  const event={type:'update',id:d.officer_id,directory_profile:true,data:{id:d.officer_id,email:d.email,status:d.status,status_since:d.last_updated,last_updated:d.last_updated}};
+  applyRealtimeEventToSnapshotCache(event);
+  for(const fn of [...locationListeners])try{fn(event);}catch{}
+}
 export function subscribeOfficerLocationChanges(listener) {
   if(typeof listener!=='function')return ()=>{};
   locationListeners.add(listener);
+  if(locationListeners.size===1)window.addEventListener('bps-officer-status-changed',localDutyChange);
   if(!sharedLocationSubscriptions.length){
     for(const name of ['ActiveOfficer','User']){
       try{
@@ -394,6 +419,7 @@ export function subscribeOfficerLocationChanges(listener) {
   return ()=>{
     locationListeners.delete(listener);
     if(!locationListeners.size){
+      window.removeEventListener('bps-officer-status-changed',localDutyChange);
       for(const unsubscribe of sharedLocationSubscriptions){try{unsubscribe();}catch{}}
       sharedLocationSubscriptions=[];
     }
