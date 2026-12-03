@@ -344,6 +344,15 @@
 .cc-split-board [data-priority=critical][data-closed=false] .cad-incident-priority { background: #ab2639; }
 .cc-split-board [data-priority=high][data-closed=false] .cad-incident-priority { background: #f8ce59; color: #241c06; }
 .cc-split-board [data-closed=true] .cad-incident-response strong { color: #a8d4be; }
+@media (prefers-reduced-motion: no-preference) {
+  .cc-split-board .cad-incident-open[data-priority=critical][data-closed=false] .cad-incident-priority {
+    animation: pf-cad-p1-flash 1s ease-in-out infinite;
+  }
+  .cc-split-board .cad-incident-open[data-priority=high][data-closed=false] .cad-incident-priority {
+    animation: pf-cad-p2-flash 1s ease-in-out infinite;
+  }
+}
+
 .cc-split-board .cad-incident-reference > span,
 .cc-split-board .cad-incident-summary,
 .cc-split-board .cad-incident-response {

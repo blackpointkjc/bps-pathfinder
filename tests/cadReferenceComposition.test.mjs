@@ -90,6 +90,22 @@ test('officer board has independent property and other live lists, both queues d
  assert.ok(css.includes('@container(max-width:640px)'));
 });
 
+test('officer queues render compact incident rows with distinct priority and response fields', () => {
+ const html=render({
+  officerMode:true,
+  onTogglePin:()=>{},
+  priorityOf:call=>call.id==='active'?'critical':'high',
+  priorities:{critical:{label:'P1 · Critical'},high:{label:'P2 · High'}},
+ });
+ assert.equal((html.match(/class="cad-incident-row"/g)||[]).length,2);
+ assert.match(html,/data-priority="critical" data-closed="false"/);
+ assert.match(html,/class="cad-incident-priority">P1/);
+ assert.match(html,/class="cad-incident-priority">P2/);
+ assert.match(html,/class="cad-incident-response"><strong>Dispatched<\/strong><span>100<\/span>/);
+ assert.match(html,/aria-label="Monitor active"/);
+ assert.doesNotMatch(html,/class="cc-call-wrap"/);
+});
+
 test('unit roster gives the middle panel a readable minimum width, full names and statuses, and an expanded roster',()=>{
  const html=render({officerMode:true,units:[{id:'u1',unit_number:'102',rank:'Lt Colonel',last_name:'Example',status:'On Scene',session_active:true}]});
  assert.match(html,/Unit 102/);assert.match(html,/Lt Colonel Example/);assert.match(html,/pf-roster-duty">On scene/);
