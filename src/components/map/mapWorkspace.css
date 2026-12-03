@@ -357,3 +357,89 @@
   .pf-navigation-workspace .pf-map-search-panel { max-width: calc(env(viewport-segment-width 0 0) - 22px); }
 }
 
+
+/* Driving view keeps the route and chase vehicle between the guidance and trip cards. */
+.pf-driving-maneuver, .pf-driving-trip {
+  position: absolute;
+  left: 12px;
+  z-index: 1215;
+  width: min(400px, calc(100% - 24px));
+  overflow: hidden;
+  border: 1px solid #72c5c1;
+  border-radius: 14px;
+  box-shadow: 0 6px 22px #020b17a3;
+}
+.pf-driving-maneuver { background: #096266; color: #fff; }
+.pf-driving-turn { display: flex; align-items: center; min-height: 75px; }
+.pf-driving-turn-distance {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 92px;
+  padding: 6px;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.pf-driving-instruction { min-width: 0; padding: 9px 12px 9px 8px; font-size: clamp(15px, 3.4vw, 24px); line-height: 1.18; overflow-wrap: anywhere; }
+.pf-driving-instruction > span { display: block; font-size: 11px; font-weight: 800; }
+.pf-driving-then, .pf-driving-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #ffffff36;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.pf-driving-then { background: #084b50; }
+.pf-driving-then span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-driving-notice { background: #402d12; color: #ffe5ae; }
+.pf-driving-trip {
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 8px 14px;
+  border-color: #547486;
+  background: #0b1c2df5;
+  color: #fff;
+}
+.pf-driving-trip-metrics { display: grid; min-width: 0; line-height: 1.22; }
+.pf-driving-trip-metrics strong { color: #99efd4; font-size: 22px; }
+.pf-driving-trip-metrics span { font-size: 12px; }
+.pf-driving-destination { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b8ccdb; }
+.pf-driving-controls { position: absolute; z-index: 1215; right: 12px; bottom: 102px; display: grid; gap: 8px; }
+.pf-driving-controls button, .pf-driving-trip button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid #7094aa;
+  border-radius: 50%;
+  background: #10283c;
+  color: #fff;
+  font-weight: 800;
+}
+.pf-driving-trip button { padding-inline: 13px; border-color: #eaa49c; border-radius: 22px; background: #492528; color: #ffdcd7; }
+.pf-driving-controls button[aria-pressed=true] { color: #ffc698; }
+.pf-driving-speed { position: absolute; z-index: 1214; bottom: 102px; left: 12px; pointer-events: none; }
+.pf-driving-speed .pf-speed-signs { width: auto; flex-flow: row wrap; align-items: stretch; gap: 4px; max-width: 135px; }
+.pf-driving-speed :is(.pf-current-speed,.pf-regulatory-sign) { width: 60px; min-height: 56px; padding: 3px; border-width: 2px !important; }
+.pf-driving-speed :is(.pf-current-speed-value,.pf-regulatory-sign-number) { font-size: 23px; }
+.pf-driving-speed :is(.pf-current-speed-label,.pf-current-speed-unit,.pf-regulatory-sign-label,.pf-regulatory-sign-estimated,.pf-current-speed-alert) { font-size: 8px; }
+.pf-driving-speed .pf-regulatory-road { flex-basis: 100%; text-align: left; }
+[data-driving=true] .pf-map-fallback-notice { bottom: 184px; }
+@media (max-width: 620px) {
+  .pf-driving-maneuver, .pf-driving-trip { left: 8px; width: calc(100% - 16px); }
+  .pf-driving-turn-distance { min-width: 72px; }
+  .pf-driving-controls { right: 8px; }
+  .pf-driving-speed { left: 8px; }
+}
+@media (max-height: 430px) and (min-width: 620px) {
+  .pf-driving-turn { min-height: 54px; }
+  .pf-driving-maneuver,.pf-driving-trip { max-width: 300px; }
+  .pf-driving-speed { left: auto; right: 66px; bottom: 12px; }
+  .pf-driving-controls { bottom: 12px; }
+}

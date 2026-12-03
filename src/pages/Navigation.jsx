@@ -26,7 +26,7 @@ import MapView from '@/components/map/MapView';
 import { projectOntoRoute } from '@/lib/navigationGeometry';
 import {
     Layers, MapPin, Users,
-    Eye, EyeOff, Crosshair, Flame, X, AlertTriangle, Navigation2, Square, Search,
+    Eye, EyeOff, Crosshair, Flame, X, AlertTriangle, Navigation2, Search,
     RotateCcw, Volume2, VolumeX, LocateFixed, Home
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -1645,6 +1645,8 @@ function NavigationWorkspace({embedded=false}={}) {
     const displayedCalls = showOnlyCriticalCalls ? criticalCalls : mapWindowCalls;
     const activeNavStep = navSteps[navStepIndex] || null;
     const maneuverDisplay=navigationManeuver(activeNavStep);
+    const drivingView = Boolean(isNavigating && navDestination);
+    const mapToolbarTop = unifiedHeader && !mapFullscreen ? 0 : toolbarHeight;
     const nextNavStep = navSteps[navStepIndex + 1] || null;
     const navDistanceLabel = navTurnDistanceFeet < 1000
         ? `${Math.max(0, Math.round(navTurnDistanceFeet / 50) * 50)} ft`
@@ -1759,7 +1761,7 @@ function NavigationWorkspace({embedded=false}={}) {
                     ];
 
     const mapContent = (
-        <div style={mapFullscreen ? { position: "fixed", inset: 0, zIndex: 2147483000, height: "100dvh", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" } : undefined} className="pf-navigation-workspace cad-live-map relative h-full min-h-0 w-full min-w-0 overflow-hidden bg-[#07101a]">
+        <div style={mapFullscreen ? { position: "fixed", inset: 0, zIndex: 2147483000, height: "100dvh", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" } : undefined} data-driving={drivingView} className="pf-navigation-workspace cad-live-map relative h-full min-h-0 w-full min-w-0 overflow-hidden bg-[#07101a]">
 
             {/* ══ MAP BASE LAYER ══ */}
             <div className="absolute inset-0">
@@ -1789,7 +1791,7 @@ function NavigationWorkspace({embedded=false}={}) {
                         setShowAddressSearch(true);
                       }}
                       mapTheme={mapTheme}
-                      navigation={isNavigating && activeNavStep ? {instruction:formatInstruction(activeNavStep), distance:navDistanceLabel, eta:navEtaLabel, provider:navRouteProvider} : null}
+                      navigation={drivingView ? {instruction:formatInstruction(activeNavStep), distance:navDistanceLabel, eta:navEtaLabel, provider:navRouteProvider, follow:isLiveTracking} : null}
                       onMapUnavailable={markTomTomUnavailable}
                       onMapReady={markTomTomReady}
                       onSelectPoint={coords=>{
@@ -1838,7 +1840,7 @@ function NavigationWorkspace({embedded=false}={}) {
                 >
                     <OfficerDistressMarker autoCenter={false} />
                 </MapView>}
-                {useTomTomMainMap && (tomTomMainMapFailed || !isOnline) && <div role="status" className="pointer-events-auto absolute bottom-3 left-3 z-[1205] flex max-w-[calc(100%-24px)] flex-wrap items-center gap-2 rounded-xl border border-amber-600/70 bg-slate-950/95 px-3 py-2 text-xs text-amber-100 shadow-lg">
+                {useTomTomMainMap && (tomTomMainMapFailed || !isOnline) && <div role="status" className="pf-map-fallback-notice pointer-events-auto absolute bottom-3 left-3 z-[1205] flex max-w-[calc(100%-24px)] flex-wrap items-center gap-2 rounded-xl border border-amber-600/70 bg-slate-950/95 px-3 py-2 text-xs text-amber-100 shadow-lg">
                   <span>TomTom {isOnline ? 'temporarily unavailable · automatic recovery scheduled' : 'waiting for internet'} · Backup CAD map active</span>
                 </div>}
             </div>
@@ -1856,54 +1858,51 @@ function NavigationWorkspace({embedded=false}={}) {
              </CadHeaderActions>
             </div>
 
-            {isNavigating && navDestination && (
-                <div style={{ top: (unifiedHeader && !mapFullscreen ? 0 : toolbarHeight) + 12 }} className="pf-route-guidance pointer-events-auto absolute left-3 right-3 z-[1215] md:right-auto md:w-[560px]">
-                    <div className="overflow-hidden rounded-2xl border border-slate-700 bg-[#06100d] shadow-[0_22px_70px_rgba(0,0,.72)]">
-                        {routePreviewOnly && <div role="status" className="border-b border-amber-600/50 bg-amber-950 px-4 py-2 text-xs font-semibold text-amber-200">Route preview · Live GPS is not available. Directions will not advance automatically until GPS is enabled.</div>}
-                        {(routing || navOffRoute) && (
-                            <div className="flex items-center gap-2 border-b border-amber-500/30 bg-[#2a1a05] px-4 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-amber-200">
-                                <RotateCcw className={`h-3.5 w-3.5 ${routing ? 'animate-spin' : ''}`} />
-                                {routing ? 'Rerouting…' : 'Off route · recalculating'}
+            {drivingView && (
+                <>
+                    <section className="pf-driving-maneuver" style={{top:mapToolbarTop + 10}} aria-label="Turn-by-turn directions">
+                        <div className="pf-driving-turn">
+                            <div className="pf-driving-turn-distance">
+                                <ManeuverIcon step={activeNavStep} className="h-9 w-9" />
+                                <strong>{navDistanceLabel}</strong>
+                            </div>
+                            <div className="pf-driving-instruction">
+                                {maneuverDisplay.glyph === 'exit' && maneuverDisplay.exitNumber && <span>EXIT {maneuverDisplay.exitNumber}</span>}
+                                <strong>{formatInstruction(activeNavStep)}</strong>
+                            </div>
+                        </div>
+                        {nextNavStep && (
+                            <div className="pf-driving-then">
+                                <ManeuverIcon step={nextNavStep} className="h-5 w-5 shrink-0" />
+                                <span>Then {formatInstruction(nextNavStep)}</span>
                             </div>
                         )}
-                        <div className="flex min-h-[132px] items-stretch">
-                            <div className="flex w-[118px] shrink-0 flex-col items-center justify-center bg-[#17a566] px-3 py-4 text-white">
-                                <ManeuverIcon step={activeNavStep} className="h-14 w-14"/>
-                                <span className="mt-1 text-center text-[10px] font-black tracking-wide">{maneuverDisplay.category}</span>
-                                <div className="mt-2 text-2xl font-black leading-none">{navDistanceLabel}</div>
+                        {(routing || navOffRoute || routePreviewOnly || !isLiveTracking) && (
+                            <div role="status" className="pf-driving-notice">
+                                {routing ? 'Rerouting…' : navOffRoute ? 'Off route · recalculating' : routePreviewOnly ? 'Route preview · Waiting for live GPS' : 'GPS signal lost · Last known position'}
                             </div>
-                            <div className="min-w-0 flex-1 bg-[#0a1612] px-5 py-4">
-                                <div className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-emerald-300">
-                                    <span>Next maneuver</span><span title="Maneuver guidance version" className="text-[9px] text-slate-400">NAV 2</span>
-                                    <span className="rounded border border-emerald-700/60 bg-emerald-950/40 px-1.5 py-0.5 text-[9px] normal-case tracking-normal text-emerald-100">{navRouteProvider === 'TomTom' ? 'TomTom turn-by-turn' : 'OSRM turn-by-turn'}</span>
-                                </div>
-                                {maneuverDisplay.glyph==='exit'&&maneuverDisplay.exitNumber&&<div className="mt-2 inline-flex rounded border border-white/60 bg-emerald-800 px-2 py-1 text-sm font-black text-white">EXIT {maneuverDisplay.exitNumber}</div>}
-                                <div className="mt-1 text-[22px] font-black leading-[1.12] text-white">{formatInstruction(activeNavStep)}</div>
-                                {nextNavStep && (
-                                    <div className="mt-3 flex items-center gap-2 border-t border-slate-700 pt-3 text-xs text-slate-100">
-                                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-800 text-emerald-300"><ManeuverIcon step={nextNavStep} className="h-5 w-5"/></span>
-                                        <span className="min-w-0 truncate"><span className="mr-1 font-black text-emerald-300">THEN</span>{formatInstruction(nextNavStep)}</span>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-2 border-t border-slate-800 bg-[#030806] px-4 py-3">
-                            <div className="flex min-w-0 flex-1 items-center gap-4">
-                                <div><div className="text-base font-black text-white">{navEtaLabel}</div><div className="text-[9px] font-black uppercase tracking-wide text-slate-400">ETA</div></div>
-                                <div className="h-8 w-px bg-slate-700" />
-                                <div><div className="text-base font-black text-white">{isLiveTracking || routePreviewOnly ? `${navDurationMinutes} min` : '—'}</div><div className="text-[9px] font-black uppercase tracking-wide text-slate-400">{navDistanceMiles.toFixed(1)} mi {isLiveTracking || routePreviewOnly ? 'left' : 'at last fix'}</div></div>
-                                <div className="hidden min-w-0 sm:block"><div className="max-w-[185px] truncate text-xs font-black text-white">{navDestination.name}</div><div className="text-[9px] font-black uppercase tracking-wide text-slate-500">Destination</div></div>
-                            </div>
-
-                            <button type="button" onClick={toggleNavigationVoice} className={`flex h-10 w-10 items-center justify-center rounded-full border ${navVoiceMuted ? 'border-slate-600 bg-slate-900 text-slate-400' : 'border-emerald-500 bg-emerald-950 text-emerald-200'}`} title={navVoiceMuted ? 'Turn navigation voice on' : 'Mute navigation voice'}>{navVoiceMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}</button>
-                            <button type="button" onClick={recenter} className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-500 bg-blue-950 text-blue-200" title="Recenter navigation"><LocateFixed className="h-4 w-4" /></button>
-                            <button type="button" onClick={stopInAppNavigation} className="flex h-10 w-10 items-center justify-center rounded-full border border-red-500 bg-red-950 text-red-300" title="End navigation"><Square className="h-3.5 w-3.5 fill-current" /></button>
-                        </div>
+                        )}
+                    </section>
+                    <div className="pf-driving-controls" aria-label="Driving map controls">
+                        <button type="button" onClick={recenter} aria-label="Recenter navigation" title="Recenter navigation"><LocateFixed size={19} /></button>
+                        <button type="button" onClick={toggleNavigationVoice} aria-pressed={navVoiceMuted} aria-label="Mute navigation voice" title={navVoiceMuted ? 'Turn navigation voice on' : 'Mute navigation voice'}>
+                            {navVoiceMuted ? <VolumeX size={19} /> : <Volume2 size={19} />}
+                        </button>
                     </div>
-                    <PatrolSpeedSigns speed={speed} limit={roadSpeedLimit} live={isLiveTracking}
-                      qualified={speedSignQualified} estimated={roadSpeedLimitEstimated}
-                      road={roadSpeedLimitRoad} status={roadSpeedLimitStatus} source={roadSpeedLimitSource} />
-                </div>
+                    <div className="pf-driving-speed">
+                        <PatrolSpeedSigns speed={speed} limit={roadSpeedLimit} live={isLiveTracking}
+                          qualified={speedSignQualified} estimated={roadSpeedLimitEstimated}
+                          road={roadSpeedLimitRoad} status={roadSpeedLimitStatus} source={roadSpeedLimitSource} />
+                    </div>
+                    <section className="pf-driving-trip" aria-label="Trip progress">
+                        <div className="pf-driving-trip-metrics">
+                            <strong>{isLiveTracking || routePreviewOnly ? `${navDurationMinutes} min` : 'GPS lost'}</strong>
+                            <span>{navDistanceMiles.toFixed(1)} mi{isLiveTracking || routePreviewOnly ? ` · ${navEtaLabel} arrival` : ' at last fix'}</span>
+                            <span className="pf-driving-destination" title={navDestination.name}>{navDestination.name}</span>
+                        </div>
+                        <button type="button" onClick={stopInAppNavigation} aria-label="End navigation">Exit</button>
+                    </section>
+                </>
             )}
 
             {!isNavigating && currentLocation && (gpsQuality?.state === 'live' || Number(speed) > 0) && (
@@ -2074,9 +2073,9 @@ function NavigationWorkspace({embedded=false}={}) {
                 </div>
             )}
 
-            <MapToolDock actions={mapToolActions} panel={mapToolsPanel} onPanelChange={panel=>{
+            {!drivingView && <MapToolDock actions={mapToolActions} panel={mapToolsPanel} onPanelChange={panel=>{
               setMapToolsPanel(panel); if(panel){setShowCallSidebar(false);setShowAddressSearch(false);setMapPickMode(false);}
-            }} filters={jurisdictionFilters} onFiltersChange={changeMapIconFilters} top={(unifiedHeader && !mapFullscreen ? 0 : toolbarHeight)+12}/>
+            }} filters={jurisdictionFilters} onFiltersChange={changeMapIconFilters} top={mapToolbarTop+12}/>}
 
             {showCallSidebar && selectedCall && <MapCallPanel
               call={selectedCall} currentUser={currentUser} district={callDistrict}
