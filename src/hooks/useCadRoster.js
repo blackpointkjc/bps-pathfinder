@@ -1,7 +1,8 @@
 import {createContext,createElement,useCallback,useContext,useEffect,useRef,useState} from 'react';
+import {base44} from '@/api/base44Client';
 import {getAppDirectory} from '@/lib/appDirectory';
 import {isOperationalOfficer} from '@/lib/directoryUtils';
-import {getOfficerLocationSnapshot,subscribeOfficerLocationChanges,applyOfficerLocationEvent} from '@/lib/officerLocationHub';
+import {getOfficerLocationSnapshot,subscribeOfficerLocationChanges,applyOfficerLocationEvent,clearOfficerLocationSnapshotCache} from '@/lib/officerLocationHub';
 const CadRosterContext=createContext(null);
 const emailOf=p=>String(p?.email||p?.officer_email||'').trim().toLowerCase();
 export function mergeCadRoster(directory=[],live=[]) {
@@ -19,7 +20,7 @@ function useLocalCadRoster(enabled=true){
  const refresh=useCallback((force=false)=>{
   if(!enabled)return Promise.resolve();
   if(pending.current)return pending.current;
-  setLoading(true);setError('');
+  if(!liveRef.current.length)setLoading(true);
   const request=(async()=>{
    const errors=[];
    // Fetch live status first; defer directory enrichment until the roster paints.
@@ -34,7 +35,7 @@ function useLocalCadRoster(enabled=true){
    }).catch(()=>errors.push('Live status unavailable; retry when connected.'));
    await statusRequest;
    if(mounted.current){setError(errors.join(" "));setLoading(false);}
-   await getAppDirectory(force).then(payload=>{
+   if(!directoryRef.current.length||force)await getAppDirectory(false).then(payload=>{
     if(!mounted.current)return;
     if(Array.isArray(payload.users)&&payload.users.length)directoryRef.current=payload.users;
     if(payload.meta?.degraded_sources?.includes('company employees'))errors.push('Officer directory delayed.');
@@ -48,17 +49,22 @@ function useLocalCadRoster(enabled=true){
  useEffect(()=>{
   if(!enabled)return;
   mounted.current=true;void refresh();
+  let reconcileTimer;
+  const reconcile=()=>{if(reconcileTimer)return;reconcileTimer=setTimeout(()=>{reconcileTimer=null;clearOfficerLocationSnapshotCache();void refresh();},3000);};
   const unsub=subscribeOfficerLocationChanges(event=>{
+   if(event.directory_profile||event.type==='create'||event.type==='delete'||event.data?.status!==undefined)reconcile();
    if(event.directory_profile&&event.type==='delete'){directoryRef.current=directoryRef.current.filter(row=>String(row.id)!==String(event.id||event.data?.id));liveRef.current=liveRef.current.filter(row=>String(row.user_id||row.id)!==String(event.id||event.data?.id));setRows(mergeCadRoster(directoryRef.current,liveRef.current));return;}
    liveRef.current=applyOfficerLocationEvent(liveRef.current,event);
    setRows(old=>applyOfficerLocationEvent(old,event));
   });
-  const timer=setInterval(()=>{if(document.visibilityState!=='hidden')void refresh();},60000);
-  const resume=()=>{if(document.visibilityState!=='hidden')void refresh();};
+  const timer=setInterval(()=>{if(document.visibilityState!=='hidden')void refresh();},15000);
+  const resume=()=>{if(document.visibilityState!=='hidden')reconcile();};
+  const subscriptions=[];for(const name of ['CallAssignment','TimeEntry','Unit']){try{const off=base44.entities[name].subscribe(reconcile);if(typeof off==='function')subscriptions.push(off);}catch{}}
+  window.addEventListener('bps-officer-status-changed',reconcile);window.addEventListener('bps-operational-resume',resume);
   const onPhotoUpdated=event=>{const change=event.detail;if(!change?.userId||!change?.profile_photo_url)return;setRows(old=>old.map(p=>String(p.id)===String(change.userId)?{...p,profile_photo_url:change.profile_photo_url}:p));void refresh();};
   window.addEventListener('online',resume);window.addEventListener('bps-personnel-photo-updated',onPhotoUpdated);
   document.addEventListener('visibilitychange',resume);
-  return()=>{mounted.current=false;unsub?.();clearInterval(timer);window.removeEventListener('online',resume);window.removeEventListener('bps-personnel-photo-updated',onPhotoUpdated);document.removeEventListener('visibilitychange',resume);};
+  return()=>{mounted.current=false;unsub?.();clearInterval(timer);clearTimeout(reconcileTimer);subscriptions.forEach(off=>off());window.removeEventListener('bps-officer-status-changed',reconcile);window.removeEventListener('bps-operational-resume',resume);window.removeEventListener('online',resume);window.removeEventListener('bps-personnel-photo-updated',onPhotoUpdated);document.removeEventListener('visibilitychange',resume);};
  },[enabled,refresh]);
  return {rows,loading,error,lastVerifiedAt,refresh};
 }

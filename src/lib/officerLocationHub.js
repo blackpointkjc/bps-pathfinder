@@ -7,8 +7,8 @@ import { base44, clearBase44ReadCacheMatching, getBase44RequestHealth } from '@/
 // Realtime ActiveOfficer subscriptions clear this cache immediately on an actual
 // location/status change. A one-minute read cache therefore reduces duplicate map,
 // health-check, and CAD fetches without delaying genuine realtime invalidation.
-const SNAPSHOT_TTL_MS = 60_000;
-const FORCE_REFRESH_DEDUPE_MS = 45_000;
+const SNAPSHOT_TTL_MS = 15_000;
+const FORCE_REFRESH_DEDUPE_MS = 5_000;
 const MAX_USABLE_GPS_ACCURACY_METERS = 2000;
 const GPS_PUBLISH_MIN_MS = 30 * 1000;
 const HEARTBEAT_PUBLISH_MIN_MS = 2 * 60 * 1000;

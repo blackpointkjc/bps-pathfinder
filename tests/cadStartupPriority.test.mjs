@@ -24,7 +24,7 @@ test('startup warms one authorized route and live feed and property history load
  assert.ok(read('src/hooks/useRecentPropertyIncidents.js').includes('enabled:!!userId&&enabled'));
  assert.ok(read('src/pages/CADCenter.jsx').includes('<DashboardDataProvider loadRoster={false}>'));
  const roster=read('src/hooks/useCadRoster.js');
- assert.ok(roster.indexOf('await statusRequest;')<roster.indexOf('await getAppDirectory(force)'));
+ assert.ok(roster.indexOf('await statusRequest;')<roster.indexOf('await getAppDirectory(false)'));
 });
 
 test('CAD modules initialize lazy components after imports in an order-preserving module transform',async()=>{

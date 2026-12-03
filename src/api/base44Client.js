@@ -45,7 +45,7 @@ const readCacheTtl = meta => {
   if (meta?.kind === 'entity' && ['Vehicle','PlannedShift','JobDutyRule','QRCheckpoint'].includes(meta?.name)) return 5 * 60_000;
   if (meta?.kind === 'entity' && meta?.name === 'BOLOAlert') return 2 * 60_000;
   if (meta?.kind === 'entity' && meta?.name === 'Schedule') return 60_000;
-  if (meta?.kind === 'function' && meta?.name === 'getOnDutyUnits') return 60_000;
+  if (meta?.kind === 'function' && meta?.name === 'getOnDutyUnits') return 15_000;
   if (meta?.kind === 'function' && meta?.name === 'getActiveDispatchCalls') return 5_000;
   if (meta?.kind === 'function' && meta?.name === 'getSupervisorWelfareBoard') return 60_000;
   if (meta?.kind === 'function' && meta?.name === 'getWorkforceSnapshot') return 60_000;
