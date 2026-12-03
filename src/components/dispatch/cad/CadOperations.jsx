@@ -1,21 +1,24 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { ArrowUpRight, List, Map, Users } from 'lucide-react';
 import { CAD_SLA, cadPriority, cadReferenceValue } from '@/lib/cadOperationalStatus';
-import { assignedCadUnitIds, isOpenIncident, isVerifiedPropertyCall } from '@/lib/cadWorkspaceModel';
+import { assignedCadUnitIds, isOpenIncident, isVerifiedPropertyCall, recentPropertyRows } from '@/lib/cadWorkspaceModel';
 import { signedInCommandUnits, unitDutyLabel, unitPresence } from '@/lib/cadUnitPresentation';
 
 const TacticalCommandMap = lazy(() => import('../TacticalCommandMap'));
 const priorityOrder = Object.keys(CAD_SLA);
 
-export default function CadOperations({ calls, units, propertyIds, loading, onOpenCall, onOpenUnit, onCommand, onMap }) {
+export default function CadOperations({ calls, units, propertyIds, loading, propertyLog, onOpenCall, onOpenUnit, onMap }) {
   const [scope, setScope] = useState('property');
   const [panel, setPanel] = useState('calls');
   const [selectedId, setSelectedId] = useState(null);
   const incidents = useMemo(() => calls.filter(isOpenIncident).sort((a, b) =>
     priorityOrder.indexOf(cadPriority(a)) - priorityOrder.indexOf(cadPriority(b))
   ), [calls]);
-  const property = incidents.filter(call => isVerifiedPropertyCall(call, propertyIds));
-  const agency = incidents.filter(call => !isVerifiedPropertyCall(call, propertyIds));
+  const liveProperty = incidents.filter(call => isVerifiedPropertyCall(call, propertyIds));
+  const recentProperty = recentPropertyRows(propertyLog?.rows || []);
+  const property = [...new Map([...recentProperty, ...liveProperty].map(call => [String(call.id), call])).values()];
+  const propertyKeys = new Set(property.map(call => String(call.id)));
+  const agency = incidents.filter(call => !propertyKeys.has(String(call.id)));
   const queue = scope === 'property' ? property : agency;
   const selected = incidents.find(call => call.id === selectedId);
   const roster = useMemo(() => signedInCommandUnits(units), [units]);
@@ -29,17 +32,20 @@ export default function CadOperations({ calls, units, propertyIds, loading, onOp
         </button>)}
     </div>
     <section className="cad-operations-calls" aria-label="Active call queue">
-      <header><h2>Active calls</h2><button type="button" onClick={onCommand}>Command Board <ArrowUpRight size={13} /></button></header>
+      <header><h2>Calls</h2>{scope === 'property' && <button type="button" onClick={propertyLog?.refresh}
+        disabled={propertyLog?.refreshing}>{propertyLog?.refreshing ? 'Refreshing…' : 'Refresh'}</button>}</header>
       <div className="cad-operations-scopes" role="group" aria-label="Call source">
         <button type="button" aria-pressed={scope === 'property'} onClick={() => setScope('property')}>Property <b>{property.length}</b></button>
         <button type="button" aria-pressed={scope === 'agency'} onClick={() => setScope('agency')}>Government Agency <b>{agency.length}</b></button>
       </div>
       <div className="cad-operations-scroll" tabIndex={0} role="region" aria-label="Call list">
+        {scope === 'property' && propertyLog?.error && <p role="status">{propertyLog.error}</p>}
         {queue.map(call => {
           const priority = cadPriority(call);
-          const unitCount = assignedCadUnitIds(call).length;
+          const unitCount = scope === 'property' ? assignedCadUnitIds(call).length : 0;
           return <div className="cad-operations-call" key={call.id} data-priority={priority} data-selected={selectedId === call.id}>
             <button type="button" aria-pressed={selectedId === call.id} onClick={() => {
+              if (!isOpenIncident(call)) { onOpenCall(call); return; }
               setSelectedId(call.id);
               setPanel('map');
             }}>
@@ -52,12 +58,12 @@ export default function CadOperations({ calls, units, propertyIds, loading, onOp
             </button>
           </div>;
         })}
-        {!queue.length && <p role="status">{loading ? 'Loading live calls…' : 'No active calls in this queue.'}</p>}
+        {!queue.length && <p role="status">{loading || (scope === 'property' && propertyLog?.loading) ? 'Loading calls…' : scope === 'property' ? 'No property calls in the last 12 hours.' : 'No active government agency calls.'}</p>}
       </div>
     </section>
     <section className="cad-operations-map" aria-label="Operations map">
       <header><h2>{selected ? cadReferenceValue(selected) : 'Live operations map'}</h2>
-        <button type="button" onClick={selected ? () => onOpenCall(selected) : onMap}>{selected ? 'Open incident' : 'Full map'} <ArrowUpRight size={13} /></button>
+        <button type="button" onClick={selected ? () => onOpenCall(selected) : onMap}>{selected ? 'Open incident' : 'Navigation'} <ArrowUpRight size={13} /></button>
       </header>
       <Suspense fallback={<p role="status">Loading map…</p>}>
         <TacticalCommandMap calls={incidents} units={visibleUnits} selectedCall={selected} onCallClick={call => setSelectedId(call.id)} />
