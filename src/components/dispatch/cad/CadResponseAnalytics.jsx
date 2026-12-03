@@ -69,10 +69,11 @@ function PropertyResponseAnalytics({ user }) {
     const matchOfficer = row => textMatch(officerBlob(row.key), officerQuery);
     const matchStatus = row => status === 'all' || row.outcome === status;
 
+    const incidentKeys = new Set(metrics.rows.filter(matchStatus).map(row => row.key));
     return {
       byCall,
       incidents: metrics.rows.filter(row => matchProperty(row) && matchOfficer(row) && matchStatus(row)),
-      responses: metrics.responses.filter(row => textMatch(
+      responses: metrics.responses.filter(row => incidentKeys.has(row.callKey) && textMatch(
         [row.reference, row.incident, row.propertyLabel, row.officer, row.unitId].join(' '),
         propertyQuery,
       ) && textMatch(`${row.officer} ${row.unitId}`, officerQuery)),
@@ -158,13 +159,6 @@ function PropertyResponseAnalytics({ user }) {
       )}
 
       <AnalyticsKpis stages={stages} summary={summary} />
-      <AnalyticsCharts
-        rows={filtered.incidents}
-        unstaffedRows={filtered.unstaffed}
-        stages={stages}
-        range={range}
-        loading={query.isLoading}
-      />
       <AnalyticsTabs
         incidents={filtered.incidents}
         responses={filtered.responses}
@@ -175,6 +169,16 @@ function PropertyResponseAnalytics({ user }) {
         loading={query.isLoading}
         resetKey={resetKey}
       />
+      <details className="ra-trends">
+        <summary>Response trends and stage distributions</summary>
+      <AnalyticsCharts
+        rows={filtered.incidents}
+        unstaffedRows={filtered.unstaffed}
+        stages={stages}
+        range={range}
+        loading={query.isLoading}
+      />
+      </details>
       <p className="ra-sr" aria-live="polite">
         {windowLabel} · {filtered.incidents.length} officer-handled property alerts · {filtered.unstaffed.length} unstaffed
       </p>

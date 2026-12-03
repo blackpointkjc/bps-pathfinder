@@ -1,3 +1,4 @@
+import ResponseTimeline from './ResponseTimeline';
 import { easternTimestampMs } from '@/lib/easternTime';
 import { duration, outcomeLabel, stampET } from './analyticsFormat';
 
@@ -41,14 +42,7 @@ export default function IncidentDetails({ row, responses = [] }) {
 
       {!!responses.length && (
         <ul className="ra-details-officers">
-          {responses.map(response => (
-            <li key={response.key}>
-              <b>{response.officer}</b>
-              <small>
-                Ack {duration(response.acknowledgement)} · Travel {duration(response.travel)} · Clearance {duration(response.clearance)} · Total {duration(response.total)}
-              </small>
-            </li>
-          ))}
+          {responses.map(response => <li key={response.key}><ResponseTimeline response={response} /></li>)}
         </ul>
       )}
 

@@ -257,3 +257,16 @@ test('recorded durations format without inventing values',()=>{
  assert.equal(responseDuration(0.5),'30s');
  assert.equal(responseDuration(4),'4.0 min');
 });
+test('agency closure releases an assignment without reporting officer clearance', () => {
+ const result = buildPropertyResponseMetrics({
+  alerts: [{callId:'released'}],
+  calls: [{id:'released', time_closed:'2026-11-20T12:25:00Z'}],
+  assignments: [{call_id:'released', unit_id:'u1', assigned_at:'2026-11-20T12:05:00Z', cleared_at:'2026-11-20T12:25:00Z'}],
+  logs: [{call_id:'released', unit_id:'u1', event_type:'unit_enroute', created_date:'2026-11-20T12:08:00Z'}],
+ });
+ assert.equal(result.rows[0].outcome,'external_closed');
+ assert.equal(result.responses[0].cleared,null);
+ assert.equal(result.responses[0].dispatch,null);
+ assert.equal(result.responses[0].enRoute,Date.parse('2026-11-20T12:08:00Z'));
+ assert.equal(result.responses[0].assignmentReleased,Date.parse('2026-11-20T12:25:00Z'));
+});

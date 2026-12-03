@@ -1,4 +1,5 @@
 import AnalyticsTable from './AnalyticsTable';
+import IncidentDetails from './IncidentDetails';
 import QualityBadge from './QualityBadge';
 import { duration, stampET } from './analyticsFormat';
 
@@ -19,13 +20,14 @@ const columns = [
   { key: 'data', label: 'Data', render: row => <QualityBadge row={row} /> },
 ];
 
-export default function ClearedTable({ rows, loading, resetKey }) {
+export default function ClearedTable({ rows, loading, resetKey, responsesByCall }) {
   return (
     <AnalyticsTable
       label="Recently officer-cleared property alerts"
       columns={columns}
       rows={rows}
       rowKey={row => row.key}
+      renderDetails={row => <IncidentDetails row={row} responses={responsesByCall?.get(row.key) || []} />}
       loading={loading}
       resetKey={resetKey}
       empty="No officer-cleared property alerts match this selection."

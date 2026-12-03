@@ -1,4 +1,5 @@
 import AnalyticsTable from './AnalyticsTable';
+import ResponseTimeline from './ResponseTimeline';
 import QualityBadge from './QualityBadge';
 import { duration } from './analyticsFormat';
 
@@ -32,6 +33,7 @@ export default function ResponsesTable({ rows, loading, resetKey }) {
       columns={columns}
       rows={rows}
       rowKey={row => row.key}
+      renderDetails={row => <ResponseTimeline response={row} />}
       loading={loading}
       resetKey={resetKey}
       empty="No officer responses recorded against property alerts in this selection."

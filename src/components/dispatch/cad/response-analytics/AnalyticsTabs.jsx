@@ -43,7 +43,7 @@ export default function AnalyticsTabs({ incidents, responses, unstaffed, cleared
           <UnstaffedTable rows={unstaffed} loading={loading} resetKey={resetKey} hiddenByOfficer={unstaffedHidden} />
         )}
         {tab === 'cleared' && (
-          <ClearedTable rows={cleared} loading={loading} resetKey={resetKey} />
+          <ClearedTable responsesByCall={responsesByCall} rows={cleared} loading={loading} resetKey={resetKey} />
         )}
       </div>
     </section>

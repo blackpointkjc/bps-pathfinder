@@ -106,7 +106,7 @@ export function buildPropertyResponseMetrics({ alerts = [], calls = [], assignme
   const buckets = new Map();
   const bucketFor = (callKey, unitKey) => {
     const key = `${callKey}|${unitKey}`;
-    if (!buckets.has(key)) buckets.set(key, { key, callKey, unitKey, label: '', assigned: [], acknowledged: [], onScene: [], cleared: [] });
+    if (!buckets.has(key)) buckets.set(key, { key, callKey, unitKey, label: '', assigned: [], acknowledged: [], enRoute: [], onScene: [], cleared: [], released: [] });
     return buckets.get(key);
   };
 
@@ -125,6 +125,7 @@ export function buildPropertyResponseMetrics({ alerts = [], calls = [], assignme
     if (!bucket.label && log.unit_name) bucket.label = String(log.unit_name);
     if (type === 'unit_dispatched') bucket.assigned.push(at);
     if (type === 'unit_acknowledged') bucket.acknowledged.push(at);
+    if (type === 'unit_enroute') bucket.enRoute.push(at);
     if (type === 'unit_on_scene') bucket.onScene.push(at);
     if (type === 'unit_cleared') bucket.cleared.push(at);
   }
@@ -139,7 +140,7 @@ export function buildPropertyResponseMetrics({ alerts = [], calls = [], assignme
     const cleared = stamp(row.cleared_at);
     if (assigned != null) bucket.assigned.push(assigned);
     if (accepted != null) bucket.acknowledged.push(accepted);
-    if (cleared != null) bucket.cleared.push(cleared);
+    if (cleared != null) bucket.released.push(cleared);
   }
 
   const bucketsByCall = new Map();
@@ -160,9 +161,8 @@ export function buildPropertyResponseMetrics({ alerts = [], calls = [], assignme
     const properties = incident.properties;
     const propertyLabel = properties.join(' / ') || String(alert.propertyName || 'Property');
     const reference = String(call.agency_cad_number || call.bps_reference || call.call_id || alert.cadNumber || key.slice(0, 8));
-    const firstAssigned = earliest(bucketsForCall.map(bucket => earliest(bucket.assigned)));
     const received = stamp(call.time_received) || stamp(call.created_date)
-      || stamp(alert.callTime) || stamp(alert.time_received) || firstAssigned;
+      || stamp(alert.callTime) || stamp(alert.time_received);
 
     // A property alert with no officer lifecycle record at all stays listed for
     // information only: it never enters response counts, medians or denominators.
@@ -199,7 +199,11 @@ export function buildPropertyResponseMetrics({ alerts = [], calls = [], assignme
         invalid.push('On scene before assignment');
         onScene = null;
       }
-      let cleared = latest(bucket.cleared);
+      const enRoute = earliest(bucket.enRoute.filter(at => assigned == null || at >= assigned));
+      const officerClearance = latest(bucket.cleared);
+      const assignmentReleased = latest(bucket.released);
+      const agencyClosed = stamp(call.time_closed);
+      let cleared = officerClearance ?? (agencyClosed == null ? assignmentReleased : null);
       if (cleared != null && onScene != null && cleared < onScene) {
         invalid.push('Officer clearance before on scene');
         cleared = null;
@@ -220,11 +224,15 @@ export function buildPropertyResponseMetrics({ alerts = [], calls = [], assignme
         unitId: bucket.unitKey,
         assigned,
         acknowledged,
+        enRoute,
+        assignmentReleased,
+        clearanceSource: cleared == null ? null : officerClearance != null ? 'Officer status log' : 'Assignment record',
         onScene,
         cleared,
         dispatch: minutes(received, assigned),
         acknowledgement: minutes(assigned, acknowledged),
         travel: minutes(assigned, onScene),
+        drive: minutes(enRoute, onScene),
         clearance: minutes(onScene, cleared),
         total: minutes(assigned, cleared),
         missing,
@@ -259,7 +267,7 @@ export function buildPropertyResponseMetrics({ alerts = [], calls = [], assignme
     if (cancelled) cleared = null;
 
     // External feed closure is informational: it never becomes officer clearance.
-    const externalClosedAt = cleared == null && !cancelled ? (stamp(call.time_cleared) || stamp(call.time_closed)) : null;
+    const externalClosedAt = stamp(call.time_closed) || (cleared == null && !cancelled ? stamp(call.time_cleared) : null);
     const stages = { dispatched, acknowledged, onScene, cleared };
     const missing = STAGE_LABELS.filter(([field]) => stages[field] == null).map(([, label]) => label);
     const outcome = cancelled ? 'cancelled'
