@@ -13,7 +13,8 @@ test('page guard and every nested navigation entry use the dispatch authorizatio
  assert.ok(layout.includes("if (pageName === 'DispatchCenter' || pageName === 'DispatcherShiftReports') return canAccessDispatchCenter(user)"));
  assert.ok(!shell.includes("component: DispatchCenter"));assert.ok(shell.includes("requestedTool==='dispatch'&&dispatchAllowed"));
  assert.ok(shell.includes('Object.entries(permittedTools).flatMap'));
- assert.ok(shell.includes('Object.entries(permittedTools).map'));
+ assert.ok(shell.includes('workstations.map(item =>'));
+ assert.ok(shell.includes('select(item.section, item.id)'));
  assert.ok(shell.includes("if(tool==='dispatch')return"));
  assert.ok(page.indexOf('if(!canAccessDispatchCenter(user))')<page.indexOf('return <DispatchWorkspace'));
  assert.ok(page.includes('if (!canAccessDispatchCenter(user))'));
