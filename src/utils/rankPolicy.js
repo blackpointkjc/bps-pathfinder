@@ -1,7 +1,7 @@
 // Browser-safe copy of the backend personnel policy; parity is verified in checks.
 const RANKS = ["Colonel", "Lt Colonel", "Major", "Captain", "Lieutenant", "First Sergeant", "Sergeant", "Corporal", "Senior officer", "Officer", "Unarmed Officer"];
 const RANK_SERIES = {
-  "Colonel": { start: 100, end: 100 },
+  "Colonel": { start: 101, end: 101 },
   "Lt Colonel": { start: 102, end: 199 },
   "Major": { start: 200, end: 299 },
   "Captain": { start: 350, end: 399 },
