@@ -346,3 +346,14 @@
   .pathfinder-header:has(.cad-universal-header-slot) .pf-field-home span,
   .pathfinder-header:has(.cad-universal-header-slot) .pf-field-search span { display: none; }
 }
+.cad-unified-controls .cad-context-actions .cad-terminal-filter {
+  flex-wrap: nowrap;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.cad-unified-controls .cad-context-actions .cad-terminal-filter label { flex-basis: 145px; }
+@media (max-width: 1100px) {
+  .cad-universal-header-slot .cad-terminal-nav button { min-width: 40px; }
+  .cad-universal-header-slot .cad-terminal-nav button:not([aria-current]) span { display: none; }
+}

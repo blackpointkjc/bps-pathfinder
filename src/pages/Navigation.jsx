@@ -12,6 +12,7 @@ import { readRecentDestinations, rememberDestination } from '@/lib/recentDestina
 import { shouldSetDispatchEnroute } from '@/lib/navigationStatus';
 import { observeElementSize } from '@/lib/observeElementSize';
 import CadHeaderActions, { CadHeaderTarget } from '@/components/dispatch/cad/CadHeaderActions';
+// Published Richmond Police Beats (layer 0) and Chesterfield Administrative districts (layer 9).
 import districtBoundaries from '@/data/cadDistrictBoundaries.json';
 import LiveMapToolbar from '@/components/map/LiveMapToolbar';
 import usePatrolSpeeding from '@/components/usePatrolSpeeding';

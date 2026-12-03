@@ -51,3 +51,17 @@ test('even assigned and source-confirmed incidents expire from map at one hour b
  assert.ok(read('src/pages/Navigation.jsx').includes('allCalls={mapWindowCalls}'));
  assert.ok(read('src/pages/Navigation.jsx').includes('const indexCalls=mapWindowCalls.filter'));
 });
+
+test('TomTom Navigation draws the two published Richmond beats and five Chesterfield districts', () => {
+ const data = JSON.parse(readFileSync('src/data/cadDistrictBoundaries.json', 'utf8'));
+ const richmond = data.features.filter(row => row.properties.kind === 'richmond-beat');
+ const chesterfield = data.features.filter(row => row.properties.kind === 'chesterfield-district');
+ assert.deepEqual(richmond.map(row => row.properties.label).sort(), ['113A', '113B']);
+ assert.equal(chesterfield.length, 5);
+ assert.ok(data.features.every(row => ['Polygon', 'MultiPolygon'].includes(row.geometry.type)));
+ const navigation = readFileSync('src/pages/Navigation.jsx', 'utf8');
+ const tomtom = readFileSync('src/components/map/TomTomSdkMapPreview.jsx', 'utf8');
+ assert.match(navigation, /districtOverlays=\{districtOverlays\}/);
+ assert.match(tomtom, /districtSource\.setData/);
+ assert.match(tomtom, /pathfinder-district-labels/);
+});

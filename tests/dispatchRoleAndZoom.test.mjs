@@ -42,7 +42,7 @@ test('monitor preference controls actual rendering on command, not an excluded r
  assert.ok(shell.includes('const monitorOpen=display.monitor'));
  assert.ok(shell.includes('monitor:!previous.monitor'));
  // The analytics workstation renders its own compact monitored drawer.
- assert.ok(shell.includes('{monitorOpen && active.id !== \'response\' && <CadIncidentMonitor'));
+ assert.ok(shell.includes('{monitorOpen && monitoredIds.length > 0 && active.id !== \'response\' && <CadIncidentMonitor'));
  assert.ok(!shell.includes("monitorOpen && active.id!=='command'"));
  assert.ok(command.includes('!embedded&&monitor&&<CadIncidentMonitor'));
  assert.ok(!command.includes("invoke('updateCadCallStatus'"));
