@@ -59,6 +59,8 @@ async function cachedMetadata(key:string,ttl:number,load:()=>Promise<any>,warnin
  catch(error:any){entry.pending=undefined;entry.failed=true;entry.at=Date.now()-ttl+10000;warnings.push(label+' temporarily unavailable');console.warn(label,error?.message||error);return entry.value;}
 }
 const retryAfterByKey=new Map<string,number>();
+const throttledError=(error:any)=>Number(error?.status||error?.response?.status)===429||/rate limit|too many requests|\b429\b/i.test(String(error?.message||error));
+const retryDelay=(error:any)=>{const value=Number(error?.response?.headers?.['retry-after']||0);return throttledError(error)?Math.max(15000,Math.min(120000,value*1000||30000)):10000;};
 const readCache = new Map<string, { at:number; rows:any[]; source?:any; warnings?:string[]; pending?:Promise<any> }>();
 // Only Base44 record IDs belong in an id query. Legacy CAD numbers and officer aliases are not record IDs.
 const validRecordId=(value:any)=>/^[a-f0-9]{24}$/i.test(String(value||''));
@@ -88,6 +90,7 @@ Deno.serve(async (req) => {
     const cacheKey = (req.headers.get('Base44-App-Id') || '') + ':' + (req.headers.get('X-Data-Env') || 'prod');
     let cached = readCache.get(cacheKey);
     if (!cached || (Date.now() - cached.at >= 15000 && Date.now()>=(retryAfterByKey.get(cacheKey)||0))) {
+      if(!cached&&Date.now()<(retryAfterByKey.get(cacheKey)||0))return Response.json({error:"CAD feed recovery pending",retry_after_ms:(retryAfterByKey.get(cacheKey)||0)-Date.now()},{status:503});
       if (!cached?.pending) {
         cached = { at:cached?.at||0, rows:cached?.rows||[], source:cached?.source, warnings:cached?.warnings, pending:(async () => {
           // Keep unresolved verified property calls and active assignments in
@@ -100,7 +103,7 @@ Deno.serve(async (req) => {
             cachedMetadata(cacheKey+':assignments',30000,()=>db.CallAssignment.filter({status:{$nin:['cleared','cancelled','canceled','closed','completed','resolved']}},'-assigned_at',1000),warnings,'Officer attachment links'),
             cachedMetadata(cacheKey+':source',15000,()=>db.CadCounter.filter({counter_key:'dispatch_call'},'-updated_date',1),warnings,'GRAC heartbeat'),
           ]);
-          if(counters===null||assignments===null||alerts===null)throw Object.assign(new Error('CAD metadata temporarily unavailable; retry after 10s'),{status:429});
+          if(counters===null||assignments===null||alerts===null)throw Object.assign(new Error('CAD metadata temporarily unavailable; retry shortly'),{status:503});
           const propertyIds=new Set((alerts||[]).filter(a=>a.callId&&a.propertyId&&a.propertyId!=='public-helpme'&&!TERMINAL.has(lower(a.callStatus))).map(a=>String(a.callId)));
           const propertyNames=new Map<string,Set<string>>();for(const a of alerts||[]){if(propertyIds.has(String(a.callId))&&a.propertyName){if(!propertyNames.has(String(a.callId)))propertyNames.set(String(a.callId),new Set());propertyNames.get(String(a.callId))!.add(String(a.propertyName));}}
           const assignmentUnits=new Map<string,Set<string>>();
@@ -180,7 +183,7 @@ Deno.serve(async (req) => {
         readCache.set(cacheKey, cached);
       }
       try { const pending=cached.pending!;const result=await pending; if(cached.pending===pending){if(cached.at&&result.warnings.some((w:string)=>/Current GRAC snapshot|Retained CAD records|GRAC heartbeat/.test(w))){cached.warnings=result.warnings;cached.pending=undefined;retryAfterByKey.set(cacheKey,Date.now()+5000);}else{cached.rows=result.rows; cached.source=result.source; cached.warnings=result.warnings; cached.at = Date.now(); cached.pending = undefined;}} }
-      catch (error:any) { retryAfterByKey.set(cacheKey,Date.now()+5000);cached.pending=undefined;if(!cached.at){readCache.delete(cacheKey);throw error;}cached.warnings=[...new Set([...(cached.warnings||[]),'CAD refresh delayed; showing last confirmed records'])];console.warn('CAD refresh delayed',error?.message||error); }
+      catch (error:any) { retryAfterByKey.set(cacheKey,Date.now()+retryDelay(error));cached.pending=undefined;if(!cached.at){readCache.delete(cacheKey);throw error;}cached.warnings=[...new Set([...(cached.warnings||[]),'CAD refresh delayed; showing last confirmed records'])];console.warn('CAD refresh delayed',error?.message||error); }
     }
     const rows = cached.rows;
     const calls = (Array.isArray(rows) ? rows : [])

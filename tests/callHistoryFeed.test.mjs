@@ -179,7 +179,7 @@ result=await addressHistory({address:'3000 Griffin Avenue, Richmond, VA'});
 assert.equal(result.data.count,1); // active/archive copies are one call
 let browserFeedSource = await readFile('src/lib/activeDispatchCalls.js','utf8');
 browserFeedSource = browserFeedSource.replace('@/lib/cadSourceHealth',new URL('../src/lib/cadSourceHealth.js',import.meta.url).href).replace("../../base44/functions/_shared/callFeedPolicy.js",new URL('../base44/functions/_shared/callFeedPolicy.js',import.meta.url).href)
- .replace("import { base44 } from '@/api/base44Client';","const base44 = {};")
+ .replace("import { base44,getBase44RequestHealth } from '@/api/base44Client';","const base44 = {}; const getBase44RequestHealth=()=>({});")
  .replace("import { withRequestTimeout } from '@/lib/requestTimeout';","const withRequestTimeout = task => task;");
 const browserFeed = await import('data:text/javascript;base64,'+Buffer.from(browserFeedSource).toString('base64'));
 assert.equal(browserFeed.dedupeOperationalCalls([live]).length,1);
