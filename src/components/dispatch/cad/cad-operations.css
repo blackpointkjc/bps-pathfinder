@@ -402,7 +402,7 @@
   background: #142a3d;
   color: #e1eff9;
 }
-@media (max-width: 1900px) {
+@media (max-width: 2350px) {
   .cad-universal-header-slot .cad-page-tools-toggle { display: inline-flex; align-items: center; }
   .cad-universal-header-slot .cad-unified-controls .cad-context-actions { display: none; }
   .cad-universal-header-slot .cad-unified-controls .cad-context-actions[data-open=true] {
@@ -470,4 +470,9 @@
     border: 1px solid #38556c;
   }
   .cad-universal-header-slot .cad-unified-controls .cad-context-actions[data-open=true] { top: calc(100% + 53px); }
+}
+
+@media (max-width: 1650px) {
+  .cad-universal-header-slot .cad-terminal-nav button span { display: none; }
+  .cad-universal-header-slot .cad-terminal-nav button { width: 29px; justify-content: center; }
 }
