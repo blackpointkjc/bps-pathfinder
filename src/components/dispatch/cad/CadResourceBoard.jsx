@@ -68,7 +68,7 @@ export default function CadResourceBoard({
   const selected=rows.find(unit=>key(unit)===selectedId);
   const selectedCalls=selected?calls.filter(call=>[...(call.assigned_units||[]),...(call.pathfinder_assignment_unit_ids||[])].some(id=>[selected.id,selected.user_id,selected.active_officer_id,selected.email,selected.officer_email].some(value=>value!=null&&String(value)===String(id)))):[];
   return (
-    <div className="cad-resource-board">
+    <div className="cad-resource-board cad-duty-workspace">
       <div className="cad-resource-summary">
         {statuses.map(name => (
           <button
@@ -121,6 +121,7 @@ export default function CadResourceBoard({
           </div>
           <div className="cad-terminal-filter"><select aria-label="Platoon" value={platoon} onChange={e=>setPlatoon(e.target.value)}><option>All</option>{[...new Set(units.map(u=>u.platoon||u.oversight_platoon).filter(Boolean))].sort().map(p=><option key={p}>{p}</option>)}</select><button type="button" onClick={()=>{setQuery('');setStatus('All');setPlatoon('All');setSelectedId(null);}}>Reset</button></div>
           {rosterError&&<p role="status" className="tac-empty">{rosterError}</p>}
+          <div className="cad-duty-columns" aria-hidden="true"><span>Unit</span><span>Officer / assignment</span><span>Status</span></div>
           <div className="cad-terminal-scroll">
             {rows.map(unit => (
               <button type="button" key={key(unit)} aria-pressed={selectedId===key(unit)} onClick={()=>setSelectedId(old=>old===key(unit)?null:key(unit))} className="cad-resource-unit" data-tone={STATUS_TONE[String(unit.status || '').toLowerCase()] || 'normal'}>

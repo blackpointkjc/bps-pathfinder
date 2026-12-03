@@ -203,7 +203,10 @@ export function buildPropertyResponseMetrics({ alerts = [], calls = [], assignme
       const officerClearance = latest(bucket.cleared);
       const assignmentReleased = latest(bucket.released);
       const agencyClosed = stamp(call.time_closed);
-      let cleared = officerClearance ?? (agencyClosed == null ? assignmentReleased : null);
+      // The feed releases remaining assignments when it archives a call.
+      // Preserve a prior recorded release and prefer an explicit officer event.
+      const releasedByFeed = agencyClosed != null && assignmentReleased != null && assignmentReleased >= agencyClosed;
+      let cleared = officerClearance ?? (releasedByFeed ? null : assignmentReleased);
       if (cleared != null && onScene != null && cleared < onScene) {
         invalid.push('Officer clearance before on scene');
         cleared = null;
@@ -267,7 +270,7 @@ export function buildPropertyResponseMetrics({ alerts = [], calls = [], assignme
     if (cancelled) cleared = null;
 
     // External feed closure is informational: it never becomes officer clearance.
-    const externalClosedAt = stamp(call.time_closed) || (cleared == null && !cancelled ? stamp(call.time_cleared) : null);
+    const externalClosedAt = cleared == null && !cancelled ? (stamp(call.time_cleared) || stamp(call.time_closed)) : null;
     const stages = { dispatched, acknowledged, onScene, cleared };
     const missing = STAGE_LABELS.filter(([field]) => stages[field] == null).map(([, label]) => label);
     const outcome = cancelled ? 'cancelled'

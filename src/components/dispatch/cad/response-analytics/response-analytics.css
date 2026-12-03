@@ -230,3 +230,30 @@
   .ra-chart-body { padding: 4px 8px 4px; }
   .ra-table-wrap { max-height: min(50vh, 460px); }
 }
+.ra-root .ra-tables { margin-top: 4px; }
+.ra-root .ra-table tbody tr:nth-child(even):not(.ra-detail-row) { background: #142536; }
+.ra-root .ra-table th { color: #d3e8f7; }
+.ra-root .ra-details-timeline { grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); }
+.ra-root .ra-details-timeline > div[data-recorded=false] dd { color: #e8bf78; }
+.ra-root .ra-response-record { width: 100%; min-width: 0; }
+.ra-root .ra-response-record > header {
+  display: flex;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 8px 0;
+}
+.ra-root .ra-response-record > header > span { color: #b6d7eb; font-size: 11px; }
+.ra-root .ra-response-record :is(dt, dd, small, p) { font-size: 12px; }
+.ra-root .ra-response-record dd { color: #f0f7ff; font-weight: 650; }
+.ra-root .ra-response-record > p { margin-top: 5px; color: #c5d9ea; }
+.ra-root .ra-details-officers { display: grid; gap: 8px; }
+.ra-root .ra-details-officers > li { display: block; min-width: 0; }
+.ra-root .ra-trends { margin: 8px 12px 12px; flex: none; border: 1px solid #30475c; }
+.ra-root .ra-trends > summary {
+  padding: 9px 12px;
+  color: #d5eaf8;
+  background: #162a3c;
+  font-weight: 650;
+  cursor: pointer;
+}

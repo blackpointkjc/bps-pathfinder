@@ -6,6 +6,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Activity, AlertTriangle, ClipboardList, History, Map, RadioTower, Search, Shield, Users } from 'lucide-react';
 import { CadClock } from '@/components/dispatch/CadTerminal';
 import '@/components/dispatch/cad-center-terminal.css';
+import '@/components/dispatch/cad/cad-workspace-layout.css';
 import { Navigate,useLocation, useNavigate } from 'react-router-dom';
 import { DashboardDataProvider, useDashboardData, useOptionalDashboardData } from '@/lib/DashboardDataContext';
 import useCadRoster,{CadRosterProvider} from '@/hooks/useCadRoster';
@@ -264,7 +265,7 @@ function CadShell({ embedded = false }) {
       onOpen={openStatusTarget}
       onDetach={openDetachedMap}
     />}
-    <div className={'cad-active-screen cad-terminal-screen cad-screen-' + active.id}>
+    <div className={'cad-active-screen cad-terminal-screen cad-screen-' + active.id} role="region" aria-label={active.label}>
       <Suspense fallback={<CadToolLoading label={active.label}/>}>{active.id === 'units' ? <CadResourceBoard key={(params.get('cad_status')||'All')+'|'+(params.get('cad_unit')||'')} calls={calls} units={units} loading={loading} rosterLoading={rosterLoading} rosterError={rosterError} onRefresh={()=>refreshRoster(true)} initialStatus={params.get('cad_status')||'All'} initialUnitSearch={params.get('cad_unit')||''} onOpenCall={openCall} />
           : active.id === 'response'
           ? <CadResponseAnalytics />

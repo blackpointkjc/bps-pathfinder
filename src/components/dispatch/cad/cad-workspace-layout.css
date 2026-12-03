@@ -1,0 +1,116 @@
+/* The same command surfaces, separators and controls across embedded workstations. */
+.cad-terminal-screen {
+  --workstation-surface: #0c1725;
+  --workstation-header: #172b3d;
+  --workstation-line: #30475c;
+  --workstation-focus: #a8e3ff;
+  container-type: inline-size;
+  background: var(--workstation-surface);
+}
+.cad-terminal-screen :is(.cad-terminal-panel, .tac-mdt-pane, .cc-panel) {
+  border-color: var(--workstation-line);
+  border-radius: 2px;
+}
+.cad-terminal-screen :is(.tac-panel-bar, .cc-panel > header, .ra-head) {
+  background: var(--workstation-header);
+  border-bottom: 1px solid var(--workstation-line);
+}
+.cad-terminal-screen :is(.cad-terminal-header, .tac-mdt > .tac-header) {
+  border-bottom: 1px solid var(--workstation-line);
+  background: var(--workstation-header);
+}
+.cad-terminal-screen :is(button, select, input):focus-visible {
+  outline: 2px solid var(--workstation-focus);
+  outline-offset: -2px;
+}
+.cad-terminal-screen :is(.cad-terminal-filter, .cad-history-resultbar) {
+  background: #111f2e;
+  border-color: var(--workstation-line);
+}
+.cad-terminal-screen :is(.cc-incident .cc-tabs, .cc-editor-comments > header, .cad-terminal-record-title) {
+  background: var(--workstation-header);
+  border-color: var(--workstation-line);
+}
+.cad-terminal-screen :is(.cad-bolo-strip, .cad-history-strip, .cad-resource-unit, .cad-resource-call, .tac-mdt-queue-list button) {
+  border-radius: 0;
+  border-block-start: 0;
+  border-inline-end: 0;
+  margin: 0;
+  background: #101e2d;
+}
+.cad-terminal-screen :is(.cad-bolo-strip, .cad-history-strip, .cad-resource-unit, .cad-resource-call, .tac-mdt-queue-list button):nth-child(even) {
+  background: #152637;
+}
+.cad-terminal-screen :is(.cad-bolo-strip, .cad-history-strip, .cad-resource-unit, .cad-resource-call, .tac-mdt-queue-list button):is(:hover,[aria-pressed=true]) {
+  background: #214259;
+}
+.cad-terminal-screen :is(.cad-history-split, .cad-bolo-split) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cad-terminal-screen :is(.cad-history-split, .cad-bolo-split)[data-detail=false] > section:last-child {
+  display: none;
+}
+.cad-terminal-screen :is(.cad-history-strip, .cad-bolo-strip) {
+  width: 100%;
+  padding: 7px 10px;
+}
+.cad-terminal-screen :is(.cad-history-strip, .cad-bolo-strip) > strong {
+  margin: 3px 0;
+}
+.cad-screen-map .cad-map-index {
+  border-right: 1px solid var(--workstation-line);
+  background: var(--workstation-surface);
+}
+.cad-screen-map .cad-map-index .tac-segment {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.cad-screen-map .cad-map-index .tac-segment button {
+  min-height: 39px;
+}
+.cad-terminal-screen .cad-duty-columns,
+.cad-terminal-screen .cad-duty-workspace .cad-resource-unit {
+  display: grid;
+  grid-template-columns: minmax(44px, .35fr) minmax(0, 2fr) minmax(78px, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.cad-terminal-screen .cad-duty-columns {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--workstation-line);
+  color: #bcd4e5;
+  font-size: 11px;
+  font-weight: 650;
+}
+.cad-terminal-screen .cad-duty-workspace .cad-resource-unit > span { grid-column: auto; }
+.cad-terminal-screen .cad-mdt-terminal .tac-mdt-queue-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cad-terminal-screen .cad-mdt-terminal .tac-mdt-queue-list > button {
+  display: grid;
+  grid-template-columns: minmax(95px, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 44px;
+}
+.cad-terminal-screen .cad-mdt-terminal .tac-mdt-actionbar {
+  border-block: 1px solid var(--workstation-line);
+}
+@container (min-width: 850px) {
+  .cad-terminal-screen :is(.cad-history-split, .cad-bolo-split)[data-detail=true] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  }
+}
+@container (max-width: 850px) {
+  .cad-terminal-screen :is(.cad-history-split, .cad-bolo-split)[data-detail=true] > section:first-child {
+    display: none;
+  }
+}
+@container (max-width: 480px) {
+  .cad-terminal-screen .cad-duty-columns,
+  .cad-terminal-screen .cad-duty-workspace .cad-resource-unit {
+    grid-template-columns: 42px minmax(0, 1fr) minmax(58px, .7fr);
+    gap: 5px;
+  }
+}
