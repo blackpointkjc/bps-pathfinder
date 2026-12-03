@@ -1,3 +1,4 @@
+import interceptorFront from './assets/bps-interceptor-front.png?inline';
 import { Fragment } from 'react';
 import { Circle, Marker, Popup } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
@@ -18,7 +19,7 @@ const getAgencyLabel = (unitNumber) => {
     return num.slice(0, 4) || 'UNIT';
 };
 
-// Law-enforcement-style patrol shield for officer/unit locations.
+// BPS vehicle with a status-colored unit label.
 const createOtherUnitIcon = (status, heading, flashAssignedEnroute, isSupervisor, unitNumber, locationState = 'live') => {
     let statusColor = '#64748B';
     if (status === 'Dispatched' || status === 'Enroute') statusColor = '#EF4444';
@@ -34,26 +35,18 @@ const createOtherUnitIcon = (status, heading, flashAssignedEnroute, isSupervisor
     const emergency = flashAssignedEnroute === true;
 
     return new L.DivIcon({
-        className: 'custom-marker patrol-shield-marker',
+        className: 'custom-marker patrol-vehicle-marker',
         html: `
-          <div style="position:relative;width:38px;height:46px;transform:scale(.70);transform-origin:bottom center;filter:drop-shadow(0 5px 8px rgba(0,0,0,.55));">
+          <div style="position:relative;width:38px;height:46px;filter:drop-shadow(0 5px 8px rgba(0,0,0,.55));">
             ${emergency ? `<div style="position:absolute;left:13px;top:0;width:28px;height:6px;border-radius:5px;overflow:hidden;border:1px solid rgba(255,255,255,.95);z-index:4;background:#052e16"><span style="position:absolute;left:0;top:0;width:50%;height:100%;background:#22c55e;animation:bpsAssignedEnrouteFlash .8s infinite"></span><span style="position:absolute;right:0;top:0;width:50%;height:100%;background:#ffffff;animation:bpsAssignedEnrouteFlash .8s .4s infinite"></span></div>` : ''}
-            <svg width="54" height="58" viewBox="0 0 54 58" style="position:absolute;top:5px;left:0;z-index:2;overflow:visible">
-              <path d="M27 2 L47 9 V26 C47 40 39 50 27 56 C15 50 7 40 7 26 V9 Z" fill="#081a2d" stroke="${['last_known','site_fallback','shift_clock_in'].includes(locationState) ? '#94a3b8' : isSupervisor ? '#facc15' : '#dbeafe'}" stroke-width="2.2" opacity="${['last_known','site_fallback','shift_clock_in'].includes(locationState) ? '.72' : '1'}"/>
-              <path d="M27 7 L42 12 V26 C42 36 36 44 27 49 C18 44 12 36 12 26 V12 Z" fill="#0f3b68" stroke="${statusColor}" stroke-width="2"/>
-              <circle cx="27" cy="25" r="9" fill="#e5eef8" stroke="#93c5fd" stroke-width="1.2"/>
-              <path d="M27 17.2 L29.2 22.3 L34.7 22.8 L30.5 26.5 L31.8 31.8 L27 29 L22.2 31.8 L23.5 26.5 L19.3 22.8 L24.8 22.3 Z" fill="${isSupervisor ? '#eab308' : '#123b63'}"/>
-              <circle cx="27" cy="25" r="12.5" fill="none" stroke="${statusColor}" stroke-width="1.4" opacity=".9"/>
-              <rect x="13" y="39" width="28" height="10" rx="4" fill="#050b13" stroke="#294d70"/>
-              <text x="27" y="46.2" text-anchor="middle" font-size="7" font-weight="900" fill="#ffffff" font-family="Arial, sans-serif">${unitLabel}</text>
-              ${isSupervisor ? `<text x="27" y="14" text-anchor="middle" font-size="6" font-weight="900" fill="#fde047" font-family="Arial, sans-serif">SUPV</text>` : ''}
-            </svg>
+            <img alt="" src="${interceptorFront}" style="position:absolute;left:4px;top:5px;width:50px;height:32px;object-fit:contain;z-index:2;filter:drop-shadow(0 0 1px #fff)">
+            <span style="position:absolute;z-index:3;top:35px;left:29px;transform:translateX(-50%);color:#fff;background:#07131c;border:1px solid ${statusColor};border-radius:4px;padding:0 4px;font:900 11px Arial,sans-serif;white-space:nowrap">${unitLabel}${isSupervisor ? ' · SUPV' : ''}</span>
             ${Number.isFinite(Number(heading)) ? `<div style="position:absolute;left:24px;top:-8px;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:10px solid ${isSupervisor ? '#facc15' : '#67e8f9'};transform:rotate(${normalizedHeading}deg);transform-origin:4px 39px;z-index:1"></div>` : ''}
           </div>
           <style>@keyframes bpsAssignedEnrouteFlash{0%,48%{opacity:1}50%,100%{opacity:.2}}</style>
         `,
-        iconSize: [38, 46],
-        iconAnchor: [19, 42],
+        iconSize: [58, 46],
+        iconAnchor: [29, 24],
         popupAnchor: [0, -40],
     });
 };

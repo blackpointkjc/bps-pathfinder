@@ -1,3 +1,5 @@
+import interceptorFront from './assets/bps-interceptor-front.png?inline';
+import interceptorRear from './assets/bps-interceptor-rear.png?inline';
 import EmergencyStationMarkers from './EmergencyStationMarkers';
 import OfflineMapControl from './OfflineMapControl';
 import { observeElementSize } from '@/lib/observeElementSize';
@@ -33,34 +35,28 @@ L.Icon.Default.mergeOptions({
     shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
 });
 
-const makeCurrentOfficerShield = (heading = null, flashAssignedEnroute = false, unitName = 'YOU') => {
+const makeCurrentOfficerVehicle = (heading = null, flashAssignedEnroute = false, unitName = 'YOU', rearView = false) => {
     const normalizedHeading = Number.isFinite(Number(heading)) ? ((Number(heading) % 360) + 360) % 360 : 0;
     const unitLabel = String(unitName || 'YOU').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 7) || 'YOU';
     return new L.DivIcon({
-        className: 'custom-marker patrol-shield-marker current-officer-marker',
+        className: 'custom-marker patrol-vehicle-marker current-officer-marker',
         html: `
-          <div style="position:relative;width:41px;height:48px;transform:scale(.70);transform-origin:bottom center;filter:drop-shadow(0 6px 10px rgba(0,0,0,.58));">
+          <div style="position:relative;width:41px;height:48px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.58));">
             ${flashAssignedEnroute ? `<div style="position:absolute;left:14px;top:0;width:30px;height:7px;border-radius:5px;overflow:hidden;border:1px solid #fff;z-index:4;background:#052e16"><span style="position:absolute;left:0;top:0;width:50%;height:100%;background:#22c55e;animation:bpsCurrentAssignedFlash .75s infinite"></span><span style="position:absolute;right:0;top:0;width:50%;height:100%;background:#ffffff;animation:bpsCurrentAssignedFlash .75s .375s infinite"></span></div>` : ''}
-            <svg width="58" height="61" viewBox="0 0 58 61" style="position:absolute;top:6px;left:0;z-index:2;overflow:visible">
-              <path d="M29 2 L51 10 V28 C51 43 42 53 29 59 C16 53 7 43 7 28 V10 Z" fill="#06101d" stroke="#67e8f9" stroke-width="2.6"/>
-              <path d="M29 8 L45 14 V28 C45 38 39 46 29 51 C19 46 13 38 13 28 V14 Z" fill="#124776" stroke="#38bdf8" stroke-width="2"/>
-              <circle cx="29" cy="27" r="10" fill="#edf6ff" stroke="#7dd3fc" stroke-width="1.4"/>
-              <path d="M29 18 L31.5 23.8 L37.8 24.3 L33 28.6 L34.5 34.5 L29 31.4 L23.5 34.5 L25 28.6 L20.2 24.3 L26.5 23.8 Z" fill="#0c4a6e"/>
-              <rect x="14" y="42" width="30" height="10" rx="4" fill="#020617" stroke="#38bdf8"/>
-              <text x="29" y="49.2" text-anchor="middle" font-size="7" font-weight="900" fill="#fff" font-family="Arial, sans-serif">${unitLabel}</text>
-            </svg>
+            <img alt="" src="${rearView ? interceptorRear : interceptorFront}" style="position:absolute;left:4px;top:5px;width:50px;height:32px;object-fit:contain;z-index:2;filter:drop-shadow(0 0 1px #fff)">
+            <span style="position:absolute;z-index:3;top:35px;left:29px;transform:translateX(-50%);color:#fff;background:#07131c;border:1px solid #67e8f9;border-radius:4px;padding:0 4px;font:900 11px Arial,sans-serif;white-space:nowrap">${unitLabel}</span>
             ${Number.isFinite(Number(heading)) ? `<div style="position:absolute;left:25px;top:-9px;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:11px solid #67e8f9;transform:rotate(${normalizedHeading}deg);transform-origin:4px 42px;z-index:1"></div>` : ''}
           </div>
           <style>@keyframes bpsCurrentAssignedFlash{0%,48%{opacity:1}50%,100%{opacity:.18}}</style>
         `,
-        iconSize: [41, 48],
-        iconAnchor: [20, 44],
+        iconSize: [58, 48],
+        iconAnchor: [29, 24],
         popupAnchor: [0, -42],
     });
 };
 
-const createCurrentLocationIcon = (flashAssignedEnroute = false, unitName = 'YOU') => makeCurrentOfficerShield(null, flashAssignedEnroute, unitName);
-const createLocationWithHeading = (heading, flashAssignedEnroute = false, unitName = 'YOU') => makeCurrentOfficerShield(heading, flashAssignedEnroute, unitName);
+const createCurrentLocationIcon = (flashAssignedEnroute = false, unitName = 'YOU') => makeCurrentOfficerVehicle(null, flashAssignedEnroute, unitName);
+const createLocationWithHeading = (heading, flashAssignedEnroute = false, unitName = 'YOU') => makeCurrentOfficerVehicle(heading, flashAssignedEnroute, unitName);
 
 // Custom red marker for destination
 const destinationIcon = new L.DivIcon({
@@ -334,7 +330,7 @@ const MapView = function MapView({ currentLocation, destination, route, trafficS
                 <Marker
                     key="self-location"
                     position={safeCurrentLocation}
-                    icon={isNavigating ? createLocationWithHeading(0, flashAssignedEnroute, unitName) : heading !== null ? createLocationWithHeading(heading, flashAssignedEnroute, unitName) : createCurrentLocationIcon(flashAssignedEnroute, unitName)}
+                    icon={isNavigating ? makeCurrentOfficerVehicle(0, flashAssignedEnroute, unitName, true) : heading !== null ? createLocationWithHeading(heading, flashAssignedEnroute, unitName) : createCurrentLocationIcon(flashAssignedEnroute, unitName)}
                 />
             )}
             

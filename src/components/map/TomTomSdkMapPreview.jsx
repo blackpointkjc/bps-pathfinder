@@ -1,3 +1,5 @@
+import interceptorFront from './assets/bps-interceptor-front.png?inline';
+import interceptorRear from './assets/bps-interceptor-rear.png?inline';
 import useLiveMapWindow from '@/hooks/useLiveMapWindow';
 import {isLiveMapCall} from '../../../base44/functions/_shared/callFeedPolicy.js';
 import {incidentPriority} from '@/lib/incidentPriority';
@@ -92,6 +94,20 @@ const cadCallIcon = call => {
   const arrived=/arrived|arv|on scene/i.test(String(call.status||''));
   return `${kind}${approximate?'-approx':''}${priority==='critical'?'-p1':priority==='high'?'-p2':''}${arrived?'-arrived':''}`;
 };
+let vehicleImages;
+function loadVehicleImages() {
+  vehicleImages ??= Promise.all(Object.entries({
+    'bps-interceptor-front': interceptorFront,
+    'bps-interceptor-rear': interceptorRear,
+  }).map(async ([name, source]) => {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    return [name, image];
+  })).catch(() => []);
+  return vehicleImages;
+}
+
 function registerCadIcons(map){
   const size=80, ratio=2;
   const canvas=document.createElement('canvas');
@@ -179,7 +195,8 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
   const onSelectFacilityRef=useRef(onSelectFacility);
   const onMapUnavailableRef=useRef(onMapUnavailable);
   const onMapReadyRef=useRef(onMapReady);
-  const cadDataRef=useRef({currentLocation,activeCalls:recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays});
+  const navigationActive=Boolean(navigation);
+  const cadDataRef=useRef({currentLocation,navigationActive,activeCalls:recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays});
   const layerSnapshotRef=useRef({});
   const trafficRef=useRef({flow:null,incidents:null});
   const trafficModulesRef=useRef(null);
@@ -204,7 +221,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
   onSelectFacilityRef.current=onSelectFacility;
   onMapUnavailableRef.current=onMapUnavailable;
   onMapReadyRef.current=onMapReady;
-  cadDataRef.current={currentLocation,activeCalls:recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays};
+  cadDataRef.current={currentLocation,navigationActive,activeCalls:recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays};
   mapClickEnabledRef.current=mapPickEnabled;
   // A traffic style reload creates new sources. Immediately repopulate them
   // from the latest CAD snapshot instead of waiting for the next GPS update.
@@ -257,7 +274,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
         map.fitBounds(bounds,{padding:60,maxZoom:13.5,duration:300});
       }
     }
-    map.getSource('pathfinder-self')?.setData(featureCollection(coords(snapshot.currentLocation)?[marker('self',snapshot.currentLocation[0],snapshot.currentLocation[1])]:[]));
+    map.getSource('pathfinder-self')?.setData(featureCollection(coords(snapshot.currentLocation)?[marker('self',snapshot.currentLocation[0],snapshot.currentLocation[1],{vehicle:snapshot.navigationActive?'bps-interceptor-rear':'bps-interceptor-front'})]:[]));
     map.getSource('pathfinder-destination')?.setData(featureCollection(snapshot.destination && coords(snapshot.destination.coords)?[marker('destination',snapshot.destination.coords[0],snapshot.destination.coords[1])]:[]));
     const pins=(snapshot.searchPins||[]).filter(pin=>coords(pin?.coords));
     map.getSource('pathfinder-search-results')?.setData(featureCollection(pins.map((pin,index)=>marker(pin.id||`search-${index}`,pin.coords[0],pin.coords[1],{title:String(pin.name||pin.address||'Destination').slice(0,70)}))));
@@ -379,6 +396,12 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
         const dataInit=()=>{
           if(cancelled) return;
           registerCadIcons(map);
+          void loadVehicleImages().then(images => {
+            if (cancelled || !map.getStyle()) return;
+            for (const [name, image] of images) {
+              if (!map.hasImage(name)) map.addImage(name, image, {pixelRatio:4});
+            }
+          });
           if(!map.getSource('pathfinder-districts')){
             map.addSource('pathfinder-districts',{type:'geojson',data:featureCollection([])});
             const color=['match',['get','kind'],'richmond-beat','#5cdeff','henrico-district','#b5a5ff','#f4c870'];
@@ -403,12 +426,10 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
           }
           if(!map.getSource('pathfinder-units')){
             map.addSource('pathfinder-units',{type:'geojson',data:featureCollection([])});
-            // Independent GPS ping dots stay visible even if the SVG patrol
-            // shield icons cannot register after a style reload.
-            map.addLayer({id:'pathfinder-units-gps-pings',type:'circle',source:'pathfinder-units',
-              paint:{'circle-radius':8,'circle-color':'#0ea5e9','circle-stroke-color':'#ffffff','circle-stroke-width':3,'circle-opacity':0.95}});
             map.addLayer({id:'pathfinder-units-dot',type:'symbol',source:'pathfinder-units',
-              layout:{'icon-image':['get','icon'],'icon-size':0.75,'icon-allow-overlap':true,'icon-ignore-placement':true}});
+              layout:{'icon-image':['coalesce',['image','bps-interceptor-front'],['image',['get','icon']]],'icon-size':1,'icon-allow-overlap':true,'icon-ignore-placement':true}});
+            map.addLayer({id:'pathfinder-units-gps-pings',type:'circle',source:'pathfinder-units',
+              paint:{'circle-radius':4,'circle-translate':[21,-10],'circle-color':['match',['get','icon'],'bps-unit-supervisor','#facc15','bps-unit-enroute','#ef4444','bps-unit-scene','#22c55e','bps-unit-busy','#f59e0b','bps-unit-offline','#64748b','#0ea5e9'],'circle-stroke-color':'#ffffff','circle-stroke-width':1.5,'circle-opacity':0.95}});
             map.addLayer({id:'pathfinder-units-label',type:'symbol',source:'pathfinder-units',
               layout:{'text-field':['get','label'],'text-size':9,'text-offset':[0,2.1],'text-max-width':8,'text-optional':true,'text-allow-overlap':false},
               paint:{'text-color':'#fff','text-halo-color':'#075985','text-halo-width':2}});
@@ -416,7 +437,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
           if(!map.getSource('pathfinder-self')){
             map.addSource('pathfinder-self',{type:'geojson',data:featureCollection([])});
             map.addLayer({id:'pathfinder-self-dot',type:'symbol',source:'pathfinder-self',
-              layout:{'icon-image':'bps-self-shield','icon-size':0.82,'icon-allow-overlap':true,'icon-ignore-placement':true}});
+              layout:{'icon-image':['coalesce',['image',['get','vehicle']],['image','bps-self-shield']],'icon-size':1,'icon-allow-overlap':true,'icon-ignore-placement':true}});
           }
           if(!map.getSource('pathfinder-route')){
             map.addSource('pathfinder-route',{type:'geojson',data:featureCollection([])});
@@ -619,7 +640,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
   useEffect(()=>{
     const map=sdkRef.current?.mapLibreMap;
     if(ready&&map)syncCadData(map);
-  },[ready,currentLocation,recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays]);
+  },[ready,currentLocation,navigationActive,recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays]);
   useEffect(()=>{
     const map=sdkRef.current?.mapLibreMap;
     const driving=Boolean(navigation) || Number(speedMph)>=5;
