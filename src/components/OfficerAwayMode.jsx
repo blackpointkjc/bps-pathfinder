@@ -15,8 +15,7 @@ export default function OfficerAwayMode({user,alertActive=false}){
  if(!visible)return null;
  return createPortal(<div role="dialog" aria-modal="true" aria-label="Pathfinder away mode" className="pf-away-screen" onKeyDown={e=>{if(e.key==='Tab'){e.preventDefault();button.current?.focus();}}}>
  <button ref={button} type="button" className="pf-away-brand" aria-label="Unlock Pathfinder" onClick={()=>{last.current=Date.now();setState(s=>({...s,locked:false}));}}>
- <img className="pf-away-shield" src="/black-point-shield.webp" alt="Black Point security shield"/>
- <span className="pf-away-company">BLACK POINT SECURITY</span>
+ <img className="pf-away-shield" src="https://base44.app/api/apps/694de31c7e0f5645fb95de52/files/mp/public/694de31c7e0f5645fb95de52/93791438c1a75320cca96253ba194ef8_blackpoint-badge-gold.png" alt="Black Point Security Services gold badge"/>
  <span className="pf-away-wordmark">PATHFINDER</span>
  <span className="pf-away-rule" aria-hidden="true"/>
  <span className="pf-away-subtitle">COMPUTER-AIDED DISPATCH</span>
