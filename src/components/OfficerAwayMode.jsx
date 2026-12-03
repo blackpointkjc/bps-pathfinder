@@ -1,3 +1,4 @@
+import './OfficerAwayMode.css';
 import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {AWAY_IDLE_MS,isAwayStatus,awayTransition} from '@/lib/awayMode';
@@ -12,5 +13,13 @@ export default function OfficerAwayMode({user,alertActive=false}){
  const visible=enabled&&isAwayStatus(state.status)&&state.locked&&!alertActive;
  useEffect(()=>{if(visible)button.current?.focus();},[visible]);
  if(!visible)return null;
- return createPortal(<div role="dialog" aria-modal="true" aria-label="Pathfinder away mode" onKeyDown={e=>{if(e.key==='Tab'){e.preventDefault();button.current?.focus();}}} style={{position:'fixed',inset:0,zIndex:190,background:'#050a12',display:'grid',placeItems:'center'}}><button ref={button} type="button" aria-label="Unlock Pathfinder" title="Tap or click logo to unlock" onClick={()=>{last.current=Date.now();setState(s=>({...s,locked:false}));}} style={{background:'transparent',border:0,cursor:'pointer',padding:24,maxWidth:'80vw'}}><img src="/black-point-shield.webp" alt="Black Point — tap to unlock" style={{width:'min(42vw, 320px)',maxHeight:'60dvh',objectFit:'contain'}}/></button></div>,document.body);
+ return createPortal(<div role="dialog" aria-modal="true" aria-label="Pathfinder away mode" className="pf-away-screen" onKeyDown={e=>{if(e.key==='Tab'){e.preventDefault();button.current?.focus();}}}>
+ <button ref={button} type="button" className="pf-away-brand" aria-label="Unlock Pathfinder" onClick={()=>{last.current=Date.now();setState(s=>({...s,locked:false}));}}>
+ <img className="pf-away-shield" src="/black-point-shield.webp" alt="Black Point security shield"/>
+ <span className="pf-away-company">BLACK POINT SECURITY</span>
+ <span className="pf-away-wordmark">PATHFINDER</span>
+ <span className="pf-away-rule" aria-hidden="true"/>
+ <span className="pf-away-subtitle">COMPUTER-AIDED DISPATCH</span>
+ <span className="pf-away-unlock"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0"/></svg> Unlock workspace</span>
+ </button></div>,document.body);
 }
