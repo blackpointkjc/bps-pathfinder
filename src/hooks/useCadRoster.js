@@ -60,11 +60,20 @@ function useLocalCadRoster(enabled=true){
   const timer=setInterval(()=>{if(document.visibilityState!=='hidden')void refresh();},15000);
   const resume=()=>{if(document.visibilityState!=='hidden')reconcile();};
   const subscriptions=[];for(const name of ['CallAssignment','TimeEntry','Unit']){try{const off=base44.entities[name].subscribe(reconcile);if(typeof off==='function')subscriptions.push(off);}catch{}}
-  window.addEventListener('bps-officer-status-changed',reconcile);window.addEventListener('bps-operational-resume',resume);
+  const onStatusChanged=event=>{
+    const d=event.detail||{};
+    if(d.status&&(d.officer_id||d.email)){
+      const change={type:'update',id:d.officer_id,directory_profile:true,data:{id:d.officer_id,email:d.email,status:d.status,status_since:d.last_updated,last_updated:d.last_updated}};
+      liveRef.current=applyOfficerLocationEvent(liveRef.current,change);
+      setRows(old=>applyOfficerLocationEvent(old,change));
+    }
+    reconcile();
+  };
+  window.addEventListener('bps-officer-status-changed',onStatusChanged);window.addEventListener('bps-operational-resume',resume);
   const onPhotoUpdated=event=>{const change=event.detail;if(!change?.userId||!change?.profile_photo_url)return;setRows(old=>old.map(p=>String(p.id)===String(change.userId)?{...p,profile_photo_url:change.profile_photo_url}:p));void refresh();};
   window.addEventListener('online',resume);window.addEventListener('bps-personnel-photo-updated',onPhotoUpdated);
   document.addEventListener('visibilitychange',resume);
-  return()=>{mounted.current=false;unsub?.();clearInterval(timer);clearTimeout(reconcileTimer);subscriptions.forEach(off=>off());window.removeEventListener('bps-officer-status-changed',reconcile);window.removeEventListener('bps-operational-resume',resume);window.removeEventListener('online',resume);window.removeEventListener('bps-personnel-photo-updated',onPhotoUpdated);document.removeEventListener('visibilitychange',resume);};
+  return()=>{mounted.current=false;unsub?.();clearInterval(timer);clearTimeout(reconcileTimer);subscriptions.forEach(off=>off());window.removeEventListener('bps-officer-status-changed',onStatusChanged);window.removeEventListener('bps-operational-resume',resume);window.removeEventListener('online',resume);window.removeEventListener('bps-personnel-photo-updated',onPhotoUpdated);document.removeEventListener('visibilitychange',resume);};
  },[enabled,refresh]);
  return {rows,loading,error,lastVerifiedAt,refresh};
 }

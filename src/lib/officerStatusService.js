@@ -63,7 +63,7 @@ export async function persistOfficerStatus(status, { force = false } = {}) {
       response = await base44.functions.invoke('updateOfficerStatus', { status: normalized });
     }
     const payload = response?.data || response || {};
-    if (payload.error) throw new Error(payload.error);
+    if (payload.error || payload.success !== true || !payload.status) throw new Error(payload.error || 'The server did not confirm the status change.');
     const savedStatus = payload.status || normalized;
     writeLast(savedStatus);
     try {
@@ -83,9 +83,10 @@ export async function persistOfficerStatus(status, { force = false } = {}) {
   if (typeof navigator !== 'undefined' && navigator.locks?.request) {
     return navigator.locks.request('bps-officer-status-write', { mode: 'exclusive' }, execute);
   }
-  if (statusRuntime.inflight) return statusRuntime.inflight;
-  statusRuntime.inflight = execute().finally(() => { statusRuntime.inflight = null; });
-  return statusRuntime.inflight;
+  const queued=(statusRuntime.inflight||Promise.resolve()).catch(()=>{}).then(execute);
+  const tracked=queued.finally(()=>{if(statusRuntime.inflight===tracked)statusRuntime.inflight=null;});
+  statusRuntime.inflight=tracked;
+  return tracked;
 }
 
 export function clearOfficerStatusWriteCache() {

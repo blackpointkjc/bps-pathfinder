@@ -1,3 +1,4 @@
+import { portalSessionState } from "../../shared/portalLoginGuard.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { isOutOfOffice } from './absencePolicy.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk';
@@ -18,7 +19,11 @@ Deno.serve(async (req) => {
         const base44 = createClientFromRequest(req);
     // Pending account identities cannot call operational service-role endpoints.
     const __portalCaller = await base44.auth.me().then(__portalAppIdentity).catch(()=>null);
-    if(__portalCaller&&!__portalCaller.is_service&&!await __portalLoginIsCurrent(req,base44,__portalCaller))return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
+    if(__portalCaller&&!__portalCaller.is_service){
+      const session=await portalSessionState(req,base44,__portalCaller);
+      if(session.state==='invalid')return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
+      if(session.state==='unknown')return Response.json({error:'Status could not be saved while session verification is unavailable. Retry shortly.'},{status:503});
+    }
     let __portalService=false;
     if(!__portalCaller && req.headers.get('Authorization')){try{await base44.entities.SystemScanRun.list('-created_date',1);__portalService=true;}catch{}}
     if ((!__portalCaller && !__portalService) || (__portalCaller && ((__portalCaller.additional_roles||[]).includes('visitor') || __portalCaller.disabled || __portalCaller.termination_date || String(__portalCaller.employment_status||'').toLowerCase()==='terminated' || (!__portalCaller.is_service && __portalCaller.role!=='admin' && !(__portalCaller.additional_roles||[]).length && !['investigator','reviewer'].includes(__portalCaller.ps_role))))) return Response.json({error:'Approved portal access required'},{status:403});
@@ -31,6 +36,7 @@ Deno.serve(async (req) => {
         }
 
         const { status, estimated_return } = await req.json();
+        if(!['Available','Enroute','On Scene','Busy','Out of Service','Dispatch'].includes(status))return Response.json({error:'Invalid duty status'},{status:400});
 
         const authoritative=await base44.asServiceRole.entities.User.get(user.id);
         if(isOutOfOffice(authoritative)&&status!=='Out of Service')return Response.json({error:'Approved leave or out-of-office coverage is active. Duty status is Out of Service until return.'},{status:409});
@@ -59,7 +65,7 @@ Deno.serve(async (req) => {
         // Even when the User row already has this value, continue reconciling the
         // Unit and ActiveOfficer sources. Those live-board rows can be stale after
         // a reconnect, and returning here previously made Available appear OOS.
-        const duplicateTransition = user.status === status;
+        const duplicateTransition = authoritative.status === status;
 
         const activeOverrides = await base44.asServiceRole.entities.OfficerStatusOverride.filter({
             officer_id: user.id,
@@ -171,7 +177,7 @@ Deno.serve(async (req) => {
                 triggering_action: 'updateOfficerStatus',
                 audio_enabled: true,
                 sensitive: false,
-            });
+            }).catch(error=>console.warn('Status saved; announcement log failed:',error?.message));
         }
 
         return Response.json({ success: true, status, officer_id: user.id, email: user.email, last_updated: now, duplicate_transition: duplicateTransition, reconciled_live_status: true, active_records_updated: linkedActive.length, active_record_created: false, unit_records_updated: linkedUnits.length, unit_records_deduped: unitDedupedCount });

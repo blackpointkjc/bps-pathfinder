@@ -61,7 +61,7 @@ export const AuthProvider = ({ children }) => {
         if(id&&seenPortraits.get(id)!==signature){seenPortraits.set(id,signature);window.dispatchEvent(new CustomEvent('bps-personnel-photo-updated',{detail:{userId:id,profile_photo_url:record.profile_photo_url,profile_photo_original_url:record.profile_photo_original_url ?? record.profile_photo_url}}));}
       }
       if (String(event?.id || record?.id || '') !== String(user.id) || !record) return;
-      const fields = ['role','additional_roles','ps_role','portal_approved','account_status','disabled','termination_date','employment_status','rank','unit_number','hourly_rate','first_name','last_name','full_name','profile_photo_url','profile_photo_original_url','division','platoon','oversight_platoon'];
+      const fields = ['role','additional_roles','ps_role','portal_approved','account_status','disabled','termination_date','employment_status','rank','unit_number','hourly_rate','first_name','last_name','full_name','profile_photo_url','profile_photo_original_url','division','platoon','oversight_platoon','status','status_since','last_updated','current_call_id','current_call_info'];
       const patch = Object.fromEntries(fields.filter(key => record[key] !== undefined).map(key => [key,record[key]]));
       if(record.disabled||record.termination_date||['suspended','terminated','denied'].includes(String(record.account_status||record.employment_status||'').toLowerCase()))window.dispatchEvent(new Event('bps:session-reauthentication-required'));
       if (Object.keys(patch).length) {
@@ -85,6 +85,20 @@ export const AuthProvider = ({ children }) => {
     window.addEventListener('bps-personnel-photo-updated', onPhotoUpdated);
     return () => window.removeEventListener('bps-personnel-photo-updated', onPhotoUpdated);
   }, []);
+
+  useEffect(()=>{
+    const onStatus=event=>{
+      const d=event.detail||{};
+      if(!user?.id||!d.status||(!d.officer_id&&!d.email))return;
+      if(d.officer_id&&String(d.officer_id)!==String(user.id))return;
+      if(d.email&&String(d.email).toLowerCase()!==String(user.email||'').toLowerCase())return;
+      const patch={status:d.status,status_since:d.last_updated,last_updated:d.last_updated};
+      setUser(previous=>previous?{...previous,...patch}:previous);
+      queryClientInstance.setQueryData(['currentUser'],previous=>previous?{...previous,...patch}:previous);
+    };
+    window.addEventListener('bps-officer-status-changed',onStatus);
+    return()=>window.removeEventListener('bps-officer-status-changed',onStatus);
+  },[user?.id,user?.email]);
 
   const checkUserAuth = useCallback(async (requestId) => {
     try {

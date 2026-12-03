@@ -1,3 +1,4 @@
+import { resolveDutyStatus } from "./dutyStatus.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { isOutOfOffice } from './absencePolicy.ts';
 import { readRosterCalls } from './callLookup.ts';
@@ -534,15 +535,15 @@ Deno.serve(async (req) => {
       const current=await base44.asServiceRole.entities.User.get(officer.id).catch(()=>null);
       if(!current||String(current.current_call_id||'')!==String(officer.current_call_id||''))return;
       const oldId=String(officer.current_call_id);
-      const status=['dispatched','enroute','en route','on scene'].includes(lower(current.status))?'Available':current.status;
+      const status=current.status;
       const saved=await base44.asServiceRole.entities.User.update(officer.id,{
-        current_call_id:'',current_call_info:'',status,
+        current_call_id:'',current_call_info:'',
       }).catch((error:any)=>{console.error('Cannot reconcile obsolete CAD status',officer.id,error?.message);return null;});
       if(!saved)return;
       const session=newestActiveByEmail.get(lower(officer.email));
       if(session?.id && String(session.current_call_id||'')===oldId){
         await base44.asServiceRole.entities.ActiveOfficer.update(session.id,{
-          current_call_id:'',current_call_info:'',status,
+          current_call_id:'',current_call_info:'',
         }).catch(()=>null);
         session.current_call_id='';session.current_call_info='';session.status=status;
       }
@@ -575,15 +576,6 @@ Deno.serve(async (req) => {
         // ActiveOfficer represents connectivity only. Open TimeEntry represents
         // duty. A clocked-in officer can be offline/stale without becoming OOS.
         const operationallySignedIn = signedInRetained;
-        // A dedicated status change writes User and ActiveOfficer together. If a
-        // racing ActiveOfficer row is momentarily older than User, honor the newer
-        // source. Crucially, loss of browser presence never changes duty status.
-        const newestLiveStatus = active?.session_active === false
-          ? (user.status || active?.status || 'Out of Service')
-          : Number.isFinite(userStatusTs) && userStatusTs > activeTs
-            ? (user.status || active?.status || 'Out of Service')
-            : (active?.status || user.status || 'Out of Service');
-        const normalizedLiveStatus = lower(newestLiveStatus);
         // Location privacy and the absence of an open clock row never change CAD status.
         // Explicit status/clock-out actions own the authoritative User/session value.
         const confirmedDispatch=dispatchById.get(String(user.id));
@@ -597,13 +589,8 @@ Deno.serve(async (req) => {
         const assignmentStatus = sceneConfirmed?'On Scene'
           : pendingStatus==='enroute'||pendingStatus==='en_route'||(actionAfterAssignment&&verifiedAction.event_type==='unit_enroute')?'Enroute'
           :'Dispatched';
-        const manualStatus = user.status || 'Available';
-        const staleDispatchStatus=['dispatched','enroute','en route','on scene'].includes(lower(newestLiveStatus));
-        const resolvedStatus = isOutOfOffice(user) ? 'Out of Service' : ['out of service','distress','emergency'].includes(lower(newestLiveStatus))
-          ? newestLiveStatus : confirmedDispatch ? assignmentStatus
-          : lower(manualStatus)==='busy' ? 'Busy'
-          : staleDispatchStatus ? 'Available'
-          : newestLiveStatus;
+        const duty = resolveDutyStatus(user,active,confirmedDispatch?.assignment,assignmentStatus,actionAfterAssignment?verifiedAction:null,isOutOfOffice(user));
+        const resolvedStatus=duty.status;
         const confirmedCallId = confirmedDispatch?.call?.id || '';
         const confirmedCallInfo = confirmedDispatch?.call ? [confirmedDispatch.call.incident||'Call for service',confirmedDispatch.call.location].filter(Boolean).join(' · ').slice(0,500) : '';
         const gpsTs = new Date(active?.gps_updated_at || 0).getTime();
@@ -665,7 +652,8 @@ Deno.serve(async (req) => {
           profile_photo_url: user.profile_photo_url || '',
           unit_number: user.unit_number || active?.unit_number || '',
           status: resolvedStatus,
-          status_source: confirmedDispatch ? 'confirmed_cad_assignment' : 'user_duty_status',
+          status_source: duty.source,
+          status_since: user.status_since || user.last_updated || '',
           additional_roles: user.additional_roles || [],
           dispatch_hold_new_calls:user.dispatch_hold_new_calls===true,
           dispatch_hold_reason:user.dispatch_hold_reason||'',

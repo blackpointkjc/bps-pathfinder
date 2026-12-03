@@ -76,7 +76,7 @@ export function applyOfficerLocationEvent(rows = [], event) {
 
     const next = { ...row };
     const fields = [
-      ...(event?.directory_profile ? ['unit_number','rank','first_name','last_name','full_name','officer_name','profile_photo_url'] : []),
+      ...(event?.directory_profile ? ['unit_number','rank','first_name','last_name','full_name','officer_name','profile_photo_url','status_since'] : []),
       'status','session_active','current_call_id','current_call_info','current_location',
       'latitude',
       'longitude','heading','speed','accuracy','gps_updated_at','gps_source','last_update',
@@ -88,6 +88,11 @@ export function applyOfficerLocationEvent(rows = [], event) {
       // statuses; explicit User duty updates still flow through this stream.
       if (row?.status_source && !event?.directory_profile && ['status','current_call_id','current_call_info'].includes(field)) continue;
       if (record[field] === undefined) continue;
+      if(event?.directory_profile&&['status','status_since','current_call_id','current_call_info'].includes(field)){
+        const incoming=Date.parse(record.status_since||record.last_updated||'')||0;
+        const previous=Date.parse(row.status_since||'')||0;
+        if(incoming&&previous&&incoming<previous)continue;
+      }
       if (['officer_name','first_name','last_name','rank','unit_number'].includes(field)
           && (record[field] === null || String(record[field]).trim() === '')
           && next[field]) continue;

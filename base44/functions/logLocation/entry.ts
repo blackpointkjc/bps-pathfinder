@@ -325,13 +325,7 @@ Deno.serve(async (req) => {
     // a heartbeat that reads primary.status before updateOfficerStatus writes
     // and then writes after it creates a race that flips the officer back to
     // the old status on the board.
-    if (dutyOutOfService) {
-      liveData.status = 'Out of Service';
-    } else if (body.status) {
-      liveData.status = String(body.status);
-    } else if (!primary) {
-      liveData.status = String(user.status || 'Signed In');
-    }
+    if (!primary) liveData.status = String(user.status || 'Out of Service');
     // Private GPS still reaches the history stream below, never the public live entity.
     const visiblePosition = Object.fromEntries(Object.entries(liveData).filter(([key]) =>
       /latitude|longitude|heading|speed|accuracy|gps_|reliable_|current_location/.test(key)));
@@ -362,7 +356,7 @@ Deno.serve(async (req) => {
     // fix is within 50 feet (15.24m) of the call. This runs on the backend location
     // write, so arrival does not depend on the dispatch page being open/foreground.
     const autoSceneTransitions: Array<{ call_id:string; distance_meters:number }> = [];
-    const officerOperationalStatus = String(primary?.status || user.status || '').trim().toLowerCase();
+    const officerOperationalStatus = String(user.status || primary?.status || '').trim().toLowerCase();
     const shouldCheckArrival = acceptedForPosition
       && acceptedAccuracy <= 100
       && ['dispatched','enroute','en route'].includes(officerOperationalStatus);
