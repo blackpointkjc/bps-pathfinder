@@ -134,3 +134,28 @@ test('command unit roster lists only signed-in officers without losing assigned-
  const dispatch=render({officerMode:false,units});
  assert.match(dispatch,/Units \(5\)/);
 });
+
+test('Operations renders real property and agency totals, ranked unit status and incident actions', async () => {
+ const operationsBundle = await build({
+  entryPoints: ['src/components/dispatch/cad/CadOperations.jsx'],
+  bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
+  external: ['react', 'react/jsx-runtime', 'react-dom'],
+  plugins: [{ name: 'isolate-map-sdk', setup(builder) {
+   builder.onResolve({ filter: /^\.\.\/TacticalCommandMap$/ }, () => ({ path: 'map', namespace: 'mock' }));
+   builder.onLoad({ filter: /^map$/, namespace: 'mock' }, () => ({ contents: 'export default function Map(){return null;}' }));
+   builder.onResolve({ filter: /^@\// }, args => ({ path: require.resolve('../src/' + args.path.slice(2) + '.js') }));
+  } }],
+ });
+ const loaded = { exports: {} };
+ new Function('require', 'module', 'exports', operationsBundle.outputFiles[0].text)(require, loaded, loaded.exports);
+ const html = renderToStaticMarkup(React.createElement(loaded.exports.default, {
+  calls: [pending, active, { ...active, id: 'closed', status: 'Cleared' }],
+  units: [{ id: 'u1', unit_number: '100', rank: 'Sergeant', last_name: 'Example', status: 'Available', session_active: true }],
+  propertyIds: new Set(['pending']),
+ }));
+ assert.match(html, /Property <b>1<\/b>/);
+ assert.match(html, /Government Agency <b>1<\/b>/);
+ assert.match(html, /Open incident REFERENCE PENDING/);
+ assert.match(html, /Sergeant Example/);
+ assert.match(html, /Live operations map/);
+});
