@@ -6,7 +6,7 @@ import { announceVoiceAsync, cancelVoiceEvent } from '@/utils/voiceAnnouncer';
 export default function CadVoiceBroadcastMonitor({ user }) {
   useEffect(() => {
     if (!user?.id || !user?.email) return;
-    let disposed = false, busy = false, timer, speakingId, lastRecovery = 0, needsAudioUnlock = false, cooldownUntil = 0;
+    let disposed = false, busy = false, timer, speakingId, lastRecovery = 0, needsAudioUnlock = false, cooldownUntil = 0, broadcastPending = false;
     const dutyKeys = new Map();
     const keyFor = id => 'bps:cad-broadcast-played:' + user.id + ':' + id;
     const invoke = async payload => {
@@ -69,7 +69,8 @@ export default function CadVoiceBroadcastMonitor({ user }) {
         console.warn('CAD voice recovery will retry:', error?.message || 'Connection unavailable');
       } finally {
         busy = false;
-        schedule(Math.max(5*60_000,cooldownUntil-Date.now()));
+        schedule(Math.max(broadcastPending ? 2500 : 5*60_000,cooldownUntil-Date.now()));
+        broadcastPending = false;
       }
     };
     const wake = () => {
@@ -81,7 +82,8 @@ export default function CadVoiceBroadcastMonitor({ user }) {
     const broadcastCreated = event => {
       if (event.type !== 'create') return;
       clearBase44ReadCacheMatching('function:cad-voice-broadcast:{"action":"list"}');
-      if (!busy) schedule(Math.max(2500, cooldownUntil - Date.now()));
+      if (busy) broadcastPending = true;
+      else schedule(Math.max(2500, cooldownUntil - Date.now()));
     };
     const dutyChanged = event => {
       const row = event?.data;
@@ -99,7 +101,7 @@ export default function CadVoiceBroadcastMonitor({ user }) {
       base44.entities.User.subscribe(dutyChanged),
     ];
     window.addEventListener('online', wake);
-    
+
     window.addEventListener('pointerdown', unlock);
     schedule(25_000);
     return () => {
@@ -107,7 +109,7 @@ export default function CadVoiceBroadcastMonitor({ user }) {
       if (speakingId) cancelVoiceEvent(speakingId);
       unsubscribers.forEach(unsubscribe => unsubscribe?.());
       window.removeEventListener('online', wake);
-      
+
       window.removeEventListener('pointerdown', unlock);
     };
   }, [user?.id, user?.email]);
