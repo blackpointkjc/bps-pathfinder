@@ -1,5 +1,5 @@
 import { base44 } from '@/api/base44Client';
-import { clearActiveDispatchCallMemoryCache, dedupeOperationalCalls,recordCadRealtimeEvent } from '@/lib/activeDispatchCalls';
+import { dedupeOperationalCalls,recordCadRealtimeEvent } from '@/lib/activeDispatchCalls';
 
 const listeners = new Set();
 let entityUnsubscribe = null;
@@ -14,7 +14,7 @@ function startEntitySubscription() {
   try {
     const unsubscribe = base44.entities.DispatchCall.subscribe(event => {
       recordCadRealtimeEvent(event);
-      clearActiveDispatchCallMemoryCache();
+
       for (const listener of [...listeners]) {
         try { listener(event); } catch (error) { console.warn('[CAD realtime] listener failed', error); }
       }

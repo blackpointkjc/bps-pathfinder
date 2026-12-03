@@ -7,6 +7,7 @@ export default function CadVoiceBroadcastMonitor({ user }) {
   useEffect(() => {
     if (!user?.id || !user?.email) return;
     let disposed = false, busy = false, timer, speakingId, lastRecovery = 0, needsAudioUnlock = false, cooldownUntil = 0;
+    const dutyKeys = new Map();
     const keyFor = id => 'bps:cad-broadcast-played:' + user.id + ':' + id;
     const invoke = async payload => {
       const response = await base44.functions.invoke('cad-voice-broadcast', payload);
@@ -30,7 +31,7 @@ export default function CadVoiceBroadcastMonitor({ user }) {
               eventId, force:true, priority:'high', managedRecovery:true, dedupeMs:0,
               canPlay:async () => {
                 if (disposed) return false;
-                clearBase44ReadCacheMatching('function:cad-voice-broadcast:');
+                clearBase44ReadCacheMatching('function:cad-voice-broadcast:{"action":"check",');
                 const result = await invoke({action:'check',broadcast_id:record.id});
                 return !disposed && result.eligible === true;
               },
@@ -77,19 +78,28 @@ export default function CadVoiceBroadcastMonitor({ user }) {
       if (!busy) schedule(Math.max(2500,45_000-(Date.now()-lastRecovery),cooldownUntil-Date.now()));
     };
     const unlock = () => { if (needsAudioUnlock) wake(); };
+    const broadcastCreated = event => {
+      if (event.type !== 'create') return;
+      clearBase44ReadCacheMatching('function:cad-voice-broadcast:{"action":"list"}');
+      if (!busy) schedule(Math.max(2500, cooldownUntil - Date.now()));
+    };
     const dutyChanged = event => {
       const row = event?.data;
       if (!row || String(row.officer_email || row.email || '').toLowerCase() !== user.email.toLowerCase()) return;
+      const key = row.clock_in ? 'shift:' + row.id : 'duty';
+      const state = JSON.stringify([row.status, row.clock_in, row.clock_out]);
+      if (dutyKeys.get(key) === state) return;
+      dutyKeys.set(key, state);
       if ((row.clock_out || String(row.status || '').toLowerCase() === 'out of service') && speakingId) cancelVoiceEvent(speakingId);
       wake();
     };
     const unsubscribers = [
-      base44.entities.CadVoiceBroadcast.subscribe(event => { if (event.type === 'create') wake(); }),
+      base44.entities.CadVoiceBroadcast.subscribe(broadcastCreated),
       base44.entities.TimeEntry.subscribe(dutyChanged),
       base44.entities.User.subscribe(dutyChanged),
     ];
     window.addEventListener('online', wake);
-    window.addEventListener('focus', wake);
+    
     window.addEventListener('pointerdown', unlock);
     schedule(25_000);
     return () => {
@@ -97,7 +107,7 @@ export default function CadVoiceBroadcastMonitor({ user }) {
       if (speakingId) cancelVoiceEvent(speakingId);
       unsubscribers.forEach(unsubscribe => unsubscribe?.());
       window.removeEventListener('online', wake);
-      window.removeEventListener('focus', wake);
+      
       window.removeEventListener('pointerdown', unlock);
     };
   }, [user?.id, user?.email]);

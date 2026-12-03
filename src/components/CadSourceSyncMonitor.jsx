@@ -23,7 +23,7 @@ export default function CadSourceSyncMonitor({ user }) {
     const sync = async () => {
       // Continue a conservative best-effort sync while minimized. Browsers may
       // suspend an entire hidden tab, so server scheduling still owns 24/7 work.
-      if (!active || running || !navigator.onLine) return;
+      if (!active || running || !navigator.onLine || document.visibilityState !== 'visible') return;
       const minimumInterval = 90_000;
       const health=getBase44RequestHealth();
       if(Date.parse(health.criticalRetryAt||'')>Date.now()||health.rateLimitedUntil||health.criticalQueuedReads>0)return;
@@ -31,7 +31,8 @@ export default function CadSourceSyncMonitor({ user }) {
       // On startup let the scheduled feed and initial CAD read establish their
       // heartbeat before trying a rescue ingestion. No competing startup scan.
       if(source&&/^success/.test(source.poll_status||'')&&Date.now()-Date.parse(source.poll_at||'')<120000)return;
-      if(!cadSourceNeedsPoll(source))return;
+      if(!source || !cadSourceNeedsPoll(source))return;
+      if (Date.now() - Date.parse(source.poll_at || '') < 150000 && /^success/.test(source.poll_status || '')) return;
       if (Date.now() - lastSyncAttemptAt < minimumInterval) return;
       // The CAD source has an independent backoff and a server lease.
       // An unrelated background 429 must NEVER postpone checking GRAC;

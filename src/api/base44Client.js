@@ -45,8 +45,8 @@ const readCacheTtl = meta => {
   if (meta?.kind === 'entity' && ['Vehicle','PlannedShift','JobDutyRule','QRCheckpoint'].includes(meta?.name)) return 5 * 60_000;
   if (meta?.kind === 'entity' && meta?.name === 'BOLOAlert') return 2 * 60_000;
   if (meta?.kind === 'entity' && meta?.name === 'Schedule') return 60_000;
-  if (meta?.kind === 'function' && meta?.name === 'getOnDutyUnits') return 15_000;
-  if (meta?.kind === 'function' && meta?.name === 'getActiveDispatchCalls') return 5_000;
+  if (meta?.kind === 'function' && meta?.name === 'getOnDutyUnits') return 24_000;
+  if (meta?.kind === 'function' && meta?.name === 'getActiveDispatchCalls') return 18_000;
   if (meta?.kind === 'function' && meta?.name === 'getSupervisorWelfareBoard') return 60_000;
   if (meta?.kind === 'function' && meta?.name === 'getWorkforceSnapshot') return 60_000;
   if (meta?.kind === 'function' && meta?.name === 'getRoleWorkQueue') return 60_000;
@@ -62,7 +62,7 @@ const readCacheTtl = meta => {
   if (meta?.kind === 'function' && meta?.name === 'getCompanyAnalyticsData') return 2 * 60_000;
   if (meta?.kind === 'function' && ['getAppDirectory','getOfficerDirectory','getSupervisorScopedTasks'].includes(meta?.name)) return 5 * 60_000;
   if (meta?.kind === 'function' && meta?.name === 'getWelcomeBriefingData') return 90_000;
-  if (meta?.kind === 'function' && meta?.name === 'getCallHistoryFeed') return meta.action==='recent_property_incidents'?5_000:60_000;
+  if (meta?.kind === 'function' && meta?.name === 'getCallHistoryFeed') return meta.action==='recent_property_incidents'?20_000:60_000;
   if(meta?.kind==='function'&&meta.name==='sharedCadTimeline')return 15000;
   if (meta?.kind === 'function' && meta?.name === 'getDispatchCallLinkFeed') return 2 * 60_000;
   if (meta?.kind === 'function' && meta?.name === 'manageBolo' && meta?.action === 'list') return 2 * 60_000;
@@ -370,9 +370,11 @@ function queuedRead(key, task, meta = {}) {
   }
   const cached = readCache.get(key);
   if (cached && Date.now() - cached.at < readCacheTtl(meta)) {
+    recordRequestTrace({label:requestLabel(meta),kind:meta.kind||'read',mode:'read',outcome:'cache_hit',duration_ms:0});
     return Promise.resolve(cached.value);
   }
   if (readInflight.has(key)) {
+    recordRequestTrace({label:requestLabel(meta),kind:meta.kind||'read',mode:'read',outcome:'deduped_inflight',duration_ms:0});
     return readInflight.get(key);
   }
   let markStarted;

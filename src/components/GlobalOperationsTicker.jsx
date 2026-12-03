@@ -1,3 +1,4 @@
+import { subscribeCadHealth } from '@/lib/cadSourceHealth';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, FileWarning, MapPin, Siren } from 'lucide-react';
@@ -5,7 +6,7 @@ import { base44, getBase44RequestHealth } from '@/api/base44Client';
 import { createPageUrl } from '@/utils';
 import { cleanIncident } from '@/utils/callUtils';
 import { classifyCall } from '@/lib/cadCallTypes';
-import { dedupeOperationalCalls, loadActiveDispatchCallRows } from '@/lib/activeDispatchCalls';
+import { readSharedActiveCalls,  dedupeOperationalCalls, loadActiveDispatchCallRows } from '@/lib/activeDispatchCalls';
 import { applyDispatchCallEvent, subscribeDispatchCallChanges } from '@/lib/dispatchCallRealtime';
 
 const CLOSED = new Set(['cleared', 'cancelled', 'canceled', 'closed', 'completed', 'resolved']);
@@ -192,7 +193,8 @@ export default function GlobalOperationsTicker({ user, currentPageName }) {
       loadingRef.current = true;
       try {
         const [callRows, bolos, distressRows, propertyRows] = await Promise.all([
-          loadActiveDispatchCallRows(200),
+          ['CADCenter','CommandDashboard','DispatchCenter','Navigation'].includes(document.querySelector('main[data-page]')?.dataset?.page)
+            ? Promise.resolve(readSharedActiveCalls(200)) : loadActiveDispatchCallRows(200),
           base44.entities.BOLOAlert.filter({ status: 'active' }, '-updated_date', 100),
           base44.entities.OfficerDistress.list('-activated_at', 20),
           base44.entities.PropertyAlert.list('-created_date', 100),
@@ -215,7 +217,9 @@ export default function GlobalOperationsTicker({ user, currentPageName }) {
     const callUnsubscribe = subscribeDispatchCallChanges(event => {
       setCalls(current => applyDispatchCallEvent(current, event, { hideClosed: true, limit: 200 }));
     });
-    const unsubscribers = [callUnsubscribe];
+    const unsubscribers = [callUnsubscribe, subscribeCadHealth(() => {
+      if (mounted) setCalls(readSharedActiveCalls(200));
+    })];
     try {
       const unsub = base44.entities.BOLOAlert.subscribe(event => {
         const row = event?.data;

@@ -162,11 +162,7 @@ export function DashboardDataProvider({ children, loadRoster=true }) {
     // A dashboard only paints verified reads and reacts to completed source syncs.
     useEffect(() => {
         loadData(true);
-        const refresh = () => {
-            clearActiveDispatchCallMemoryCache();
-            lastRefreshTime.current = 0;
-            void loadData(true);
-        };
+        const refresh = () => { void loadData(false); };
         window.addEventListener('bps-cad-ingest-finished', refresh);
         return () => window.removeEventListener('bps-cad-ingest-finished', refresh);
     }, [loadData]);

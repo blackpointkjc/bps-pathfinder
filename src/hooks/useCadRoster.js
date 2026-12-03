@@ -2,7 +2,7 @@ import {createContext,createElement,useCallback,useContext,useEffect,useRef,useS
 import {base44,getBase44RequestHealth} from '@/api/base44Client';
 import {getAppDirectory} from '@/lib/appDirectory';
 import {isOperationalOfficer} from '@/lib/directoryUtils';
-import {getOfficerLocationSnapshot,subscribeOfficerLocationChanges,applyOfficerLocationEvent,clearOfficerLocationSnapshotCache} from '@/lib/officerLocationHub';
+import {getOfficerLocationSnapshot,subscribeOfficerLocationChanges,applyOfficerLocationEvent} from '@/lib/officerLocationHub';
 import {rosterEventNeedsRead,cadReadRetryDelay} from "@/lib/cadRefreshBudget";
 const CadRosterContext=createContext(null);
 const emailOf=p=>String(p?.email||p?.officer_email||'').trim().toLowerCase();
@@ -56,7 +56,7 @@ function useLocalCadRoster(enabled=true){
   const reconcile=()=>{if(reconcileTimer)return;reconcileTimer=setTimeout(()=>{
     reconcileTimer=null;
     if(cadReadRetryDelay(getBase44RequestHealth())>0){reconcile();return;}
-    clearOfficerLocationSnapshotCache();void refresh();
+    void refresh();
   },Math.max(10000,cadReadRetryDelay(getBase44RequestHealth())+250));};
   const unsub=subscribeOfficerLocationChanges(event=>{
    if(rosterEventNeedsRead(liveRef.current,event))reconcile();
@@ -65,7 +65,7 @@ function useLocalCadRoster(enabled=true){
    liveRef.current=applyOfficerLocationEvent(liveRef.current,event);
    setRows(old=>applyOfficerLocationEvent(old,event));
   });
-  const timer=setInterval(()=>{if(document.visibilityState!=='hidden')void refresh();},20000);
+  const timer=setInterval(()=>{if(document.visibilityState!=='hidden')void refresh();},45000);
   const resume=()=>{if(document.visibilityState!=='hidden')reconcile();};
   const subscriptions=[];for(const name of ['CallAssignment','TimeEntry']){try{const off=base44.entities[name].subscribe(reconcile);if(typeof off==='function')subscriptions.push(off);}catch{}}
   window.addEventListener('bps-officer-status-changed',reconcile);window.addEventListener('bps-operational-resume',resume);

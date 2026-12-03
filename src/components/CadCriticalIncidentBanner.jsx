@@ -1,8 +1,9 @@
+import { subscribeCadHealth } from '@/lib/cadSourceHealth';
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { classifyCall } from '@/lib/cadCallTypes';
 import { cleanIncident } from '@/utils/callUtils';
-import { dedupeOperationalCalls, loadActiveDispatchCallRows } from '@/lib/activeDispatchCalls';
+import { readSharedActiveCalls,  dedupeOperationalCalls, loadActiveDispatchCallRows } from '@/lib/activeDispatchCalls';
 import { applyDispatchCallEvent, subscribeDispatchCallChanges } from '@/lib/dispatchCallRealtime';
 
 const HIDDEN = new Set(['cleared', 'cancelled', 'canceled', 'closed', 'completed', 'resolved']);
@@ -36,7 +37,9 @@ export default function CadCriticalIncidentBanner() {
     let mounted = true;
     const load = async () => {
       try {
-        const rows = await loadActiveDispatchCallRows(200);
+        const page = document.querySelector('main[data-page]')?.dataset?.page;
+        const rows = ['CADCenter','CommandDashboard','DispatchCenter','Navigation'].includes(page)
+          ? readSharedActiveCalls(200) : await loadActiveDispatchCallRows(200);
         if (mounted) setCalls(dedupeOperationalCalls(rows));
       } catch {
         // Preserve the last confirmed banner state on a transient feed failure.
@@ -46,6 +49,7 @@ export default function CadCriticalIncidentBanner() {
     const unsubscribe = subscribeDispatchCallChanges(event => {
       setCalls(current => applyDispatchCallEvent(current, event, { hideClosed: true, limit: 200 }));
     });
+    const unsubscribeHealth = subscribeCadHealth(() => { if (mounted) setCalls(readSharedActiveCalls(200)); });
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') load();
     }, 60_000);
@@ -53,6 +57,7 @@ export default function CadCriticalIncidentBanner() {
       mounted = false;
       window.clearInterval(timer);
       unsubscribe?.();
+      unsubscribeHealth();
     };
   }, []);
 

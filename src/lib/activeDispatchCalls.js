@@ -6,21 +6,36 @@ import { withRequestTimeout } from '@/lib/requestTimeout';
 const CACHE_KEY = 'bps-cad-active-calls-v8';
 const terminalStatuses=new Set(['cleared','cancelled','canceled','closed','completed','resolved']);
 const closedEvents=new Map();
+const eventsDuringRead = new Map();
 const rowClosed=row=>row?.manual_dismissed===true||Boolean(row?.time_cleared||row?.time_closed)||terminalStatuses.has(String(row?.status||'').trim().toLowerCase());
 const eventStamp=row=>{const raw=String(row?.updated_date||row?.time_cleared||'');return raw?Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)?raw:raw+'Z')||0:0;};
 export function filterKnownClosedCalls(rows){return (rows||[]).filter(row=>!closedEvents.has(String(row?.id||'')));}
+function patchSnapshot(rows, event) {
+ const id = String(event?.data?.id || event?.id || '');
+ if (!id) return rows;
+ if (event.type === 'delete' || rowClosed(event.data)) return rows.filter(row => String(row.id) !== id);
+ const prior = rows.find(row => String(row.id) === id);
+ if (!event.data || (!prior && event.type !== 'create')) return rows;
+ if (prior && eventStamp(prior) > eventStamp(event.data) && eventStamp(event.data)) return rows;
+ const next = { ...prior, ...event.data, id };
+ return prior ? rows.map(row => row === prior ? next : row) : [next, ...rows].slice(0, 500);
+}
+
 export function recordCadRealtimeEvent(event){
  const id=String(event?.data?.id||event?.id||'');if(!id)return;
  const row=event?.data||{};
  const closed=event.type==='delete'||rowClosed(row);
  if(closed){closedEvents.set(id,{at:Date.now(),version:eventStamp(row)||Date.now(),deleted:event.type==='delete'});}
  else if(event.type==='create'||event.type==='update'&&!closedEvents.get(id)?.deleted&&row.status&&eventStamp(row)>0&&eventStamp(row)>(closedEvents.get(id)?.version||0)){closedEvents.delete(id);}
+ if (inFlight) eventsDuringRead.set(id, event);
+ if (!closed && Array.isArray(memoryRows)) memoryRows = patchSnapshot(memoryRows, event);
+ if (!closed && Array.isArray(lastGoodRows)) lastGoodRows = patchSnapshot(lastGoodRows, event);
  for(const [key,entry] of closedEvents)if(Date.now()-entry.at>CACHE_MAX_AGE_MS)closedEvents.delete(key);
  if(closed){if(Array.isArray(memoryRows))memoryRows=filterKnownClosedCalls(memoryRows);if(Array.isArray(lastGoodRows))lastGoodRows=filterKnownClosedCalls(lastGoodRows);try{const cached=JSON.parse(window.localStorage.getItem(CACHE_KEY)||'null');if(cached&&Array.isArray(cached.calls))saveLastGoodCalls(filterKnownClosedCalls(cached.calls),cached.savedAt);}catch{}}
 }
 
 const CACHE_MAX_AGE_MS = 65 * 60 * 1000;
-const MEMORY_DEDUPE_MS = 12_000;
+const MEMORY_DEDUPE_MS = 24_000;
 let inFlight = null;
 let memoryRows = null;
 let memoryRowsAt = 0;
@@ -158,7 +173,8 @@ export async function loadActiveDispatchCallRows(limit = 100) {
       if (payload.error) throw new Error(payload.error);
       const calls = payload.calls;
       if (!Array.isArray(calls)) throw new Error('Active call feed returned an invalid response.');
-      const deduped = dedupeOperationalCalls(calls);
+      const reconciled = [...eventsDuringRead.values()].reduce(patchSnapshot, calls);
+      const deduped = dedupeOperationalCalls(reconciled);
       memoryRows = deduped;
       lastGoodRows=deduped;
       noteCadSourceHealth(payload.source_health);
@@ -196,6 +212,7 @@ export async function loadActiveDispatchCallRows(limit = 100) {
     throw primaryError;
   })().finally(() => {
     inFlight = null;
+    eventsDuringRead.clear();
   });
 
   return (await inFlight).slice(0, limit);
@@ -207,5 +224,8 @@ export function clearActiveDispatchCallMemoryCache() {
 }
 
 export { readLastGoodCalls };
+export function readSharedActiveCalls(limit = 500) {
+  return filterVisibleActiveCalls(memoryRows || lastGoodRows || readLastGoodCalls()).slice(0, limit);
+}
 
 export const getActiveDispatchCallReadTime = getConfirmedCadRead;
