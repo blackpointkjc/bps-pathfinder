@@ -171,7 +171,7 @@ function CommandDashboardInner({embedded=false}) {
         onOpen={setSelectedCall} selectedCall={selectedCall} onClose={()=>setSelectedCall(null)} 
         canChangePriority={false} canClear={false}
         priorityOf={getCallPriority} identifierOf={getCallIdentifier} incidentOf={cleanIncident} timeOf={fmtTime} elapsedOf={elapsed} elapsedTimestampOf={elapsedAnchor} initialFocus={cadFocus}
-        settings={<><OfficerDutyStatusControl user={currentUser} status={currentUser?.status} statuses={myStatuses} onChange={handleStatusChange} saving={statusSaving}/><AdminLiveLocationPrivacy currentUser={currentUser}/></>}
+        settings={closeDutyPanel=><><OfficerDutyStatusControl user={currentUser} status={currentUser?.status} statuses={myStatuses} onChange={newStatus=>{closeDutyPanel();void handleStatusChange(newStatus);}} saving={statusSaving}/><AdminLiveLocationPrivacy currentUser={currentUser}/></>}
       />
 
     </>;
