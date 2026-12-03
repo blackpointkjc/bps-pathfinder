@@ -1,3 +1,5 @@
+import { apiConnectionPressure } from '@/lib/apiConnectionPressure';
+import { useAuth } from '@/lib/AuthContext';
 import { getBase44RateLimitSummary, getBase44RequestHealth } from '@/api/base44Client';
 import { isOperationalOutage } from '@/lib/operationalOutages';
 import { parseServerTimestamp } from '@/lib/easternTime';
@@ -31,30 +33,30 @@ const formatTime = value => {
 
 export default function SystemStatus() {
   const [issues, setIssues] = useState([]);
-  const [currentUser, setCurrentUser] = useState(null);
+  const { user: currentUser } = useAuth();
+  const [statusReadError, setStatusReadError] = useState('');
   const [loading, setLoading] = useState(true);
   const [, setHealthTick] = useState(0);
-  useEffect(() => { const timer = setInterval(() => setHealthTick(value => value + 1), 15000); return () => clearInterval(timer); }, []);
+  useEffect(() => { const timer = setInterval(() => setHealthTick(value => value + 1), 2000); return () => clearInterval(timer); }, []);
   const [apiTraceOpen, setApiTraceOpen] = useState(false);
   const [diagnosticFindings, setDiagnosticFindings] = useState([]);
   const [lastCheckedAt, setLastCheckedAt] = useState(null);
 
   const load = async ({ runChecks = false } = {}) => {
     setLoading(true);
+    setStatusReadError('');
     try {
-      const [rows, user, scanRuns] = await Promise.all([
+      const [rows, scanRuns] = await Promise.all([
         base44.entities.SystemOutage.filter({ resolved_at: null }, '-created_date', 100),
-        base44.auth.me().catch(() => null),
         base44.entities.SystemScanRun.list('-scanned_at', 1).catch(() => []),
       ]);
       setIssues(rows || []);
-      setCurrentUser(user || null);
 
       let findings = [];
       let checkedAt = scanRuns?.[0]?.scanned_at || null;
       // Current durable outage rows own active status. Old scan JSON is history,
       // and must not resurrect an issue that has already been resolved.
-      if (runChecks && user?.role === 'admin') {
+      if (runChecks && currentUser?.role === 'admin') {
         // A manual System Status refresh is a real functional check, not just a
         // reread of SystemOutage rows. Run server and browser probes sequentially
         // so the diagnostic itself does not create another request burst.
@@ -78,6 +80,8 @@ export default function SystemStatus() {
 
       setDiagnosticFindings(findings);
       setLastCheckedAt(checkedAt);
+    } catch (error) {
+      setStatusReadError(error?.response?.data?.error || error?.message || 'Could not verify system status.');
     } finally {
       setLoading(false);
     }
@@ -113,6 +117,7 @@ export default function SystemStatus() {
   }, [issues]);
 
   const requestHealth = getBase44RequestHealth();
+  const pressure = apiConnectionPressure(requestHealth, Date.now(), navigator.onLine);
   const rateLimitCount = getBase44RateLimitSummary().reduce((sum,item)=>sum+(Number(item.rateLimits)||0),0);
   const diagnosticIssues = useMemo(() => (diagnosticFindings || []).map(item => ({
     id: `diagnostic:${item.key || item.title}`,
@@ -134,24 +139,33 @@ export default function SystemStatus() {
     return [...map.values()];
   }, [activeOutages, diagnosticIssues]);
 
+  const hasIssue = Boolean(statusIssues.length || pressure || statusReadError);
+  const heading = pressure?.title || (statusIssues.length
+    ? `${statusIssues.length} Active System Issue${statusIssues.length === 1 ? '' : 's'}`
+    : statusReadError ? 'System status could not be verified' : loading ? 'Checking system status…' : 'No active outages reported');
+
   return (
     <div className="min-h-full bg-[#060b12] p-3 text-white sm:p-5">
       {currentUser?.role === 'admin' && <RateLimitDiagnostics open={apiTraceOpen} onClose={() => setApiTraceOpen(false)} />}
       <div className="mx-auto max-w-5xl">
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-700 bg-[#0a1623] p-4 shadow-xl">
-          <div className={`flex h-11 w-11 items-center justify-center rounded-xl border ${statusIssues.length ? 'border-red-600/50 bg-red-950/50 text-red-300' : 'border-emerald-600/50 bg-emerald-950/30 text-emerald-300'}`}>
-            {statusIssues.length ? <ServerCrash className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
+          <div className={`flex h-11 w-11 items-center justify-center rounded-xl border ${hasIssue ? 'border-amber-600/50 bg-amber-950/50 text-amber-300' : 'border-emerald-600/50 bg-emerald-950/30 text-emerald-300'}`}>
+            {hasIssue ? <AlertTriangle className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Pathfinder System Status</div>
-            <h1 className="mt-0.5 text-xl font-black">{statusIssues.length ? `${statusIssues.length} Active System Issue${statusIssues.length === 1 ? '' : 's'}` : 'All Checked Systems Operational'}</h1>
-            <p className="mt-1 text-xs text-slate-400">Outage records, latest functional audit findings, browser/runtime checks, and current API pressure are all included.{lastCheckedAt ? ` Last full check: ${formatTime(lastCheckedAt)}.` : ''}</p>
+            <h1 className="mt-0.5 text-xl font-black">{heading}</h1>
+            <p className="mt-1 text-xs text-slate-400">{pressure?.message || statusReadError || 'Current browser connection and reported outages.'}{lastCheckedAt ? ` Last full check: ${formatTime(lastCheckedAt)}.` : ''}</p>
           </div>
-          <button type="button" onClick={() => load({ runChecks: currentUser?.role === 'admin' })} disabled={loading} className="flex h-9 items-center gap-2 rounded-lg border border-slate-600 bg-slate-900 px-3 text-[10px] font-black text-slate-200 hover:border-cyan-500 disabled:opacity-50">
+          <button type="button" onClick={() => load()} disabled={loading} className="flex h-9 items-center gap-2 rounded-lg border border-slate-600 bg-slate-900 px-3 text-[10px] font-black text-slate-200 hover:border-cyan-500 disabled:opacity-50">
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />REFRESH
           </button>
           {currentUser?.role === 'admin' && (
             <>
+              <button type="button" disabled={loading || Boolean(pressure)} onClick={() => load({ runChecks: true })}
+                className="h-9 rounded-lg border border-slate-600 bg-slate-900 px-3 text-[10px] font-black text-slate-200 disabled:opacity-50">
+                Run audit
+              </button>
               <button type="button" onClick={() => setApiTraceOpen(true)} className="flex h-9 items-center gap-2 rounded-lg border border-red-600/50 bg-red-950/25 px-3 text-[10px] font-black text-red-200 hover:bg-red-900/40">
                 <Activity className="h-3.5 w-3.5" /> API TRACE {rateLimitCount > 0 ? `· ${rateLimitCount}` : ''}
               </button>
@@ -181,11 +195,11 @@ export default function SystemStatus() {
           <div className="flex min-h-56 items-center justify-center rounded-2xl border border-slate-800 bg-[#08111d]">
             <RefreshCw className="h-6 w-6 animate-spin text-slate-500" />
           </div>
-        ) : statusIssues.length === 0 ? (
+        ) : statusIssues.length === 0 && !hasIssue ? (
           <div className="rounded-2xl border border-emerald-700/40 bg-emerald-950/20 px-5 py-14 text-center">
             <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400" />
             <div className="mt-3 text-lg font-black text-emerald-200">No issue was found by the current status sources.</div>
-            <div className="mt-1 text-sm text-slate-400">For administrators, REFRESH runs the server audit and browser functional probes before declaring the system healthy.</div>
+            <div className="mt-1 text-sm text-slate-400">Administrators can run a separate server and browser audit.</div>
           </div>
         ) : (
           <div className="space-y-3">

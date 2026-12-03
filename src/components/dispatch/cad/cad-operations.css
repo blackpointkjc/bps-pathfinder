@@ -453,3 +453,20 @@
     min-height: 42px;
   }
 }
+.cad-unified-controls .cad-operations-center-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 3px 6px;
+  border: 1px solid #577b97;
+  border-radius: 3px;
+  background: #1b3b53;
+  color: #ddf4ff;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.cad-unified-controls .cad-operations-center-button[aria-pressed=true] {
+  border-color: #a5e5f3;
+  background: #255b7a;
+}

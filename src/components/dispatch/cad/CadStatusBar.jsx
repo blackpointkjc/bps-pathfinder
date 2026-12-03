@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { MonitorPlay, RadioTower, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
+import { RadioTower, Search, SlidersHorizontal } from 'lucide-react';
 import { needsPropertyAssignment } from '@/lib/cadWorkspaceModel';
 import { cadTelemetry } from '@/lib/cadOperationalStatus';
 import './cad-command.css';
@@ -19,11 +19,9 @@ export default function CadStatusBar({
   rosterLoading = false,
   lastRosterVerifiedAt,
   monitorOpen = true,
-  onRefresh,
   onFind,
   onOpen,
   onToggleMonitor,
-  onDetach,
   onSettings,
   compact=false,
 }) {
@@ -58,14 +56,10 @@ export default function CadStatusBar({
         ))}
       </div>}
       <div className="cad-status-actions">
-        {rosterError ? <button type="button" className="cad-status-stale" title={rosterError}
-          onClick={onRefresh}>{lastRosterVerifiedAt ? 'Retry live unit status' : 'Unit status unavailable · Retry'}</button>
+        {rosterError ? <span className="cad-status-stale" title={rosterError}>{lastRosterVerifiedAt ? 'Last confirmed unit status' : 'Unit status unavailable'}</span>
           : rosterLoading && <span role="status">Checking units…</span>}
         {onToggleMonitor&&<button type="button" aria-pressed={monitorOpen} onClick={onToggleMonitor} title="Show or hide the incident monitor">
           <RadioTower size={14} /><span>Monitor {monitorOpen?'on':'off'}</span>
-        </button>}
-        {onDetach&&<button type="button" onClick={onDetach} title="Open the live map in a separate window for a second monitor">
-          <MonitorPlay size={14} /><span>Detach map</span>
         </button>}
         {onSettings&&<button type="button" onClick={onSettings} aria-label="CAD display settings" title="CAD display settings">
           <SlidersHorizontal size={14} />
@@ -73,9 +67,7 @@ export default function CadStatusBar({
         {onFind && <button type="button" onClick={onFind} aria-label="Open the CAD command palette">
           <Search size={14} /><span>Find</span><kbd>Ctrl K</kbd>
         </button>}
-        {!compact&&<button type="button" onClick={onRefresh} aria-label="Refresh the CAD feed and unit roster">
-          <RefreshCw size={14} /><span>Refresh</span>
-        </button>}
+
       </div>
     </div>
   );

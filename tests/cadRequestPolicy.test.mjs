@@ -63,3 +63,15 @@ test('a failed heartbeat or metadata lookup does not stop fresh verified call ro
  assert.deepEqual(body.calls[0].pathfinder_assignment_unit_ids,[]);
  assert.ok(body.warnings.includes('GRAC heartbeat temporarily unavailable'));
 });
+
+test('the browser status separates an actual provider pause, background cooldown and queued reads', async () => {
+ const { apiConnectionPressure, isBackgroundApiRead } = await import('../src/lib/apiConnectionPressure.js');
+ const now = Date.parse('2026-12-03T19:00:00Z');
+ const next = new Date(now + 30000).toISOString();
+ assert.equal(apiConnectionPressure({criticalRetryAt:next,rateLimitedUntil:next,queuedReads:2}, now).kind, 'provider');
+ assert.equal(apiConnectionPressure({rateLimitedUntil:next,queuedReads:2}, now).kind, 'background');
+ assert.equal(apiConnectionPressure({queuedReads:2,oldestQueuedReadMs:15000}, now).kind, 'queue');
+ assert.equal(apiConnectionPressure({rateLimitedUntil:next,queuedReads:0}, now), null);
+ assert.equal(isBackgroundApiRead(72), false);
+ assert.equal(isBackgroundApiRead(40), true);
+});

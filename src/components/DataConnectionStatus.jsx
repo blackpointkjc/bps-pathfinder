@@ -1,3 +1,4 @@
+import { apiConnectionPressure } from '@/lib/apiConnectionPressure';
 import {CAD_MANUAL_RECOVERY,isCadWorkspace,cadConnectionProblem} from '@/lib/cadRequestPolicy';
 import {getConfirmedCadRead,getCadReadFailure} from '@/lib/cadSourceHealth';
 import { useEffect, useRef, useState } from 'react';
@@ -45,28 +46,17 @@ export default function DataConnectionStatus() {
       if (stopped) return;
       const health = getBase44RequestHealth();
       const now=Date.now();
-      const until=health.rateLimitedUntil?Date.parse(health.rateLimitedUntil):0;
-      const retry=health.readRetryAt?Date.parse(health.readRetryAt):0;
-      const recentThrottle=health.recentRateLimitAt?Date.parse(health.recentRateLimitAt):0;
-      const throttled=Math.max(until,retry)>now;
-      const queueAge=Number(health.oldestQueuedReadMs||0);
-      // Transient 429s are already handled by the request scheduler. A global
-      // banner for ordinary recovered query errors is misleading, especially
-      // when CAD and the rest of the app are still processing fresh data.
-      // Show only an unresolved queue blockage or multiple *current* failures
-      // while the provider is actively rejecting requests.
+      const pressure=apiConnectionPressure(health, now, navigator.onLine);
       const failed=queryClient.getQueryCache().getAll().filter(query =>
         query.isActive() && query.state.status==='error'
         && now-Number(query.state.errorUpdatedAt||0)<30_000
         && (!query.state.dataUpdatedAt || query.state.dataUpdatedAt<query.state.errorUpdatedAt));
-      const waiting=health.queuedReads>0 && queueAge>=60_000;
-      const liveThrottle=throttled && recentThrottle>0 && now-recentThrottle<45_000;
       const page=document.querySelector('main[data-page]')?.dataset?.page;
       const cad=isCadWorkspace(page);
       const officerFailure=failed.some(q=>q.queryKey?.[0]==='myDispatchQueue');
       const cadProblem=cadConnectionProblem({now,confirmedAt:getConfirmedCadRead(),failure:getCadReadFailure(),criticalQueued:health.criticalQueuedReads||0,criticalWait:health.oldestCriticalQueuedReadMs||0,criticalRetryAt:Date.parse(health.criticalRetryAt||'')||0,officerError:officerFailure});
-      const persistent=cad?cadProblem:waiting || (liveThrottle && failed.length>=3);
-      setStatus(persistent ? {cad,rateLimited:cad?Date.parse(health.criticalRetryAt||"")>now:throttled,failed:failed.length,waiting,queue:cad?health.criticalQueuedReads:health.queuedReads,retryAt:health.criticalRetryAt} : null);
+      const showStatus = page !== 'SystemStatus' && (cad ? cadProblem : Boolean(pressure));
+      setStatus(showStatus ? { cad, pressure, rateLimited: pressure?.kind === 'provider' } : null);
       // Individual query owners handle background retries without a global refetch.
     };
     const timer = window.setInterval(inspect, 5_000);
@@ -76,7 +66,10 @@ export default function DataConnectionStatus() {
   }, [queryClient]);
   if (!status) return null;
   return <div role="status" aria-live="polite" className="fixed bottom-2 right-2 z-[70] flex max-w-xs flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-slate-950/95 p-2 text-xs text-amber-100 shadow-sm">
-    <div><div className="font-bold">{status.cad?'CAD data delayed':status.waiting ? 'Data is taking longer than expected' : 'Some data is reconnecting'}</div><div className="mt-1 text-[11px]">{status.cad?(status.rateLimited?'CAD requests are temporarily throttled. Showing last confirmed records; retrying when permitted.':'Live CAD read is delayed. Check the feed timestamp.'):status.rateLimited ? 'The server is limiting requests. Pathfinder will retry when it is ready.' : status.waiting ? `${status.queue} request${status.queue === 1 ? '' : 's'} awaiting the data service. You can retry when the queue clears.` : 'Some data could not load. Open the affected screen or retry once the service recovers.'}</div></div>
+    <div>
+      <div className="font-bold">{status.pressure?.title || 'CAD data delayed'}</div>
+      <div className="mt-1 text-[11px]">{status.pressure?.message || 'Showing the last confirmed CAD records.'}</div>
+    </div>
     {status.cad && <button type="button" onClick={retryCad}
       disabled={recovery === 'Retry scheduled' || recovery === 'Refreshing CAD…'}
       className="rounded-md border border-amber-600/60 bg-amber-950 px-2 py-1 text-xs font-semibold text-amber-100 disabled:opacity-70">

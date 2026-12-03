@@ -273,6 +273,10 @@ function CadShell({ embedded = false }) {
           </button>;
         })}
       </nav>
+      <button type="button" className="cad-operations-center-button" aria-pressed={active.id === OVERVIEW.id}
+        title="Operations Center" onClick={() => select('live', OVERVIEW.id)}>
+        <LayoutDashboard size={14} aria-hidden="true" /><span>Operations Center</span>
+      </button>
       <div className="cad-workstation-tools">
         {rateLimited && <span role="status" className="cad-inline-feed-warning">Feed delayed</span>}
         <button type="button" aria-label="Incident monitor" aria-pressed={monitorOpen} onClick={toggleMonitor} title="Incident monitor">
@@ -305,9 +309,7 @@ function CadShell({ embedded = false }) {
       lastRosterVerifiedAt={lastVerifiedAt}
       units={units}
       rosterError={rosterError}
-      onRefresh={refreshAll}
       onOpen={openStatusTarget}
-      onDetach={openDetachedMap}
     />}
     <div className={'cad-active-screen cad-terminal-screen cad-screen-' + active.id} role="region" aria-label={active.label}>
       <CadHeaderTarget.Provider value={headerTarget}>

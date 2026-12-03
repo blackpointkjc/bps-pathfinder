@@ -1,3 +1,4 @@
+import { isBackgroundApiRead } from '@/lib/apiConnectionPressure';
 import {runSecureSessionRequest} from '@/lib/secureSessionRequest';
 import {cadQueueTimeout, cadReadAction,isCriticalCadRead,retryDeadline} from '@/lib/cadRequestPolicy';
 import {isIaRead,iaReadCacheMs} from '@/lib/iaRequestPolicy';
@@ -254,7 +255,7 @@ function pumpReads() {
     // Routine panels must not restart during provider throttling. Keep the
     // scarce recovery allowance for authenticated CAD, property alerts and
     // whichever foreground operation the officer is actively performing.
-    job.priority < 90 ? cooldown : 0);
+    isBackgroundApiRead(job.priority) ? cooldown : 0);
   // A background cooldown never holds the head of the queue ahead of live CAD.
   readQueue.sort((a,b) => Number(waitFor(a) > 0) - Number(waitFor(b) > 0)
     || Number(b.meta?.kind === 'auth') - Number(a.meta?.kind === 'auth')
@@ -276,7 +277,7 @@ function pumpReads() {
     // Use both bounded slots when no critical read is waiting. Priority ordering
     // still starts auth and live operations first; rate-limit backoff is unchanged.
     // Never let two long company snapshots occupy both live-CAD read slots.
-    if(activeBackgroundReads){const urgent=readQueue.findIndex(job=>job.priority>=90&&waitFor(job)===0);if(urgent<0)break;if(urgent>0)readQueue.unshift(readQueue.splice(urgent,1)[0]);}
+    if(activeBackgroundReads){const urgent=readQueue.findIndex(job=>!isBackgroundApiRead(job.priority)&&waitFor(job)===0);if(urgent<0)break;if(urgent>0)readQueue.unshift(readQueue.splice(urgent,1)[0]);}
     if (activeAnalyticsReads) {
       const eligible = readQueue.findIndex(job => !isAnalyticsRead(job.meta) && waitFor(job) === 0);
       if (eligible < 0) break;
@@ -301,7 +302,7 @@ function pumpReads() {
     job.markStarted();
     activeReads += 1;
     if (isAnalyticsRead(job.meta)) activeAnalyticsReads += 1;
-    if (job.priority < 90) activeBackgroundReads += 1;
+    if (isBackgroundApiRead(job.priority)) activeBackgroundReads += 1;
     const startedAt = Date.now();
     const cacheGeneration = readCacheVersion(job.key);
     Promise.resolve()
@@ -353,7 +354,7 @@ function pumpReads() {
       .finally(() => {
         activeReads -= 1;
         if (isAnalyticsRead(job.meta)) activeAnalyticsReads -= 1;
-        if (job.priority < 90) activeBackgroundReads -= 1;
+        if (isBackgroundApiRead(job.priority)) activeBackgroundReads -= 1;
         pumpReads();
       });
   }
@@ -400,7 +401,7 @@ function queuedRead(key, task, meta = {}) {
         // times out; without this the whole queue could remain idle until a
         // separate event happened to wake the scheduler.
         pumpReads();
-        const throttleMs = Math.max(0,readRecoveryUntil-Date.now(),sharedCriticalRetryAt()-Date.now(),job.priority<90?sharedRateLimitUntil()-Date.now():0);
+        const throttleMs = Math.max(0,readRecoveryUntil-Date.now(),sharedCriticalRetryAt()-Date.now(),isBackgroundApiRead(job.priority)?sharedRateLimitUntil()-Date.now():0);
         const error = new Error(throttleMs > 0
           ? `Base44 API is temporarily throttled. Retry after ${Math.ceil(throttleMs / 1000)} seconds.`
           : 'This data request could not start in time because the application is busy. Please retry.');
