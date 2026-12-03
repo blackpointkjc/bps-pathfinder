@@ -426,7 +426,7 @@ export default function JurisdictionBoundaries({ filters = {} }) {
     const onEachChesterfieldDistrictFeature = (feature, layer) => {
         if (feature.properties) {
             // Check all possible property names for district name
-            const districtName = feature.properties.MagDistName || feature.properties.MAG_DIST || 
+            const districtName = feature.properties.MagDistName || feature.properties.MAG_DIST ||
                                 feature.properties.NAME || 
                                 feature.properties.DISTRICT || 
                                 feature.properties.Magisterial_District ||
