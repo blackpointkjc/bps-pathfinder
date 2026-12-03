@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import useRecentPropertyIncidents from '@/hooks/useRecentPropertyIncidents';
@@ -7,7 +8,7 @@ import usePropertyAssignmentCalls from '@/hooks/usePropertyAssignmentCalls';
 import {useAuth} from '@/lib/AuthContext';
 import {canAccessDispatchCenter,canAccessCadAdminPages} from '@/lib/dispatchPermissions';
 import useCadMonitorSelection from '@/hooks/useCadMonitorSelection';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Activity, AlertTriangle, ClipboardList, History, LayoutDashboard, Map, RadioTower, Search, Shield, Users } from 'lucide-react';
 import { CadClock } from '@/components/dispatch/CadTerminal';
 import '@/components/dispatch/cad-center-terminal.css';
@@ -68,6 +69,10 @@ function CadShell({ embedded = false }) {
   const { rows, loading: rosterLoading, error: rosterError, directoryError, lastVerifiedAt, refresh: refreshRoster } = useCadRoster();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [headerTarget, setHeaderTarget] = useState(null);
+  const [universalHeader, setUniversalHeader] = useState(null);
+  useLayoutEffect(() => {
+    setUniversalHeader(document.getElementById('pathfinder-cad-header-slot'));
+  }, []);
   const [display, setDisplay] = useState(() => readCadDisplaySettings());
   const monitorOpen=display.monitor;
 
@@ -243,11 +248,7 @@ function CadShell({ embedded = false }) {
     </section>;
   }
 
-  return <section ref={hostRef} className={'cad-console-shell cad-terminal-shell cad-shell-' + active.id+(active.id==='command'?' cad-command-v2':'')} data-workstation={active.id} data-cad-shell="operations" data-high-zoom={scale>1.24} style={shellStyle}>
-    {/* The analytics workstation carries its own compact live strip and
-        collapsible monitored drawer, so the shell rows are not repeated there. */}
-    {monitorOpen && monitoredIds.length > 0 && active.id !== 'response' && <CadIncidentMonitor calls={calls} loading={loading} onOpen={openCall} onCollapse={toggleMonitor} selectedIds={monitoredIds} onTogglePin={togglePin} propertyIds={propertyIds} />}
-    <div className="cad-workstation-toolbar">
+  const toolbar = <div className="cad-workstation-toolbar cad-unified-controls">
       <div className="cad-shell-identity">
         {branding?.logo_url && <img src={branding.logo_url} alt="" width="28" height="28" />}
         <span><b>{branding?.app_name || 'Pathfinder'}</b><small>Black Point · CAD</small></span>
@@ -282,7 +283,13 @@ function CadShell({ embedded = false }) {
       </div>
       <CadMyStatus key={user?.id} user={user} />
       <div ref={setHeaderTarget} className="cad-context-actions" aria-label={active.label + ' controls'} />
-    </div>
+    </div>;
+
+  return <section ref={hostRef} className={'cad-console-shell cad-terminal-shell cad-shell-' + active.id+(active.id==='command'?' cad-command-v2':'')} data-workstation={active.id} data-cad-shell="operations" data-high-zoom={scale>1.24} style={shellStyle}>
+    {/* The analytics workstation carries its own compact live strip and
+        collapsible monitored drawer, so the shell rows are not repeated there. */}
+    {monitorOpen && monitoredIds.length > 0 && active.id !== 'response' && <CadIncidentMonitor calls={calls} loading={loading} onOpen={openCall} onCollapse={toggleMonitor} selectedIds={monitoredIds} onTogglePin={togglePin} propertyIds={propertyIds} />}
+    {universalHeader ? createPortal(toolbar, universalHeader) : toolbar}
     {!['command','units','response'].includes(active.id)&&<CadStatusBar
       calls={calls}
       propertyIds={propertyIds}

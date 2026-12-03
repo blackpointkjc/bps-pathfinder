@@ -255,3 +255,94 @@
     flex-wrap: nowrap;
   }
 }
+
+/* Dock the current workstation controls in the universal Pathfinder header. */
+.cad-terminal-shell[data-cad-shell=operations] {
+  display: flex !important;
+  --ops-rule: #334d65;
+}
+.cad-universal-header-slot {
+  min-width: 0;
+  flex: 5 1 0;
+  margin-inline: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.pathfinder-header:has(.cad-universal-header-slot) > div:first-child { flex: 0 0 auto; }
+.cad-unified-controls.cad-workstation-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: max-content;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: #e4edf5;
+}
+.cad-unified-controls .cad-shell-identity { display: none; }
+.cad-unified-controls .cad-terminal-nav {
+  display: flex;
+  flex-direction: row;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.cad-unified-controls .cad-terminal-nav button {
+  min-height: 38px;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+.cad-unified-controls .cad-workstation-tools,
+.cad-unified-controls .cad-shared-duty,
+.cad-unified-controls .cad-context-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  border: 0;
+  padding: 0 5px;
+  background: transparent;
+  white-space: nowrap;
+}
+.cad-unified-controls .cad-shared-duty { border-inline-start: 1px solid #334d65; }
+.cad-unified-controls .cad-context-actions > :is(.cc-mobile,.pf-map-header,.cad-terminal-header) {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.cad-unified-controls .cad-context-actions .pf-map-header > div {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
+}
+.cad-unified-controls .cc-mobile button,
+.cad-unified-controls .cad-workstation-tools button {
+  min-height: 36px;
+  padding: 4px 7px;
+  color: #dcebf5;
+  background: #142a3d;
+  border: 1px solid #38556c;
+  border-radius: 3px;
+  font-size: 11px;
+}
+.cad-unified-controls .cc-mobile button[aria-pressed=true] { background: #285775; }
+.cad-unified-controls .cc-mobile button:disabled { opacity: .48; }
+.cad-unified-controls .cc-split-utilities:empty { display: none; }
+.cad-unified-controls .cad-context-actions .cad-terminal-header p { display: none; }
+.cad-terminal-shell > .cad-unified-controls { overflow-x: auto; min-width: 0; }
+@media (max-width: 1300px) {
+  .cad-universal-header-slot .cad-nav-full { display: none; }
+  .cad-universal-header-slot .cad-nav-short { display: inline; }
+}
+@media (max-width: 800px) {
+  .pathfinder-header:has(.cad-universal-header-slot) { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .pathfinder-header:has(.cad-universal-header-slot) .pf-field-home span,
+  .pathfinder-header:has(.cad-universal-header-slot) .pf-field-search span { display: none; }
+}

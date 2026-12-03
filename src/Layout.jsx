@@ -1634,11 +1634,12 @@ export default function Layout({ children, currentPageName }) {
             <span>{userHomeLabel}</span>
           </Link>
           {canAccessPage(user,'RecordsAssistant')&&<button type="button" onClick={()=>setRecordsSearchOpen(true)} className="pf-field-search flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-cyan-500/60 bg-cyan-950/40 px-2 text-[10px] font-black uppercase tracking-wide text-cyan-100 sm:px-3" aria-label="Search Records"><Search className="h-4 w-4"/><span>Search Records</span></button>}
-          {!['AdminCenter','CorporateBrowser','AdminBrowserControl','AdminReports'].includes(currentPageName) && <div className="pf-header-context hidden min-w-0 md:block" aria-label={pageLabel(currentPageName)}>
+          {!['CADCenter','AdminCenter','CorporateBrowser','AdminBrowserControl','AdminReports'].includes(currentPageName) && <div className="pf-header-context hidden min-w-0 md:block" aria-label={pageLabel(currentPageName)}>
             <div className="truncate text-[11px] font-black uppercase tracking-[0.12em] text-white xl:tracking-[0.15em]"><span className="xl:hidden">{pageLabel(currentPageName)}</span><span className="hidden xl:inline">{centerLabel}</span></div>
             <div className="truncate text-[9px] tracking-widest text-[#607c98]"><span className="xl:hidden">FIELD OPERATIONS</span><span className="hidden xl:inline">UNIFIED OPERATIONS PLATFORM</span></div>
           </div>}
         </div>
+        {currentPageName === 'CADCenter' && <div id="pathfinder-cad-header-slot" className="cad-universal-header-slot" />}
         <div className="flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] text-[#7791aa]">
           <GlobalAppRefresh />
           <DisplayPreferences key={user?.id || user?.email || 'local'} userId={user?.id || user?.email} externalGps={externalGps.connected===true||externalGps.lockedToAntenna===true||externalGps.portGranted===true} />
@@ -1802,10 +1803,10 @@ export default function Layout({ children, currentPageName }) {
         </div>
       </header>
 
-      <div className="pf-phone-page-heading xl:hidden" aria-label="Current Pathfinder page">
+      {currentPageName !== 'CADCenter' && <div className="pf-phone-page-heading xl:hidden" aria-label="Current Pathfinder page">
         <span className="pf-phone-page-eyebrow">BPS PATHFINDER · {centerLabel}</span>
         <strong>{pageLabel(currentPageName)}</strong>
-      </div>
+      </div>}
       <GlobalOperationsTicker user={user} currentPageName={currentPageName} />
       <CommandPromotionBanner user={user}/>
 

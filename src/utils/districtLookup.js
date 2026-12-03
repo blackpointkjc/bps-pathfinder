@@ -72,7 +72,7 @@ const SOURCES = [
     {
         url: 'https://services3.arcgis.com/TsynfzBSE6sXfoLq/ArcGIS/rest/services/Administrative_ProdA/FeatureServer/9/query?outFields=*&where=1%3D1&f=geojson',
         label: (attrs) => {
-            const name = attrs.MAG_DIST || attrs.DISTRICT || attrs.NAME || attrs.District ||
+            const name = attrs.MagDistName || attrs.MAG_DIST || attrs.DISTRICT || attrs.NAME || attrs.District ||
                 Object.values(attrs).find(v => typeof v === 'string' && v.length > 1 && v.length < 40 && isNaN(v));
             return name ? `Chesterfield — ${name}` : null;
         }

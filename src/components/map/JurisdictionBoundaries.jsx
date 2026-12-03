@@ -426,7 +426,7 @@ export default function JurisdictionBoundaries({ filters = {} }) {
     const onEachChesterfieldDistrictFeature = (feature, layer) => {
         if (feature.properties) {
             // Check all possible property names for district name
-            const districtName = feature.properties.MAG_DIST || 
+            const districtName = feature.properties.MagDistName || feature.properties.MAG_DIST || 
                                 feature.properties.NAME || 
                                 feature.properties.DISTRICT || 
                                 feature.properties.Magisterial_District ||
@@ -650,7 +650,7 @@ export default function JurisdictionBoundaries({ filters = {} }) {
 
     const onEachFairfaxFeature = (feature, layer) => {
         if (feature.properties) {
-            const districtName = feature.properties.NAME || feature.properties.DISTRICT || feature.properties.MAG_DIST || 'Unknown';
+            const districtName = feature.properties.NAME || feature.properties.DISTRICT || feature.properties.MagDistName || feature.properties.MAG_DIST || 'Unknown';
             
             if (fairfaxDistrict !== 'all' && districtName !== fairfaxDistrict) {
                 return;
@@ -823,7 +823,7 @@ export default function JurisdictionBoundaries({ filters = {} }) {
         <Pane name="jurisdiction-boundaries" pane={map.getPane('rotatePane') ? 'rotatePane' : undefined} style={{ zIndex: 2 }}>
             {/* Jurisdiction geometry always stays below operational markers/icons. */}
             {/* Chesterfield County Districts */}
-            {filteredChesterfieldDistricts && (
+            {filters.showChesterfieldDistricts !== false && filteredChesterfieldDistricts && (
                 <GeoJSON
                     key={`chesterfield-districts-${chesterfieldDistrict}`}
                     data={filteredChesterfieldDistricts}
@@ -855,7 +855,7 @@ export default function JurisdictionBoundaries({ filters = {} }) {
             )}
 
             {/* Richmond Beats */}
-            {filteredRichmondBeats && (
+            {filters.showRichmond113 !== false && filteredRichmondBeats && (
                 <GeoJSON
                     key={`richmond-${richmondBeat}`}
                     data={filteredRichmondBeats}

@@ -16,7 +16,7 @@ import districtBoundaries from '@/data/cadDistrictBoundaries.json';
 import LiveMapToolbar from '@/components/map/LiveMapToolbar';
 import usePatrolSpeeding from '@/components/usePatrolSpeeding';
 import PatrolSpeedSigns from '@/components/map/PatrolSpeedSigns';
-import { useContext, useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useContext, useMemo, useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import { base44, clearBase44ReadCacheMatching } from '@/api/base44Client';
