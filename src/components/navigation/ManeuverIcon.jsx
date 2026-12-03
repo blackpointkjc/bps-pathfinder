@@ -25,6 +25,6 @@ export default function ManeuverIcon({step,className='h-8 w-8'}){
   <g transform={side==='left'&&glyph!=='roundabout'?'translate(24 0) scale(-1 1)':undefined}>
    {p.other&&<path d={p.other} opacity=".42"/>}<path d={p.main}/>
   </g>
-  {neutral&&<path d="M12 13l8-7 M16 6h4v4" opacity=".6"/>}
+  {neutral&&<path d="M12 14L4 6 M12 14l8-8" opacity=".42"/>}
  </svg>;
 }
