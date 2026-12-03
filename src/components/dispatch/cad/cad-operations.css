@@ -163,3 +163,28 @@
   .cad-operations:not([data-panel=map]) > .cad-operations-map,
   .cad-operations[data-panel=map] > .cad-operations-calls { display: none; }
 }
+
+[data-cad-shell=operations] .cad-operations-map .tac-map-panel { height: auto; }
+[data-cad-shell=operations] .cad-operations-map .tac-map-surface { flex: 1; min-height: 0; }
+[data-cad-shell=operations] .cad-terminal-screen :is(.cc-grid,.ra-root,.tac-mdt,.cad-resource-board,.cad-terminal-page) {
+  background: var(--ops-ink);
+}
+[data-cad-shell=operations] .cad-terminal-screen :is(.cad-terminal-panel,.tac-mdt-pane,.ra-tables) {
+  background: var(--ops-surface);
+  border-color: var(--ops-rule);
+}
+[data-cad-shell=operations] .cad-terminal-screen :is(.tac-header,.cc-panel > header,.cc-mobile,.ra-head,.ra-tabs,.cad-resource-summary) {
+  background: #303e36;
+  border-color: var(--ops-rule);
+}
+[data-cad-shell=operations] .cad-terminal-screen :is(.tac-panel-bar,.ra-tabs,.cc-mobile) button[aria-pressed=true],
+[data-cad-shell=operations] .ra-tabs button[aria-selected=true] {
+  color: #fff1c9;
+  background: #47513e;
+}
+[data-cad-shell=operations] .cad-operations-unit small[data-presence=online] { color: #aadaae; }
+[data-cad-shell=operations] .cad-operations-unit small[data-presence=stale] { color: #edcb71; }
+@media (prefers-reduced-motion: no-preference) {
+  .cad-operations-call[data-priority=critical] .cad-operations-priority { animation: pf-cad-p1-flash 1s ease-in-out infinite; }
+  .cad-operations-call[data-priority=high] .cad-operations-priority { animation: pf-cad-p2-flash 1s ease-in-out infinite; }
+}

@@ -274,7 +274,7 @@ function CadShell({ embedded = false }) {
         </button>
       </div>
     </div>
-    {(!legacy ? active.id !== 'response' : !['command','units','response'].includes(active.id))&&<CadStatusBar
+    {!['command','units','response'].includes(active.id)&&<CadStatusBar
       calls={calls}
       units={units}
       rosterError={rosterError}
