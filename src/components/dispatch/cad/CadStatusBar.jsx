@@ -64,9 +64,9 @@ export default function CadStatusBar({
         {onSettings&&<button type="button" onClick={onSettings} aria-label="CAD display settings" title="CAD display settings">
           <SlidersHorizontal size={14} />
         </button>}
-        <button type="button" onClick={onFind} aria-label="Open the CAD command palette">
+        {onFind && <button type="button" onClick={onFind} aria-label="Open the CAD command palette">
           <Search size={14} /><span>Find</span><kbd>Ctrl K</kbd>
-        </button>
+        </button>}
         {!compact&&<button type="button" onClick={onRefresh} aria-label="Refresh the CAD feed and unit roster">
           <RefreshCw size={14} /><span>Refresh</span>
         </button>}

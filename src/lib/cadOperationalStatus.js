@@ -1,6 +1,7 @@
 import { incidentPriority } from '@/lib/incidentPriority';
 import { cadReference } from '@/lib/cadReference';
 import { easternTimestampMs } from '@/lib/easternTime';
+import { assignedCadUnitIds } from '@/lib/cadWorkspaceModel';
 
 /**
  * CommandCentral-style service levels for the CAD Center.
@@ -59,7 +60,7 @@ export const cadAgeLabel = minutes => {
 /** Display reference for an incident, matching the command board. */
 export const cadReferenceValue = call => cadReference(call) || 'REFERENCE PENDING';
 
-export const cadNeedsDispatch = call => !(Array.isArray(call?.assigned_units) && call.assigned_units.length);
+export const cadNeedsDispatch = call => assignedCadUnitIds(call).length === 0;
 export const cadUnassigned = cadNeedsDispatch;
 
 export const cadUnitAvailable = unit => String(unit?.status || '') === 'Available'

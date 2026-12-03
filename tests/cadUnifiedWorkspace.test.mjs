@@ -12,6 +12,11 @@ test('CAD queues partition all open incidents without truncation and keep field 
  assert.deepEqual(splitCadIncidents(calls,true).active.map(c=>c.id),['field']);
  assert.equal(splitCadIncidents([{id:'1',status:'On Scene',assigned_units:['u']}]).active.length,1);
 });
+test('CAD queue recognizes Pathfinder-only assignments and ignores empty legacy slots', () => {
+ const assigned={id:'assigned',status:'New',assigned_units:[],pathfinder_assignment_unit_ids:['unit-1']};
+ const pending={id:'pending',status:'New',assigned_units:[null,'']};
+ assert.deepEqual(splitCadIncidents([assigned,pending]),{active:[assigned],pending:[pending]});
+});
 test('only connected, unheld, eligible units are recommended; missing positions are not fabricated',()=>{
  const units=[{id:'ok',status:'Available',session_active:true,latitude:null,longitude:10,gps_updated_at:new Date().toISOString()},{id:'offline',status:'Available'},{id:'held',status:'Available',session_active:true,dispatch_hold_new_calls:true},{id:'assigned',user_id:'canonical',status:'Available',session_active:true},{id:'stale',status:'Available',session_active:true,connection_stale:true},{id:'desk',status:'Dispatch',session_active:true}];
  const ranked=cadRecommendUnits({latitude:37,longitude:-77,assigned_units:['canonical']},units);

@@ -13,7 +13,7 @@ export function splitCadIncidents(calls=[],fieldOnly=false,propertyIds=null,ownI
   if(propertyIds!==null){
    if(needsPropertyAssignment(call,propertyIds))pending.push(call);
    else if(!assignedCadUnitIds(call).some(id=>own.has(String(id))))active.push(call);
-  }else (Array.isArray(call.assigned_units)&&call.assigned_units.length?active:pending).push(call);
+  }else (assignedCadUnitIds(call).length ? active : pending).push(call);
  }
  return {pending,active};
 }

@@ -3,7 +3,7 @@ import {useAuth} from '@/lib/AuthContext';
 import {canAccessDispatchCenter,canAccessCadAdminPages} from '@/lib/dispatchPermissions';
 import useCadMonitorSelection from '@/hooks/useCadMonitorSelection';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, AlertTriangle, ClipboardList, History, Map, RadioTower, Shield, Users } from 'lucide-react';
+import { Activity, AlertTriangle, ClipboardList, History, Map, RadioTower, Search, Shield, Users } from 'lucide-react';
 import { CadClock } from '@/components/dispatch/CadTerminal';
 import '@/components/dispatch/cad-center-terminal.css';
 import { Navigate,useLocation, useNavigate } from 'react-router-dom';
@@ -226,13 +226,41 @@ function CadShell({ embedded = false }) {
     {/* The analytics workstation carries its own compact live strip and
         collapsible monitored drawer, so the shell rows are not repeated there. */}
     {monitorOpen && active.id !== 'response' && <CadIncidentMonitor calls={calls} loading={loading} onOpen={openCall} onCollapse={toggleMonitor} selectedIds={monitoredIds} onTogglePin={togglePin} propertyIds={propertyIds} />}
-    <nav className="cad-terminal-nav" aria-label="CAD workstations">{Object.entries(permittedTools).map(([group, items]) => <div key={group} className="cad-terminal-nav-group" aria-label={group}>{items.map(item => { const Icon = item.icon; return <button type="button" key={item.id} aria-current={active.id === item.id ? 'page' : undefined} onClick={() => select(group, item.id)} title={item.label}><Icon size={17} /><span className="cad-nav-full">{item.label}</span><span className="cad-nav-short">{item.short}</span></button>; })}</div>)}<button className="cad-nav-monitor" type="button" aria-pressed={monitorOpen} onClick={toggleMonitor}><RadioTower size={15}/><span>Monitor {monitorOpen?'on':'off'}</span></button>{['command','units'].includes(active.id)&&<button type="button" className="cad-nav-find" onClick={()=>setPaletteOpen(true)} title="Quick find (Ctrl+K)">Find</button>}{rateLimited&&<span role="status" className="cad-inline-feed-warning">Feed delayed</span>}</nav>
+    <div className="cad-workstation-toolbar">
+      <nav className="cad-terminal-nav" aria-label="CAD workstations">
+        {workstations.map(item => {
+          const Icon = item.icon;
+          const shortcut = permittedTools.live.findIndex(tool => tool.id === item.id) + 1;
+          return <button
+            type="button"
+            key={item.id}
+            aria-current={active.id === item.id ? 'page' : undefined}
+            aria-label={item.label}
+            aria-keyshortcuts={shortcut ? 'Alt+' + shortcut : undefined}
+            onClick={() => select(item.section, item.id)}
+            title={shortcut ? item.label + ' (Alt+' + shortcut + ')' : item.label}
+          >
+            <Icon size={16} aria-hidden="true" />
+            <span className="cad-nav-full">{item.label}</span>
+            <span className="cad-nav-short">{item.short}</span>
+          </button>;
+        })}
+      </nav>
+      <div className="cad-workstation-tools">
+        {rateLimited && <span role="status" className="cad-inline-feed-warning">Feed delayed</span>}
+        <button type="button" aria-label="Incident monitor" aria-pressed={monitorOpen} onClick={toggleMonitor} title="Incident monitor">
+          <RadioTower size={16} aria-hidden="true" /><span>Monitor</span>
+        </button>
+        <button type="button" aria-label="Quick find" aria-keyshortcuts="Control+k Meta+k" onClick={() => setPaletteOpen(true)} title="Quick find (Ctrl or Cmd + K)">
+          <Search size={16} aria-hidden="true" /><span>Find</span>
+        </button>
+      </div>
+    </div>
     {!['command','units','response'].includes(active.id)&&<CadStatusBar
       calls={calls}
       units={units}
       rosterError={rosterError}
       onRefresh={refreshAll}
-      onFind={() => setPaletteOpen(true)}
       onOpen={openStatusTarget}
       onDetach={openDetachedMap}
     />}
