@@ -35,7 +35,7 @@ function useLocalCadRoster(enabled=true){
     liveRef.current=live;
     setRows(mergeCadRoster(directoryRef.current,liveRef.current));
     if(payload.verified_at)setLastVerifiedAt(new Date(payload.verified_at));
-   }).catch(()=>errors.push('Live status unavailable; retry when connected.'));
+   }).catch(()=>errors.push('Unit status could not be confirmed.'));
    await statusRequest;
    if(mounted.current){setError(errors.join(" "));setLoading(false);}
    if(!directoryRef.current.length&&!liveRef.current.length||force)await getAppDirectory(false).then(payload=>{

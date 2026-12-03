@@ -394,3 +394,38 @@
   .cad-unified-controls .cad-terminal-nav button,
   .cad-unified-controls :is(.cad-duty-options button,.cad-duty-privacy) { font-size: 10px; min-height: 32px; }
 }
+
+.cad-unified-controls .cad-terminal-nav button[data-cad-tab-tone=navy]:not([aria-current]) {
+  background: #13253b;
+  border-color: #3a516b;
+}
+.cad-unified-controls .cad-terminal-nav button[data-cad-tab-tone=blue]:not([aria-current]) {
+  background: #23435a;
+  border-color: #55788e;
+}
+.cad-unified-controls .cad-terminal-nav button[aria-current=page] {
+  background: #255b7a;
+  border-color: #8bd6ed;
+  box-shadow: inset 0 -2px #a5e5f3;
+}
+.cad-unified-controls .cad-duty-options button {
+  border-color: var(--duty-border, #617489);
+  background: var(--duty-background, #243346);
+  color: var(--duty-text, #e0ebf7);
+}
+.cad-unified-controls .cad-duty-options button[data-duty-tone=available] { --duty-border: #5eab7a; --duty-background: #153a2a; --duty-text: #a9efc1; }
+.cad-unified-controls .cad-duty-options button[data-duty-tone=enroute] { --duty-border: #c6a54b; --duty-background: #473917; --duty-text: #ffe098; }
+.cad-unified-controls .cad-duty-options button[data-duty-tone=scene] { --duty-border: #61aeda; --duty-background: #163a57; --duty-text: #b3e4ff; }
+.cad-unified-controls .cad-duty-options button[data-duty-tone=busy] { --duty-border: #cf8855; --duty-background: #4c2d1d; --duty-text: #ffc4a1; }
+.cad-unified-controls .cad-duty-options button[data-duty-tone=out] { --duty-border: #8795a4; --duty-background: #313a47; --duty-text: #e3e9f1; }
+.cad-unified-controls .cad-duty-options button[aria-pressed=true] {
+  background: var(--duty-text, #e0ebf7);
+  border-color: var(--duty-text, #e0ebf7);
+  color: #0e1823;
+  box-shadow: inset 0 -2px #0e182366;
+  font-weight: 750;
+}
+.cad-unified-controls :is(.cad-duty-options button,.cad-terminal-nav button):focus-visible {
+  outline: 2px solid #effaff;
+  outline-offset: 1px;
+}

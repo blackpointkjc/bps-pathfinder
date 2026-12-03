@@ -5,6 +5,8 @@ import AdminLiveLocationPrivacy from '../AdminLiveLocationPrivacy';
 import { persistOfficerStatus } from '@/lib/officerStatusService';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
+const DUTY_TONES = { Available: 'available', Enroute: 'enroute', 'On Scene': 'scene', Busy: 'busy', 'Out of Service': 'out' };
+
 export default function CadMyStatus({ user }) {
   const [status, setStatus] = useState(user?.status || 'Out of Service');
   const [saving, setSaving] = useState(false);
@@ -36,13 +38,13 @@ export default function CadMyStatus({ user }) {
     }
   };
   const displayStatus = status === 'On Patrol' ? 'Available' : status;
-  const options = [...new Set([...officerDutyStatuses(user), displayStatus])];
+  const options = [...new Set([...officerDutyStatuses(user), displayStatus])].filter(option => option !== 'Dispatch');
 
   return <div className="cad-shared-duty" aria-label="My status bar">
-    <span className="cad-duty-unit">{user.unit_number ? 'Unit ' + user.unit_number : 'My status'}</span>
+    <span className="cad-duty-unit">{user.unit_number ? 'Unit ' + user.unit_number : 'My status'}{displayStatus === 'Dispatch' ? ' · Dispatch' : ''}</span>
     <div className="cad-duty-options" role="group" aria-label="My duty status">
       {options.map(option => <button key={option} type="button" disabled={saving}
-        aria-pressed={option === displayStatus} onClick={() => change(option)}>
+        data-duty-tone={DUTY_TONES[option] || 'other'} aria-pressed={option === displayStatus} onClick={() => change(option)}>
         {option === 'Enroute' ? 'En route' : option}
       </button>)}
     </div>

@@ -4,7 +4,8 @@ import '@/components/dispatch/cad-center-terminal.css';
 import '@/components/dispatch/cad-workstations.css';
 import '@/components/dispatch/tactical-console.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { base44, clearBase44ReadCacheMatching } from '@/api/base44Client';
+import { cadReadRetryDelay } from '@/lib/cadRefreshBudget';
+import { base44, clearBase44ReadCacheMatching, getBase44RequestHealth } from '@/api/base44Client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ClipboardList, MapPinned, MessageSquare, Navigation, ShieldAlert, HeartPulse, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -35,11 +36,12 @@ export default function OfficerDispatchQueue() {
     queryKey: ['myDispatchQueue'],
     queryFn: async () => {
       const response = await base44.functions.invoke('getMyDispatchQueue', {});
-      const data = response?.data || response || {};
+      let data = response?.data || response || {};
+      for (let depth = 0; depth < 2 && !data.error && !Array.isArray(data.queue) && data.data; depth++) data = data.data;
       if (data.error||!Array.isArray(data.queue)) throw new Error(data.error||'Officer queue response incomplete');
       return data;
     },
-    refetchInterval: 15000,
+    refetchInterval: () => Math.max(20000, cadReadRetryDelay(getBase44RequestHealth()) + 500),
     retry:false,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
@@ -49,12 +51,25 @@ export default function OfficerDispatchQueue() {
 
   useEffect(()=>{
     let timer;
-    const refresh=()=>{clearTimeout(timer);timer=setTimeout(()=>{clearBase44ReadCacheMatching('function:getMyDispatchQueue:');void queryClient.invalidateQueries({queryKey:['myDispatchQueue']},{cancelRefetch:false});},750);};
+    const refresh=()=>{
+      if (timer) return;
+      timer=setTimeout(()=>{
+        timer=undefined;
+        const delay=cadReadRetryDelay(getBase44RequestHealth());
+        if(delay>0){refresh();return;}
+        clearBase44ReadCacheMatching('function:getMyDispatchQueue:');
+        void queryClient.invalidateQueries({queryKey:['myDispatchQueue']},{cancelRefetch:false});
+      },Math.max(1000,cadReadRetryDelay(getBase44RequestHealth())+500));
+    };
     window.addEventListener('officer-distress-cleared',refresh);
+    window.addEventListener('bps-operational-resume',refresh);
     let unsubscribe;try{unsubscribe=base44.entities.CallAssignment.subscribe(refresh);}catch{}
-    return()=>{clearTimeout(timer);window.removeEventListener('officer-distress-cleared',refresh);unsubscribe?.();};
+    return()=>{clearTimeout(timer);window.removeEventListener('officer-distress-cleared',refresh);window.removeEventListener('bps-operational-resume',refresh);unsubscribe?.();};
   },[queryClient]);
   const queue = payload.queue || [];
+  const refreshIssue = error ? (error?.response?.status === 429 || cadReadRetryDelay(getBase44RequestHealth()) > 0
+    ? 'Queue paused while the connection recovers'
+    : 'Queue sync failed') : '';
   const visibleQueue=queue.filter(call=>[call.agency_cad_number,call.bps_reference,call.call_id,call.incident,call.location].join(' ').toLowerCase().includes(queueSearch.toLowerCase()));
   useEffect(() => {
     if (!queue.length) { setSelectedId(''); return; }
@@ -94,8 +109,8 @@ export default function OfficerDispatchQueue() {
   const refreshQueue = async () => {
     if (working || queueFetching) return;
     clearBase44ReadCacheMatching('function:getMyDispatchQueue:');
-    const result = await refetch({cancelRefetch:false});
-    if (result.isError) toast.error('Queue refresh failed. Please retry.');
+    await refetch({cancelRefetch:false});
+
   };
   const refreshNotes = async () => {
     if (working || notesFetching || !selectedId) return;
@@ -197,8 +212,8 @@ export default function OfficerDispatchQueue() {
   if (isLoading || (error && !payload.queue)) return <div className="p-6 text-slate-200"><div className="rounded-xl border border-slate-600 bg-slate-900 p-4 space-y-3"><p role="status">{isLoading?'Loading dispatch queue…':'Dispatch queue could not load: '+error.message}</p>{queueRefreshButton}</div></div>;
 
   return <div className="tac-console tac-mdt cad-mdt-terminal">
-    <header className="tac-header"><div className="tac-brand"><ShieldAlert size={24}/><div><small>BLACK POINT · MOBILE DATA TERMINAL</small><h1>Officer Queue</h1></div></div><div className="tac-header-actions"><span className="tac-feed-state"><i data-state={error?'warning':queueFetching?'loading':'ready'}/>{queueFetching?'SYNCING':error?'REFRESH FAILED':`UPDATED ${updatedLabel(payload.fetched_at||queueUpdatedAt)}`}</span>{queueRefreshButton}</div></header>{(error||payload.warnings?.length>0)&&<p role="status" className="px-3 py-2 text-sm text-amber-200">{error?'Queue refresh delayed. Showing last confirmed assignments.':payload.warnings.join(' · ')}</p>}
-    {!selected?<section className="tac-mdt-idle"><CheckCircle2 size={38}/><h2>Queue clear</h2><p>No active calls are assigned to you.</p></section>:<>
+    <header className="tac-header"><div className="tac-brand"><ShieldAlert size={24}/><div><small>BLACK POINT · MOBILE DATA TERMINAL</small><h1>Officer Queue</h1></div></div><div className="tac-header-actions"><span className="tac-feed-state" role="status" title={error ? 'Showing the last confirmed assignments. Use Refresh queue to retry.' : undefined}><i data-state={error?'warning':queueFetching?'loading':'ready'}/>{queueFetching?'SYNCING':error?refreshIssue:`UPDATED ${updatedLabel(payload.fetched_at||queueUpdatedAt)}`}</span>{queueRefreshButton}</div></header>{!error&&payload.warnings?.length>0&&<p role="status" className="px-3 py-2 text-sm text-amber-200">{payload.warnings.join(' · ')}</p>}
+    {!selected?<section className="tac-mdt-idle"><CheckCircle2 size={38}/><h2>{error ? 'Queue status unconfirmed' : 'Queue clear'}</h2><p>{error ? 'The last confirmed queue was empty.' : 'No active calls are assigned to you.'}</p></section>:<>
       <div className="tac-mdt-current" ref={detailPanelRef} data-priority={incidentPriority(selected)}><div><small>SELECTED ASSIGNMENT · {queue.indexOf(selected)+1} OF {queue.length}</small><h2>{selected.incident||'Call for service'}</h2><p><MapPinned size={19}/>{selected.location||'Location unavailable'}</p></div><div className="tac-mdt-reference"><Badge className={priorityClass(incidentPriority(selected))}>{priorityCode(selected)+' · '+incidentPriority(selected).toUpperCase()}</Badge><strong>{selected.agency_cad_number||selected.bps_reference||selected.call_id||selected.id}</strong><span>{statusLabel(selected.assignment?.status)} · {String(selected.assignment?.role||'role unverified').toUpperCase()}</span></div></div>
       {selected.welfare_check&&<div className="tac-mdt-welfare" role="alert"><HeartPulse size={23}/><div><b>WELFARE CHECK REQUESTED</b><p>Dispatch is requesting your welfare status.</p></div><button disabled={working} onClick={()=>respondWelfare('ok')}>Welfare OK</button><button className="tac-danger" disabled={working} onClick={()=>respondWelfare('assist')}>Need assistance</button></div>}
       <div className="tac-mdt-actionbar">
