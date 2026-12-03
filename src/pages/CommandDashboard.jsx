@@ -56,7 +56,7 @@ function CommandDashboardInner({embedded=false}) {
     const { calls, loading, lastRefresh, rateLimited, manualRefresh } = useDashboardData();
     const { user: authenticatedUser } = useAuth();
     const {ids:propertyIds,error:propertyError}=usePropertyAssignmentCalls(calls);
-    const propertyLog=useRecentPropertyIncidents(authenticatedUser?.id,!loading);
+    const propertyLog=useRecentPropertyIncidents(authenticatedUser?.id);
     const {ids:monitoredIds,toggle:togglePin}=useCadMonitorSelection(authenticatedUser?.id||authenticatedUser?.email);
     useEffect(()=>{const sync=()=>{const next=readCadDisplaySettings();setLocalScale(next.scale);setMonitor(next.monitor);};window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[]);
 
@@ -81,9 +81,9 @@ function CommandDashboardInner({embedded=false}) {
     }, [linkedCallId, calls,propertyLog.rows]);
 
 
-    // Re-render every second for live elapsed timers
+    // Refresh elapsed labels without repainting the entire dashboard every second
     useEffect(() => {
-        const id = setInterval(() => setTick(t => t + 1), 1000);
+        const id = setInterval(() => setTick(t => t + 1), 15000);
         return () => clearInterval(id);
     }, []);
 

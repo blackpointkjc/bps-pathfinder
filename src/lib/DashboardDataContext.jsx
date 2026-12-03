@@ -241,7 +241,7 @@ export function DashboardDataProvider({ children, loadRoster=true }) {
     // changes can occur every few seconds and were causing a request storm. The
     // periodic user refresh above is sufficient for the dashboard roster.
 
-    const manualRefresh = useCallback(async () => { await loadData(true); }, [loadData]);
+    const manualRefresh = useCallback(async () => { clearActiveDispatchCallMemoryCache(); await loadData(true); }, [loadData]);
 
     return (
         <DashboardDataContext.Provider value={{ calls, users, loading, lastRefresh, rateLimited, requestCount, manualRefresh }}>

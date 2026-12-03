@@ -62,7 +62,7 @@ const readCacheTtl = meta => {
   if (meta?.kind === 'function' && meta?.name === 'getCompanyAnalyticsData') return 2 * 60_000;
   if (meta?.kind === 'function' && ['getAppDirectory','getOfficerDirectory','getSupervisorScopedTasks'].includes(meta?.name)) return 5 * 60_000;
   if (meta?.kind === 'function' && meta?.name === 'getWelcomeBriefingData') return 90_000;
-  if (meta?.kind === 'function' && meta?.name === 'getCallHistoryFeed') return meta.action==='recent_property_incidents'?60_000:60_000;
+  if (meta?.kind === 'function' && meta?.name === 'getCallHistoryFeed') return meta.action==='recent_property_incidents'?5_000:60_000;
   if(meta?.kind==='function'&&meta.name==='sharedCadTimeline')return 15000;
   if (meta?.kind === 'function' && meta?.name === 'getDispatchCallLinkFeed') return 2 * 60_000;
   if (meta?.kind === 'function' && meta?.name === 'manageBolo' && meta?.action === 'list') return 2 * 60_000;
@@ -171,7 +171,7 @@ const readPriority = meta => {
   if (meta?.kind === 'entity' && ['User','Location','Division'].includes(meta?.name)) return 75;
   // The active History screen is foreground CAD work. Do not leave its
   // paginated feed behind background analytics, roster, or telemetry scans.
-  if (meta?.kind === 'function' && meta?.name === 'getCallHistoryFeed') return meta.action==='recent_property_incidents'?75:92;
+  if (meta?.kind === 'function' && meta?.name === 'getCallHistoryFeed') return meta.action==='recent_property_incidents'?96:92;
   if(meta?.kind==='function'&&meta.name==='professionalStandards')return 91;
   if (meta?.kind === 'function' && ['getDispatchCallLinkFeed','getIncidentReportHistory','getLocationAuditReport','manageBolo','manageHRTimeEntries','manageDutySupervisorSchedule','manageAutoDispatchConfig'].includes(meta?.name)) return 80;
   if (meta?.kind === 'function' && meta?.name === 'getAccountingData') return 80;

@@ -1,4 +1,4 @@
-import {useRef} from 'react';
+import {useEffect,useRef} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {base44,clearBase44ReadCacheMatching} from '@/api/base44Client';
 export default function useRecentPropertyIncidents(userId,enabled=true){
@@ -10,12 +10,22 @@ export default function useRecentPropertyIncidents(userId,enabled=true){
    const payload=response?.data||response;
    if(!payload?.success||!Array.isArray(payload.calls))throw Error(payload?.error||'Property incident log unavailable');
    return {rows:payload.calls,warning:payload.warning||"",fetchedAt:payload.fetched_at||null};
- },staleTime:60000,refetchInterval:90000,refetchIntervalInBackground:false,refetchOnWindowFocus:true,retry:false});
+ },staleTime:10000,refetchInterval:20000,refetchIntervalInBackground:false,refetchOnWindowFocus:true,retry:false});
  const refresh=async()=>{
    if(!userId||query.isFetching)return;
    manual.current=true;
    clearBase44ReadCacheMatching('function:getCallHistoryFeed:');
    try{return await query.refetch({cancelRefetch:false});}finally{manual.current=false;}
  };
+ const refetch=query.refetch;
+ useEffect(()=>{
+   if(!userId||!enabled)return;
+   let timer;
+   const schedule=()=>{if(timer)return;timer=setTimeout(()=>{timer=null;clearBase44ReadCacheMatching('function:getCallHistoryFeed:');void refetch({cancelRefetch:false});},3000);};
+   let unsubscribe;try{unsubscribe=base44.entities.PropertyAlert.subscribe(schedule);}catch{}
+   window.addEventListener('bps-cad-ingest-finished',schedule);
+   window.addEventListener('bps-operational-resume',schedule);
+   return()=>{clearTimeout(timer);unsubscribe?.();window.removeEventListener('bps-cad-ingest-finished',schedule);window.removeEventListener('bps-operational-resume',schedule);};
+ },[userId,enabled,refetch]);
  return {rows:query.data?.rows||[],loading:query.isPending,refreshing:query.isFetching,fetchedAt:query.data?.fetchedAt,error:query.isError?'Property incident log delayed. Last available records shown.':query.data?.warning||'',refresh};
 }
