@@ -269,8 +269,7 @@ function CadShell({ embedded = false }) {
             title={shortcut ? item.label + ' (Alt+' + shortcut + ')' : item.label}
           >
             <Icon size={16} aria-hidden="true" />
-            <span className="cad-nav-full">{item.label}</span>
-            <span className="cad-nav-short">{item.short}</span>
+            <span className="cad-control-tab-label">{item.label}</span>
           </button>;
         })}
       </nav>

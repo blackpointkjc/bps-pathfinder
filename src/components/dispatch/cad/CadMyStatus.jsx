@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import OfficerDutyStatusControl, { officerDutyStatuses } from '../OfficerDutyStatusControl';
+import { officerDutyStatuses } from '../OfficerDutyStatusControl';
 import OfficerDistressButton from '../OfficerDistressButton';
 import AdminLiveLocationPrivacy from '../AdminLiveLocationPrivacy';
 import { persistOfficerStatus } from '@/lib/officerStatusService';
@@ -39,9 +39,15 @@ export default function CadMyStatus({ user }) {
   const options = [...new Set([...officerDutyStatuses(user), displayStatus])];
 
   return <div className="cad-shared-duty" aria-label="My status bar">
-    <OfficerDutyStatusControl user={user} status={displayStatus} statuses={options} compact onChange={change} saving={saving} />
+    <span className="cad-duty-unit">{user.unit_number ? 'Unit ' + user.unit_number : 'My status'}</span>
+    <div className="cad-duty-options" role="group" aria-label="My duty status">
+      {options.map(option => <button key={option} type="button" disabled={saving}
+        aria-pressed={option === displayStatus} onClick={() => change(option)}>
+        {option === 'Enroute' ? 'En route' : option}
+      </button>)}
+    </div>
     <OfficerDistressButton currentUser={{ ...user, status: displayStatus }} compact />
-    {user.role === 'admin' && <button type="button" onClick={() => setPrivacyOpen(true)}>Location privacy</button>}
+    {user.role === 'admin' && <button type="button" className="cad-duty-privacy" onClick={() => setPrivacyOpen(true)}>Location privacy</button>}
     {saving && <small role="status">Saving status…</small>}
     {error && <small role="alert">{error}</small>}
     <Dialog open={privacyOpen} onOpenChange={setPrivacyOpen}>

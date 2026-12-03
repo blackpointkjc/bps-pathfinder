@@ -876,7 +876,6 @@ function Sidebar({ collapsed, mobile, mobileSection, user, activeCenter, setActi
 export default function Layout({ children, currentPageName }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const [cadSystemToolsOpen, setCadSystemToolsOpen] = useState(false);
   useAbsenceReconciliation(user);
   useFleetScheduling(user);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -1640,13 +1639,7 @@ export default function Layout({ children, currentPageName }) {
             <div className="truncate text-[9px] tracking-widest text-[#607c98]"><span className="xl:hidden">FIELD OPERATIONS</span><span className="hidden xl:inline">UNIFIED OPERATIONS PLATFORM</span></div>
           </div>}
         </div>
-        {currentPageName === 'CADCenter' && <div id="pathfinder-cad-header-slot" className="cad-universal-header-slot" />}
-        {currentPageName === 'CADCenter' && <button type="button" className="cad-system-tools-toggle"
-          aria-label="Pathfinder system controls" title="System controls" aria-controls="pathfinder-system-tools"
-          aria-expanded={cadSystemToolsOpen} onClick={() => setCadSystemToolsOpen(open => !open)}>
-          <Settings size={15} aria-hidden="true" />
-        </button>}
-        <div id="pathfinder-system-tools" data-cad-open={cadSystemToolsOpen} className="pathfinder-system-tools flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] text-[#7791aa]">
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] text-[#7791aa]">
           <GlobalAppRefresh />
           <DisplayPreferences key={user?.id || user?.email || 'local'} userId={user?.id || user?.email} externalGps={externalGps.connected===true||externalGps.lockedToAntenna===true||externalGps.portGranted===true} />
           <button
@@ -1808,6 +1801,7 @@ export default function Layout({ children, currentPageName }) {
 
         </div>
       </header>
+      {currentPageName === 'CADCenter' && <div id="pathfinder-cad-header-slot" className="cad-secondary-header-slot" />}
 
       {currentPageName !== 'CADCenter' && <div className="pf-phone-page-heading xl:hidden" aria-label="Current Pathfinder page">
         <span className="pf-phone-page-eyebrow">BPS PATHFINDER · {centerLabel}</span>
