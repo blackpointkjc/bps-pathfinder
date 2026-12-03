@@ -470,3 +470,49 @@
   border-color: #a5e5f3;
   background: #255b7a;
 }
+
+/* Keep CAD tabs and duty controls in a single strip on workstation displays. */
+.cad-unified-controls.cad-workstation-toolbar { gap: 3px; flex-wrap: nowrap; }
+.cad-unified-controls :is(.cad-terminal-nav,.cad-workstation-tools,.cad-shared-duty,.cad-duty-options) {
+  flex: none;
+  gap: 2px;
+  flex-wrap: nowrap;
+}
+.cad-unified-controls :is(.cad-terminal-nav button,.cad-operations-center-button,.cad-duty-options button,.cad-duty-privacy) {
+  min-height: 30px;
+  padding: 2px 4px;
+  font-size: 10px;
+  gap: 3px;
+}
+.cad-unified-controls .cad-control-tab-short { display: none; }
+.cad-unified-controls .cad-shared-duty { margin-inline-start: auto; }
+.cad-unified-controls .cad-shared-duty > small,
+.cad-unified-controls .cad-inline-feed-warning {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 6px;
+  z-index: 2;
+  background: #172c40;
+  color: #ffe098;
+  padding: 3px 6px;
+  border-radius: 3px;
+}
+.cad-unified-controls .cad-shared-duty > small { right: auto; left: 6px; }
+@media (max-width: 1170px) {
+  .cad-unified-controls .cad-control-tab-label { display: none; }
+  .cad-unified-controls .cad-control-tab-short { display: inline; }
+  .cad-unified-controls .cad-duty-options svg { display: none; }
+}
+@media (max-width: 860px) {
+  .cad-unified-controls .cad-terminal-nav svg { display: block; width: 13px; height: 13px; }
+  .cad-unified-controls :is(.cad-terminal-nav,.cad-operations-center-button) .cad-control-tab-short { display: none; }
+  .cad-unified-controls :is(.cad-terminal-nav button,.cad-operations-center-button) { min-width: 25px; justify-content: center; }
+}
+@media (max-width: 570px) {
+  .cad-unified-controls.cad-workstation-toolbar { flex-wrap: wrap; }
+  .cad-unified-controls .cad-shared-duty { margin-inline-start: 0; }
+  .cad-unified-controls .cad-workstation-tools { margin-inline-start: auto; }
+}
+@media (pointer: coarse) {
+  .cad-unified-controls :is(.cad-terminal-nav button,.cad-operations-center-button,.cad-duty-options button,.cad-duty-privacy) { min-height: 36px; }
+}

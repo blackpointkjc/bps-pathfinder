@@ -271,12 +271,13 @@ function CadShell({ embedded = false }) {
           >
             <Icon size={16} aria-hidden="true" />
             <span className="cad-control-tab-label">{item.label}</span>
+            <span className="cad-control-tab-short" aria-hidden="true">{item.id === 'officerqueue' ? 'Queue' : item.short}</span>
           </button>;
         })}
       </nav>
       <button type="button" className="cad-operations-center-button" aria-pressed={active.id === OVERVIEW.id}
-        title="Operations Center" onClick={() => select('live', OVERVIEW.id)}>
-        <LayoutDashboard size={14} aria-hidden="true" /><span>Operations Center</span>
+        aria-label="Operations Center" title="Operations Center" onClick={() => select('live', OVERVIEW.id)}>
+        <LayoutDashboard size={14} aria-hidden="true" /><span className="cad-control-tab-label">Operations Center</span><span className="cad-control-tab-short" aria-hidden="true">Ops Center</span>
       </button>
       <div className="cad-workstation-tools">
         {rateLimited && <span role="status" className="cad-inline-feed-warning">Feed delayed</span>}
