@@ -300,6 +300,7 @@ export default function BackgroundLocationTracker({ user }) {
         // cadence instead of holding a good fix for 30-60 seconds. Moving browser
         // GPS stays conservative to avoid unnecessary backend pressure.
         const livePushIntervalMs = moving ? 10000 : 20000;
+        const historyDue = now - lastHistoryAttemptRef.current >= (moving || fix.source === 'external_serial' ? 30000 : 60000);
         // Keep high-frequency serial/browser fixes locally for navigation;
         // cloud GPS persists every 10 seconds while moving and every
         // 20 seconds while parked when fresh fixes and service capacity permit. ActiveOfficer realtime pushes still drive maps.
@@ -325,7 +326,7 @@ export default function BackgroundLocationTracker({ user }) {
           speed: speedMph,
           accuracy: accuracy,
           gps_source: fix.source || 'browser_geolocation',
-          record_history: now - lastHistoryAttemptRef.current >= (moving || fix.source === 'external_serial' ? 30000 : 60000),
+          record_history: historyDue,
           reset_gps: restoreLiveSharing,
           publish_interval_ms: livePushIntervalMs,
           device_id: trackingDeviceIdRef.current,
@@ -335,8 +336,7 @@ export default function BackgroundLocationTracker({ user }) {
         if (!liveResult?.success || liveResult.suppressed) return;
         lastLivePushRef.current = Date.now();
         if (!liveResult.gps_accepted) return;
-        if (liveResult.history_recorded) lastHistoryAttemptRef.current = now;
-        else if (!liveResult.history_error && now-lastHistoryAttemptRef.current >= (moving || fix.source === 'external_serial' ? 30000 : 60000)) lastHistoryAttemptRef.current=now;
+        if (historyDue && !liveResult.history_error) lastHistoryAttemptRef.current = now;
         lastGpsPushRef.current = now;
         lastPushedFixRef.current = { latitude: lat, longitude: lng, timestamp: fixTimestamp };
         if (liveResult.history_error) {

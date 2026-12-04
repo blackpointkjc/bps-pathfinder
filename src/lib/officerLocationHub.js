@@ -130,7 +130,7 @@ function applyRealtimeEventToSnapshotCache(event) {
     const id=String(row.officer_email||row.email||row.id||event.id||'').toLowerCase();
     const at=Date.parse(row.gps_updated_at||'')||0;
     const old=latestPositionEvents.get(id);
-    if(id&&(event.type==='delete'||row.live_location_hidden===true||row.session_active===false||at&&(!old||at>=old.at)))latestPositionEvents.set(id,{at,event,received:Date.now()});
+    if(id&&(event.type==='delete'||row.live_location_hidden===true||row.session_active===false||at&&(!old||at>=old.at||row.tracking_session_key&&row.tracking_session_key!==old.event?.data?.tracking_session_key)))latestPositionEvents.set(id,{at,event,received:Date.now()});
   }
   for (const [key, cached] of snapshotCache.entries()) {
     if (!cached?.payload) continue;
