@@ -7,11 +7,13 @@ import {isOperationalOfficer} from '@/lib/directoryUtils';
 export default function OfficerAwayMode({user,alertActive=false}){
  const enabled=isOperationalOfficer(user);
  const currentGps=()=>awayGpsActivity(getLiveLocation(AWAY_IDLE_MS),Date.now());
+ const [navigationActive,setNavigationActive]=useState(false);
+ useEffect(()=>{const sync=()=>setNavigationActive(!!document.querySelector('[data-driving="true"]'));sync();const observer=new MutationObserver(sync);observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-driving']});return()=>observer.disconnect();},[]);
  const [state,setState]=useState(()=>awayTransition({},user?.status,Date.now(),currentGps()));
  const last=useRef(Date.now()),lastGps=useRef(0),button=useRef(null);
  useEffect(()=>{const now=Date.now();setState(s=>awayTransition(s,user?.status,now,Math.max(lastGps.current,currentGps())));},[user?.id,user?.status]);
  useEffect(()=>{if(!enabled)return;const change=e=>{const d=e.detail||{};if(d.officer_id&&String(d.officer_id)!==String(user.id))return;if(d.email&&String(d.email).toLowerCase()!==String(user.email||'').toLowerCase())return;if(d.status){const now=Date.now();setState(s=>awayTransition(s,d.status,now,Math.max(lastGps.current,currentGps())));}};window.addEventListener('bps-officer-status-changed',change);return()=>window.removeEventListener('bps-officer-status-changed',change);},[enabled,user?.id,user?.email]);
- // Subscribe even while the logo is visible: a resumed GPS fix must restore
+ // Subscribe even while the logo is visible: actual vehicle movement must restore
  // the operational workspace, without needing a click or server confirmation.
  useEffect(()=>{
    if(!enabled)return;
@@ -24,7 +26,7 @@ export default function OfficerAwayMode({user,alertActive=false}){
    return subscribeLiveLocation(accept);
  },[enabled,user?.id]);
  useEffect(()=>{
-   if(!enabled||!state.eligible||state.locked)return;
+   if(!enabled||!state.eligible||state.locked||navigationActive||alertActive)return;
    last.current=Date.now();
    const activity=()=>{last.current=Date.now();};
    const events=['pointerdown','pointermove','keydown','touchstart','wheel','input'];
@@ -37,8 +39,8 @@ export default function OfficerAwayMode({user,alertActive=false}){
    const timer=setInterval(check,1000);
    document.addEventListener('visibilitychange',check);
    return()=>{clearInterval(timer);events.forEach(e=>window.removeEventListener(e,activity,true));document.removeEventListener('visibilitychange',check);};
- },[enabled,state.eligible,state.locked,state.status]);
- const visible=enabled&&isAwayStatus(state.status)&&state.locked&&!alertActive;
+ },[enabled,state.eligible,state.locked,state.status,navigationActive,alertActive]);
+ const visible=enabled&&isAwayStatus(state.status)&&state.locked&&!alertActive&&!navigationActive;
  useEffect(()=>{if(visible)button.current?.focus();},[visible]);
  if(!visible)return null;
  return createPortal(<div role="dialog" aria-modal="true" aria-label="Pathfinder away mode" className="pf-away-screen" onKeyDown={e=>{if(e.key==='Tab'){e.preventDefault();button.current?.focus();}}}>
