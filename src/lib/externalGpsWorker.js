@@ -7,6 +7,7 @@ let lastGgaFixAt = 0;
 let lastDataNoticeAt = 0;
 let lastDataAt = 0;
 let lastNmeaNoticeAt=0;
+let pendingNmeaCount=0;
 let commandQueue=Promise.resolve();
 
 function coordinate(value, hemisphere, degreeDigits) {
@@ -43,7 +44,8 @@ function estimatedAccuracy(hdop, fixQuality) {
 function handleSentence(sentence) {
   const line = String(sentence || '').trim();
   if (!/^\$[A-Z]{2}(GGA|RMC|GSA|GSV|GLL|VTG|ZDA|GNS),/.test(line) || !checksumValid(line)) return;
-  if(!lastNmeaNoticeAt||Date.now()-lastNmeaNoticeAt>3000){lastNmeaNoticeAt=Date.now();self.postMessage({type:'nmea',at:lastNmeaNoticeAt});}
+  pendingNmeaCount++;
+  if(!lastNmeaNoticeAt||pendingNmeaCount>=2||Date.now()-lastNmeaNoticeAt>3000){lastNmeaNoticeAt=Date.now();self.postMessage({type:'nmea',at:lastNmeaNoticeAt,count:pendingNmeaCount});pendingNmeaCount=0;}
   const fields = line.replace(/\*[0-9A-F]{2}$/i, '').split(',');
   const type = String(fields[0] || '').slice(-3).toUpperCase();
 
@@ -158,7 +160,7 @@ async function readLoop(port, localGeneration) {
             lastDataNoticeAt = Date.now();
             self.postMessage({ type: 'data', at:lastDataAt });
           }
-          if (value?.byteLength) { recentErrors=0; windowStart=Date.now(); }
+          // Garbage bytes must not reset the framing-error counter.
           lineBuffer += decoder.decode(value, { stream: true });
           const lines = lineBuffer.split(/\r\n|\n|\r/);
           lineBuffer = (lines.pop() || '').slice(-4096);
@@ -173,7 +175,7 @@ async function readLoop(port, localGeneration) {
         recentErrors++;
         if(recentErrors===3 || recentErrors===8){
           self.postMessage({ type:'read_warning', code:'SERIAL_FRAMING',
-            message:'GPS serial framing errors detected. Pathfinder is recovering the data stream automatically. If this continues, match the receiver baud rate (4800, 9600, 38400 or 115200) in GPS settings.' });
+            message:'GPS serial framing errors detected; checking the saved receiver.' });
         }
         // Avoid hammering a damaged or mismatched serial stream.
         await new Promise(resolve=>setTimeout(resolve,Math.min(2000,150*recentErrors)));
@@ -214,7 +216,7 @@ async function startPort({ baudRate = 9600, selector = {} } = {}) {
     try {
       await port.open({ baudRate: baud, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' });
       activePort = port;
-      lastDataAt=0;lastDataNoticeAt=0;lastNmeaNoticeAt=0;
+      lastDataAt=0;lastDataNoticeAt=0;lastNmeaNoticeAt=0;pendingNmeaCount=0;
       const localGeneration = ++generation;
       self.postMessage({ type: 'status', connected: true, portGranted: true, baudRate: baud, error: '', backgroundReader: true });
       void readLoop(port, localGeneration);

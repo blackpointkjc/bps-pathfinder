@@ -57,6 +57,41 @@ let baudSearch = false;
 let baudSearchAttempts = 0;
 let baudSearchTimer = null;
 let baudSearchReady = false;
+let baudSearchGeneration=0;
+let autoBaudTimer=null;
+let nextAutoBaudAt=0;
+let lastFramingAt=0;
+let nmeaCount=0;
+let scanResolve=null;
+let scanPort=null;
+const BAUD_SAMPLE_MS=12000;
+const AUTO_BAUD_COOLDOWN_MS=600000;
+export function shouldAutoDetectBaud({connected,connectedAt,lastNmeaAt,lastDataAt,lastFramingAt,now=Date.now(),nextAllowedAt=0,visible=true,graceUntil=0}){
+ if(!connected||!visible||now<nextAllowedAt||now<graceUntil||!connectedAt||now-connectedAt<12000)return false;
+ if(lastNmeaAt&&now-lastNmeaAt<30000)return false;
+ return Boolean((lastFramingAt&&now-lastFramingAt<60000)||(lastDataAt&&now-lastDataAt<15000));
+}
+function scheduleAutoBaud(ms=12000){
+ if(autoBaudTimer||baudSearch||manualDisconnect||suspended||gpsPreferredSource()==='device')return;
+ autoBaudTimer=setTimeout(()=>{
+  autoBaudTimer=null;
+  if(baudSearch||manualDisconnect||suspended)return;
+  if(connectPromise){scheduleAutoBaud(2000);return;}
+  if(shouldAutoDetectBaud({connected:state.connected,connectedAt:Date.parse(state.connectedAt)||0,lastNmeaAt:Date.parse(state.lastNmeaAt)||0,lastDataAt:lastSerialDataAt,lastFramingAt,nextAllowedAt:nextAutoBaudAt,visible:typeof document==='undefined'||document.visibilityState==='visible',graceUntil:resumeGraceUntil})){
+   void detectExternalGpsBaud({automatic:true}).catch(()=>{});
+  }
+ },ms);
+}
+function cancelBaudSearch(){
+ baudSearchGeneration++;baudSearch=false;baudSearchReady=false;
+ clearTimeout(baudSearchTimer);clearTimeout(autoBaudTimer);autoBaudTimer=null;
+ scanResolve?.(false);scanResolve=null;scanPort=null;
+}
+function recordFraming(){
+ lastFramingAt=Date.now();
+ emit({serialFramingErrors:(state.serialFramingErrors||0)+1,error:'Serial framing errors: checking the approved GPS receiver baud rate.'});
+ scheduleAutoBaud(1000);
+}
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -95,6 +130,8 @@ let state = {
   lastFixAt: null,
   lastDataAt: null,
   lastNmeaAt: null,
+  verifiedBaudRate: null,
+  serialFramingErrors:0,
   satellites: null,
   hdop: null,
   backgroundReader: false,
@@ -267,14 +304,15 @@ function ensureSerialWorker() {
     if (data.type === 'data') {
       lastSerialDataAt = Math.max(lastSerialDataAt,Number(data.at)||Date.now());
       if (!state.lastDataAt || Date.now() - Date.parse(state.lastDataAt) > 4000) emit({ lastDataAt: new Date(lastSerialDataAt).toISOString() });
+      if(!state.lastNmeaAt)scheduleAutoBaud();
       return;
     }
     if (data.type === 'nmea') {
-      noteNmea(Number(data.at) || Date.now());
+      noteNmea(Number(data.at) || Date.now(),Number(data.count)||1);
       return;
     }
     if (data.type === 'read_warning' && data.code === 'SERIAL_FRAMING') {
-      emit({ connected:true, connecting:false, error:String(data.message||'GPS serial data is being recovered.') });
+      recordFraming();
       return;
     }
     if (data.type === 'fix' && data.fix) {
@@ -380,9 +418,9 @@ async function startWorkerPort({ baudRate = storedBaud(), selector = {} } = {}) 
   const worker = ensureSerialWorker();
   if (!worker) throw new Error('Background Web Serial is unavailable.');
   const baud = [4800, 9600, 38400, 115200].includes(Number(baudRate)) ? Number(baudRate) : DEFAULT_BAUD;
-  rememberBaud(baud);
+  nmeaCount=0;lastFramingAt=0;
   rememberSelector(selector);
-  emit({ connecting: true, error: '', lastFixAt: null, lastDataAt: null, lastNmeaAt: null, satellites: null, hdop: null, baudRate: baud, portGranted: true, backgroundReader: true, activeSelector: selector, lockedToAntenna: antennaLockEnabled(), lockedSelector: storedSelector() });
+  emit({ connecting: true, error: '', verifiedBaudRate:null,serialFramingErrors:0,lastFixAt: null, lastDataAt: null, lastNmeaAt: null, satellites: null, hdop: null, baudRate: baud, portGranted: true, backgroundReader: true, activeSelector: selector, lockedToAntenna: antennaLockEnabled(), lockedSelector: storedSelector() });
   if (pendingWorkerStart) {
     window.clearTimeout(pendingWorkerStart.timeoutId);
     pendingWorkerStart.reject(new Error('External GPS connection restarted.'));
@@ -515,9 +553,8 @@ async function readLoop(port, generation) {
           if (done) break;
           if (value?.byteLength) {
             lastSerialDataAt = Date.now();
-            recentErrors=0;
-            windowStart=Date.now();
-            if (!state.lastDataAt || lastSerialDataAt - Date.parse(state.lastDataAt) > 4000) emit({ lastDataAt: new Date().toISOString(), error:'' });
+            if(!state.lastNmeaAt)scheduleAutoBaud();
+            if (!state.lastDataAt || lastSerialDataAt - Date.parse(state.lastDataAt) > 4000) emit({ lastDataAt: new Date().toISOString() });
           }
           lineBuffer += decoder.decode(value, { stream: true });
           const lines = lineBuffer.split(/\r\n|\n|\r/);
@@ -532,7 +569,7 @@ async function readLoop(port, generation) {
         if(now-windowStart>30000){recentErrors=0;windowStart=now;}
         recentErrors++;
         if(recentErrors===3 || recentErrors===8){
-          emit({ connected:true, error:'GPS framing errors detected; recovering the serial stream. If repeated, verify the antenna baud rate in GPS settings.' });
+          recordFraming();
         }
         await delay(Math.min(2000,150*recentErrors));
       } finally {
@@ -585,12 +622,12 @@ async function connectPort(port, baudRate) {
       if(manualDisconnect||suspended||Date.now()<handoffUntil){try{await port.close();}catch{}throw new Error('GPS connection cancelled.');}
       activePort = port;
       const generation = ++readGeneration;
-      rememberBaud(baud);
+      nmeaCount=0;lastFramingAt=0;
       const selector = portSelector(port);
       rememberSelector(selector);
       lastSerialDataAt = 0;
       nextAutomaticReconnectAt=0;consecutiveReconnectFailures=0;
-      emit({ connected: true, connectedAt: new Date().toISOString(), connecting: false, baudRate: baud, portGranted: true, lastDataAt: null, lastFixAt: null, lastNmeaAt: null, satellites: null, hdop: null, error: '', activeSelector: selector, lockedToAntenna: antennaLockEnabled(), lockedSelector: storedSelector() });
+      emit({ connected: true, connectedAt: new Date().toISOString(), connecting: false, baudRate: baud, portGranted: true, lastDataAt: null, lastFixAt: null, lastNmeaAt: null, verifiedBaudRate:null,serialFramingErrors:0,satellites: null, hdop: null, error: '', activeSelector: selector, lockedToAntenna: antennaLockEnabled(), lockedSelector: storedSelector() });
       void readLoop(port, generation);
       return state;
     } catch (error) {
@@ -636,7 +673,7 @@ function installSerialEvents() {
   serialEventsInstalled = true;
   if(typeof window!=='undefined'){
     window.addEventListener('pagehide',()=>{
-      suspended=true;clearTimeout(reconnectTimer);
+      suspended=true;cancelBaudSearch();clearTimeout(reconnectTimer);
       retireWorker(serialWorker);
       void closeCurrentPort().finally(releaseGpsOwnership);
       emit({connected:false,connecting:false,connectedAt:null,backgroundReader:false});
@@ -721,7 +758,7 @@ export async function startExternalGpsAutoReconnect({ recoverStale = false } = {
     else{lastWorkerProbeAt=0;workerProbeResult=null;}
   }
   if(!serialStreamStalled){lastWorkerProbeAt=0;workerProbeResult=null;}
-  if (state.connected && !serialStreamStalled) return getExternalGpsStatus();
+  if (state.connected && !serialStreamStalled) {if(!state.lastNmeaAt||lastFramingAt> (Date.parse(state.lastNmeaAt)||0))scheduleAutoBaud(1000);return getExternalGpsStatus();}
   if (Date.now() < nextAutomaticReconnectAt){if(!state.connected)queueReconnect(nextAutomaticReconnectAt-Date.now());return getExternalGpsStatus();}
   // Gate all automatic retries, including concurrent watchdogs on navigation,
   // login and time clock. Real transport failures use bounded exponential backoff.
@@ -811,56 +848,77 @@ export async function startExternalGpsAutoReconnect({ recoverStale = false } = {
   return connectPromise;
 }
 
-function noteNmea(at) {
-  if (!state.lastNmeaAt || at - Date.parse(state.lastNmeaAt) > 3000) {
-    emit({lastNmeaAt:new Date(at).toISOString(),error:''});
-  }
-  if (baudSearch && baudSearchReady) {
-    baudSearch=false;
-    clearTimeout(baudSearchTimer);
+function noteNmea(at,count=1) {
+  if(!state.connected||!Number.isFinite(at)||at<(Date.parse(state.connectedAt)||0))return;
+  nmeaCount+=count;
+  const verified=nmeaCount>=2;
+  if(verified){
     rememberBaud(state.baudRate);
-    emit({detectingBaud:false});
+    lastFramingAt=0;
+    if(autoBaudTimer){clearTimeout(autoBaudTimer);autoBaudTimer=null;}
   }
+  if(!state.lastNmeaAt||at-Date.parse(state.lastNmeaAt)>3000||verified&&state.verifiedBaudRate!==state.baudRate){
+    emit({lastNmeaAt:new Date(at).toISOString(),...(verified?{verifiedBaudRate:state.baudRate,error:''}:{})});
+  }
+  if(verified&&baudSearch&&baudSearchReady)scanResolve?.(true);
 }
-
-export async function detectExternalGpsBaud() {
-  if (baudSearch || connectPromise) return getExternalGpsStatus();
-  baudSearch=true;
-  baudSearchAttempts=0;
-  emit({detectingBaud:true});
-  const initial=state.baudRate || storedBaud();
+export async function detectExternalGpsBaud({automatic=false}={}) {
+  if(baudSearchPromise)return baudSearchPromise;
+  if(connectPromise)await connectPromise.catch(()=>null);
+  if(baudSearchPromise)return baudSearchPromise;
+  if(manualDisconnect||suspended||gpsPreferredSource()==='device')return getExternalGpsStatus();
+  const previous=storedBaud(),initial=state.baudRate||previous;
+  const remembered=storedSelector();
+  const ports=await navigator.serial.getPorts().catch(()=>[]);
+  const matches=remembered?ports.filter(p=>selectorMatches(p,remembered)):[];
+  const approved=activePort&&ports.includes(activePort)?activePort:matches.length===1?matches[0]:!remembered&&ports.length===1?ports[0]:null;
+  if(!approved){emit({detectingBaud:false,error:'Cannot identify a unique approved GPS receiver. Select the correct COM receiver in GPS settings.'});return getExternalGpsStatus();}
+  if(baudSearchPromise)return baudSearchPromise;
+  const generation=++baudSearchGeneration;
+  const current=()=>generation===baudSearchGeneration&&!manualDisconnect&&!suspended&&Date.now()>=handoffUntil;
+  baudSearch=true;scanPort=approved;clearTimeout(reconnectTimer);clearTimeout(autoBaudTimer);autoBaudTimer=null;
+  nextAutoBaudAt=Date.now()+AUTO_BAUD_COOLDOWN_MS;
   const rates=[initial,...GPS_BAUD_RATES.filter(rate=>rate!==initial)];
-  const attempt=async()=>{
-    if (!baudSearch || manualDisconnect || suspended) {
-      baudSearch=false;emit({detectingBaud:false});return;
-    }
-    if (baudSearchAttempts>=rates.length) {
-      baudSearch=false;
-      emit({detectingBaud:false,error:'No recognizable NMEA GPS messages at any supported baud rate. Verify receiver output, USB serial driver, and selected COM port.'});
-      return;
-    }
-    const rate=rates[baudSearchAttempts++];
-    baudSearchReady=false;
-    try {
-      await requestExternalGpsConnection({baudRate:rate, preserveDetection:true});
-      if (baudSearch) {
-        baudSearchReady=true;
-        if(state.lastNmeaAt && Date.parse(state.lastNmeaAt)>=Date.parse(state.connectedAt)){noteNmea(Date.parse(state.lastNmeaAt));return;}
-        emit({detectingBaud:true,error:'Testing '+rate+' baud for GPS messages…'});
-        baudSearchTimer=setTimeout(attempt,8000);
+  const run=async()=>{
+    let lastError='';
+    try{
+      for(const rate of rates){
+        if(!current())return getExternalGpsStatus();
+        baudSearchReady=false;nmeaCount=0;
+        emit({detectingBaud:true,verifiedBaudRate:null,error:'Testing '+rate+' baud for recognizable GPS messages…'});
+        try{
+          await requestExternalGpsConnection({baudRate:rate,preserveDetection:true,approvedPort:approved});
+          if(!current())return getExternalGpsStatus();
+          baudSearchReady=true;
+          const valid=nmeaCount>=2||await new Promise(resolve=>{
+            scanResolve=value=>{clearTimeout(baudSearchTimer);scanResolve=null;resolve(value);};
+            baudSearchTimer=setTimeout(()=>scanResolve?.(false),BAUD_SAMPLE_MS);
+          });
+          if(!current())return getExternalGpsStatus();
+          if(valid){
+            rememberBaud(rate);
+            emit({detectingBaud:false,verifiedBaudRate:rate,error:''});
+            return getExternalGpsStatus();
+          }
+        }catch(error){lastError=String(error?.message||error);}
       }
-    } catch(error) {
-      baudSearch=false;emit({detectingBaud:false,error:error?.message||'Unable to test receiver.'});
+      // Never save a failed candidate. Restore the previous setting rather
+      // than leaving the receiver at the last tested baud.
+      if(current()){
+        try{await requestExternalGpsConnection({baudRate:previous,preserveDetection:true,approvedPort:approved});}catch(error){lastError=String(error?.message||error);}
+        if(current())emit({detectingBaud:false,error:'No recognizable NMEA messages at the supported baud rates. Restored '+previous+' baud. Verify the selected COM receiver, NMEA output and Windows serial driver.'+(lastError?' '+lastError:'')});
+      }
+      return getExternalGpsStatus();
+    }finally{
+      if(generation===baudSearchGeneration){baudSearch=false;baudSearchReady=false;scanPort=null;scanResolve=null;clearTimeout(baudSearchTimer);emit({detectingBaud:false});if(!state.connected)queueReconnect(1000);}
     }
   };
-  // First request starts directly in the user gesture, preserving browser authorization.
-  manualDisconnect=false;
-  await attempt();
-  return getExternalGpsStatus();
+  baudSearchPromise=run().finally(()=>{baudSearchPromise=null;});
+  return baudSearchPromise;
 }
 
-export async function requestExternalGpsConnection({ baudRate = storedBaud(), preserveDetection = false, selectNewPort = false } = {}) {
-  if(!preserveDetection){baudSearch=false;clearTimeout(baudSearchTimer);emit({detectingBaud:false});}
+export async function requestExternalGpsConnection({ baudRate = storedBaud(), preserveDetection = false, selectNewPort = false, approvedPort = null } = {}) {
+  if(!preserveDetection){cancelBaudSearch();emit({detectingBaud:false});}
   if (!serialApiAvailable()) {
     throw new Error('Direct USB/serial GPS is not available in this browser. Use Windows Location Services or Pathfinder Desktop.');
   }
@@ -884,7 +942,7 @@ export async function requestExternalGpsConnection({ baudRate = storedBaud(), pr
   // On initial approval, open the native permission chooser immediately in
   // the user's click; awaiting getPorts first could lose Chromium activation.
   const firstPermission = !saved && !state.portGranted;
-  const selectPort = (firstPermission || selectNewPort) ? navigator.serial.requestPort() : (async () => {
+  const selectPort = approvedPort ? Promise.resolve(approvedPort) : (firstPermission || selectNewPort) ? navigator.serial.requestPort() : (async () => {
     const authorized = await navigator.serial.getPorts().catch(() => []);
     const matching = saved ? authorized.filter(port => selectorMatches(port, saved)) : [];
     const reuse = activePort && authorized.includes(activePort) ? activePort
@@ -985,7 +1043,7 @@ export function unlockExternalGpsAntenna() {
 }
 
 export async function disconnectExternalGps() {
-  baudSearch=false;clearTimeout(baudSearchTimer);emit({detectingBaud:false});
+  cancelBaudSearch();emit({detectingBaud:false});
   manualDisconnect = true;
   clearTimeout(reconnectTimer);
   rememberGpsSource('device');
