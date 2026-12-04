@@ -61,7 +61,7 @@ export default function OtherUnitsLayer({ units=[], currentUserId, onUnitClick, 
       .filter(unit => unit.live_location_hidden !== true)
       .filter(unit => unit.session_active === true || unit.presence_online === true || unit.map_visible === true)
       .map(unit => {
-        const valid = (lat, lng) => Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && !(Number(lat) === 0 && Number(lng) === 0);
+        const valid = (lat, lng) => lat!=null&&lng!=null&&String(lat).trim()!==''&&String(lng).trim()!==''&&Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && !(Number(lat) === 0 && Number(lng) === 0);
         // The officer's marker must follow the most recent device reading. A
         // precise fix from 30 minutes ago is not "where they are now" if a newer
         // (even coarse) fix exists — show the newest coordinate and let the
@@ -96,7 +96,8 @@ export default function OtherUnitsLayer({ units=[], currentUserId, onUnitClick, 
 
     const groups=groupMapUnits([...unitsToShow,...(selfUnit?[selfUnit]:[])]);
     const markers=mapUnitPresentation(groups);
-    return <>
+    return (<>
+      {unitsToShow.filter(u=>u.location_state==='low_accuracy'&&u.display_accuracy).map(u=><Circle key={'accuracy:'+mapUnitKey(u)} center={[u.latitude,u.longitude]} radius={Math.max(25,u.display_accuracy)} pathOptions={{color:'#f59e0b',weight:1.5,fillOpacity:.08,dashArray:'6 6'}}/>)}
       {markers.map(entry=>{
         if(entry.kind==='group')return <Marker key={entry.id} position={[entry.latitude,entry.longitude]} title={entry.count+' nearby units'} icon={L.divIcon({
           className:'custom-marker patrol-vehicle-marker',
@@ -112,7 +113,7 @@ export default function OtherUnitsLayer({ units=[], currentUserId, onUnitClick, 
                 const displayedIcon=entry.offset?L.divIcon({...icon.options,iconAnchor:[36-entry.offset,23],popupAnchor:[entry.offset,-40]}):icon;
                 return (
                 <Fragment key={markerKey}>
-                {unit.location_state === 'low_accuracy' && unit.display_accuracy && <Circle center={[unit.latitude, unit.longitude]} radius={Math.max(25, unit.display_accuracy)} pathOptions={{ color:'#f59e0b', weight:1.5, fillOpacity:.08, dashArray:'6 6' }} />}
+
                 <Marker
                     key={markerKey}
                     position={[entry.latitude, entry.longitude]}
