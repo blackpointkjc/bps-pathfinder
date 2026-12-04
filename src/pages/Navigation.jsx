@@ -1772,6 +1772,8 @@ function NavigationWorkspace({embedded=false}={}) {
                       key={'tomtom-gps-'+tomTomRecoveryAttempt}
                       embedded allowBlankMapFallback tacticalCamera={!isNavigating?cadMapCamera:null}
                       currentLocation={isNavigating ? (navigationDisplayLocation || currentLocation) : currentLocation}
+                      selfUserId={currentUser?.id}
+                      selfOfficer={currentUser}
                       selfUnitNumber={currentUser?.unit_number || unitName}
                       selfStatus={unitStatus}
                       activeCalls={showActiveCalls ? displayedCalls : []}
