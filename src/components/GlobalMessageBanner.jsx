@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Bell, MessageCircle, Siren, Volume2, VolumeX, X } from 'lucide-react';
 import { base44, getBase44RequestHealth } from '@/api/base44Client';
 import { withRequestTimeout } from '@/lib/requestTimeout';
+import { readSharedActiveCalls } from '@/lib/activeDispatchCalls';
 import { createPageUrl } from '../utils';
 import { announceVoice, announceVoiceAsync, isVoiceEnabled, retryVoiceAnnouncement, setVoiceEnabled, setVoiceRuntimeConfig, stopVoice } from '@/utils/voiceAnnouncer';
 import { cleanIncident } from '@/utils/callUtils';
@@ -565,8 +566,8 @@ export default function GlobalMessageBanner({ user }) {
         // The verified live alert already grants visibility. Duty lookups only
         // control the optional on-post horn, never the spoken alert.
         if(options.recovery===true && user.email){
-          const prior=await base44.entities.PropertyAlertReceipt.filter({call_id:callKey,user_email:normalized(user.email)},'-dismissed_at',10).catch(()=>null);
-          if(!prior||prior.some(row=>String(row.property_id)===String(record.propertyId)))return;
+          const prior=await base44.entities.PropertyAlertReceipt.filter({user_email:normalized(user.email)},'-dismissed_at',100).catch(()=>null);
+          if(!prior||prior.some(row=>String(row.call_id)===callKey && String(row.property_id)===String(record.propertyId)))return;
         }
         if (allowAudio && !announcedPropertySpeech.current.has(propertyEventKey)) {
           const settings = audioSettings.current;
@@ -638,9 +639,10 @@ export default function GlobalMessageBanner({ user }) {
         return;
       }
 
-      const call = record.callId
+      const sharedCall = readSharedActiveCalls().find(call => String(call.id)===String(record.callId));
+      const call = sharedCall || (!options.recovery && record.callId
         ? await base44.entities.DispatchCall.get(record.callId).catch(() => null)
-        : null;
+        : null);
       // Property-call speech is allowlisted by an active Property Monitoring site.
       // Never announce an orphaned/stale alert or a call for a disabled property.
       const monitoredProperty = await activeMonitoredPropertyForAlert(record);
@@ -657,14 +659,12 @@ export default function GlobalMessageBanner({ user }) {
       const summary = propertyCallSummary(record, call);
       const propertyEventKey = `property-alert:${record.id}:created`;
       const email = normalized(user.email);
-      const priorAcknowledgements = email
-        ? await Promise.all([
-            base44.entities.PropertyAlertReceipt.filter({ event_key: propertyEventKey, user_email: email }, '-dismissed_at', 1).catch(() => []),
-            // Backward compatibility for receipts created before the canonical
-            // call+status event key was introduced.
-            base44.entities.PropertyAlertReceipt.filter({ call_id: callKey, user_email: email }, '-dismissed_at', 1).catch(() => []),
-          ]).then(results => results.flat())
+      const receipts = email
+        ? await base44.entities.PropertyAlertReceipt.filter({user_email:email}, '-dismissed_at', 100).catch(() => null)
         : [];
+      if (!receipts) return;
+      const priorAcknowledgements = receipts.filter(row => row.event_key===propertyEventKey
+        || String(row.call_id)===callKey && String(row.property_id)===String(record.propertyId));
       if (priorAcknowledgements?.length) {
         announcedPropertyCallStatuses.current.set(callKey, currentStatus);
         knownIds.current.add(key);

@@ -24,7 +24,8 @@ import {
   Home, Mail, MessageCircle, Package, Radio, Search, Settings, Shield, ShieldCheck,
   Siren, Trash2, UserCheck, UserX, Users, Wrench, X, RotateCw
 } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
+import { base44, getBase44RequestHealth } from '@/api/base44Client';
+import { readSharedActiveCalls } from '@/lib/activeDispatchCalls';
 import { useAuth } from '@/lib/AuthContext';
 import { createPageUrl } from './utils';
 import { stopAllAlerts } from '@/utils/alertUtils';
@@ -1157,7 +1158,17 @@ export default function Layout({ children, currentPageName }) {
   useEffect(() => {
     if (!user?.id || !user?.email) return;
     let active = true;
+    let unreadTimer;
+    let unreadPending=false;
+    let unreadDirty=false;
     const refreshUnreadFromServer = async () => {
+      if (!active || unreadPending || document.visibilityState==='hidden' || !navigator.onLine) return;
+      if (getBase44RequestHealth().rateLimitedUntil) {
+        scheduleUnreadRefresh();
+        return;
+      }
+      unreadPending=true;
+      unreadDirty=false;
       try {
         const [announcements, receipts] = await Promise.all([
           base44.entities.Announcement.list('-created_date', 100),
@@ -1184,15 +1195,25 @@ export default function Layout({ children, currentPageName }) {
           localStorage.setItem(unreadStorageKey, JSON.stringify(next));
           return next;
         });
-      } catch {}
+      } catch {} finally {
+        unreadPending=false;
+        if (unreadDirty && active) scheduleUnreadRefresh();
+      }
     };
-    refreshUnreadFromServer();
-    const interval = setInterval(refreshUnreadFromServer, 300000);
-    window.addEventListener('bps-unread-refresh', refreshUnreadFromServer);
+    const scheduleUnreadRefresh = () => {
+      unreadDirty=true;
+      if (unreadTimer || unreadPending || document.visibilityState==='hidden') return;
+      const retryAt=Date.parse(getBase44RequestHealth().rateLimitedUntil || '') || 0;
+      unreadTimer=setTimeout(()=>{unreadTimer=undefined;void refreshUnreadFromServer();},Math.max(2500,retryAt-Date.now()+250));
+    };
+    scheduleUnreadRefresh();
+    const interval = setInterval(scheduleUnreadRefresh, 300000);
+    window.addEventListener('bps-unread-refresh', scheduleUnreadRefresh);
     return () => {
       active = false;
+      clearTimeout(unreadTimer);
       clearInterval(interval);
-      window.removeEventListener('bps-unread-refresh', refreshUnreadFromServer);
+      window.removeEventListener('bps-unread-refresh', scheduleUnreadRefresh);
     };
   }, [user?.id, user?.email, user?.created_date, unreadStorageKey]);
 
@@ -1276,7 +1297,7 @@ export default function Layout({ children, currentPageName }) {
     let monitorInFlight = false;
     let rateLimitBackoffUntil = 0;
     let queuedRealtimeAlert = null;
-    const cache = { receipts:[], calls:[], locations:[], receiptsAt:0, callsAt:0, locationsAt:0 };
+    const cache = { receipts:[], locations:[], receiptsAt:0, locationsAt:0 };
     const cachedRead = async (kind,ttl,read) => {
       if (Date.now()-cache[`${kind}At`]<ttl) return cache[kind];
       const rows=await read();
@@ -1285,15 +1306,20 @@ export default function Layout({ children, currentPageName }) {
     };
     const monitor = async (incomingAlert=null) => {
       if (cancelled || document.visibilityState !== 'visible' || Date.now()<rateLimitBackoffUntil) return;
+      if (!incomingAlert && getBase44RequestHealth().rateLimitedUntil) return;
       if (monitorInFlight) { if(incomingAlert?.id)queuedRealtimeAlert=incomingAlert; return; }
       monitorInFlight = true;
       try {
         // Fresh entity events bypass the PropertyAlert list entirely. Context
         // reads are cached rather than multiplied on every 10-second timer.
-        const [alerts, receipts, calls, locations] = await Promise.all([
-          incomingAlert?.id ? Promise.resolve([incomingAlert]) : base44.entities.PropertyAlert.list('-created_date', 50),
+        const alerts = incomingAlert?.id ? [incomingAlert] : await base44.entities.PropertyAlert.list('-created_date', 50);
+        if (!alerts.some(alert => propertyAlertWasTimely(alert) && Date.now()-parseCadUtcTime(alert.created_date) <= 180000)) {
+          if (!cancelled) {setPropertyAlert(null);setPropertyAlertSilenced(false);}
+          return;
+        }
+        const calls = readSharedActiveCalls();
+        const [receipts, locations] = await Promise.all([
           incomingAlert?.id ? Promise.resolve(cache.receipts) : cachedRead('receipts',60_000,()=>user?.email ? base44.entities.PropertyAlertReceipt.filter({user_email:String(user.email).trim().toLowerCase()},'-dismissed_at',100) : Promise.resolve([])),
-          incomingAlert?.id ? Promise.resolve(cache.calls) : cachedRead('calls',30_000,()=>base44.entities.DispatchCall.list('-created_date',80)),
           incomingAlert?.id ? Promise.resolve(cache.locations) : cachedRead('locations',5*60_000,()=>base44.entities.Location.list('site_name',100)),
         ]);
         const dismissedPairs = new Set((receipts || []).map(item => `${item.call_id}:${item.property_id}`));
@@ -1347,7 +1373,8 @@ export default function Layout({ children, currentPageName }) {
         // Resolve just the missing record, not another full database scan.
         if (!location || (!linkedCall && !incomingAlert?.id)) {
           const [freshCall,freshLocation]=await Promise.all([
-            linkedCall || incomingAlert?.id ? Promise.resolve(linkedCall) : base44.entities.DispatchCall.get(record.callId).catch(()=>null),
+            linkedCall || incomingAlert?.id || getBase44RequestHealth().rateLimitedUntil
+              ? Promise.resolve(linkedCall) : base44.entities.DispatchCall.get(record.callId).catch(()=>null),
             location ? Promise.resolve(location) : base44.entities.Location.get(record.propertyId).catch(()=>null),
           ]);
           linkedCall=freshCall||linkedCall;location=freshLocation||location;

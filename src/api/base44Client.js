@@ -40,7 +40,8 @@ const readCacheTtl = meta => {
   if (meta?.kind === 'entity' && ['MicrosoftTeamsIdentity','OutlookMailboxLink'].includes(meta?.name)) return 30 * 60_000;
   if (meta?.kind === 'entity' && meta?.name === 'User') return 5 * 60_000;
   if (meta?.kind === 'entity' && ['Location','Division'].includes(meta?.name)) return 30 * 60_000;
-  if (meta?.kind === 'entity' && meta?.name === 'PropertyAlert') return 10_000;
+  if (meta?.kind === 'entity' && meta?.name === 'PropertyAlert') return 25_000;
+  if (meta?.kind === 'entity' && ['PropertyAlertReceipt','AnnouncementReceipt','Announcement'].includes(meta.name)) return 60_000;
   if (meta?.kind === 'entity' && meta?.name === 'DispatchCall') return 3_000;
   if (meta?.kind === 'entity' && meta?.name === 'TimeEntry') return 20_000;
   if (meta?.kind === 'entity' && ['Vehicle','PlannedShift','JobDutyRule','QRCheckpoint'].includes(meta?.name)) return 5 * 60_000;
