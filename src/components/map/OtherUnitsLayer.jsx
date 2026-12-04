@@ -61,16 +61,16 @@ export default function OtherUnitsLayer({ units=[], currentUserId, onUnitClick, 
       .filter(unit => unit.live_location_hidden !== true)
       .filter(unit => unit.session_active === true || unit.presence_online === true || unit.map_visible === true)
       .map(unit => {
-        const valid = (lat, lng) => lat!=null&&lng!=null&&String(lat).trim()!==''&&String(lng).trim()!==''&&Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && !(Number(lat) === 0 && Number(lng) === 0);
+        const valid = (lat, lng) => lat!=null&&lng!=null&&String(lat).trim()!==''&&String(lng).trim()!==''&&Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && Math.abs(Number(lat))<=90 && Math.abs(Number(lng))<=180 && !(Number(lat) === 0 && Number(lng) === 0);
         // The officer's marker must follow the most recent device reading. A
         // precise fix from 30 minutes ago is not "where they are now" if a newer
         // (even coarse) fix exists — show the newest coordinate and let the
         // accuracy circle communicate the uncertainty.
         const now = Date.now();
         const candidates = [
-            { lat: Number(unit.latitude), lng: Number(unit.longitude), acc: Number(unit.accuracy), ts: toLocTs(unit.gps_updated_at), state: 'live', source: unit.gps_source || 'browser_geolocation' },
-            { lat: Number(unit.coarse_latitude), lng: Number(unit.coarse_longitude), acc: Number(unit.coarse_accuracy), ts: toLocTs(unit.coarse_gps_updated_at), state: 'low_accuracy', source: unit.gps_source || 'browser_geolocation' },
-            { lat: Number(unit.last_known_latitude), lng: Number(unit.last_known_longitude), acc: Number(unit.last_known_accuracy), ts: toLocTs(unit.last_gps_updated_at), state: 'last_known', source: unit.last_known_gps_source || unit.gps_source || '' },
+            { lat: unit.latitude, lng: unit.longitude, acc: Number(unit.accuracy), ts: toLocTs(unit.gps_updated_at), state: 'live', source: unit.gps_source || 'browser_geolocation' },
+            { lat: unit.coarse_latitude, lng: unit.coarse_longitude, acc: Number(unit.coarse_accuracy), ts: toLocTs(unit.coarse_gps_updated_at), state: 'low_accuracy', source: unit.gps_source || 'browser_geolocation' },
+            { lat: unit.last_known_latitude, lng: unit.last_known_longitude, acc: Number(unit.last_known_accuracy), ts: toLocTs(unit.last_gps_updated_at), state: 'last_known', source: unit.last_known_gps_source || unit.gps_source || '' },
         ].filter(c => valid(c.lat, c.lng))
           .filter(c => c.state === 'last_known' || (Number.isFinite(c.acc) && c.acc <= MAX_USABLE_GPS_ACCURACY_METERS));
         if (!candidates.length) return null;
@@ -84,8 +84,8 @@ export default function OtherUnitsLayer({ units=[], currentUserId, onUnitClick, 
         else if (best.state === 'live' && Number.isFinite(best.acc) && best.acc > 100) locationState = 'low_accuracy';
         return {
             ...unit,
-            latitude: best.lat,
-            longitude: best.lng,
+            latitude: Number(best.lat),
+            longitude: Number(best.lng),
             location_state: locationState,
             display_accuracy: Number.isFinite(best.acc) ? best.acc : null,
             display_gps_timestamp: best.ts || null,
