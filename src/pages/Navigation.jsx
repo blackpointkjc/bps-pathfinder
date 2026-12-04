@@ -45,7 +45,7 @@ import {getCadReadFailure} from '@/lib/cadSourceHealth';
 import { persistOfficerStatus } from '@/lib/officerStatusService';
 import { lookupNavigationDestinations, lookupNavigationPoint } from '@/lib/navigationGeocoding';
 import { withRequestTimeout } from '@/lib/requestTimeout';
-import { detectExternalGpsBaud, getExternalGpsStatus, startExternalGpsAutoReconnect, requestExternalGpsConnection, subscribeExternalGpsStatus } from '@/lib/externalGpsService';
+import { detectExternalGpsBaud, getExternalGpsStatus, startExternalGpsAutoReconnect, subscribeExternalGpsStatus } from '@/lib/externalGpsService';
 import { getCurrentDirectoryUser } from '@/lib/appDirectory';
 
 const TomTomSdkMapPreview = lazy(() => import('@/components/map/TomTomSdkMapPreview'));

@@ -56,6 +56,7 @@ const GPS_BAUD_RATES = [9600, 4800, 38400, 115200];
 let baudSearch = false;
 let baudSearchAttempts = 0;
 let baudSearchTimer = null;
+let baudSearchReady = false;
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -618,7 +619,7 @@ function queueReconnect(delayMs=500,reset=false){
     if(connectPromise){try{await connectPromise;}catch{}}
     if(manualDisconnect||suspended||gpsPreferredSource()==='device')return;
     await startExternalGpsAutoReconnect({recoverStale:true}).catch(()=>null);
-    if(!state.connected&&(state.portGranted||storedSelector()||antennaLockEnabled())&&!manualDisconnect&&!suspended&&gpsPreferredSource()!=='device')queueReconnect(Math.max(1000,nextAutomaticReconnectAt-Date.now(),handoffUntil-Date.now()));
+    if(!baudSearch&&!state.connected&&(state.portGranted||storedSelector()||antennaLockEnabled())&&!manualDisconnect&&!suspended&&gpsPreferredSource()!=='device')queueReconnect(Math.max(1000,nextAutomaticReconnectAt-Date.now(),handoffUntil-Date.now()));
   },Math.max(100,delayMs));
 }
 async function yieldExternalGpsOwnership(){
@@ -814,7 +815,7 @@ function noteNmea(at) {
   if (!state.lastNmeaAt || at - Date.parse(state.lastNmeaAt) > 3000) {
     emit({lastNmeaAt:new Date(at).toISOString(),error:''});
   }
-  if (baudSearch) {
+  if (baudSearch && baudSearchReady) {
     baudSearch=false;
     clearTimeout(baudSearchTimer);
     rememberBaud(state.baudRate);
@@ -839,9 +840,12 @@ export async function detectExternalGpsBaud() {
       return;
     }
     const rate=rates[baudSearchAttempts++];
+    baudSearchReady=false;
     try {
       await requestExternalGpsConnection({baudRate:rate, preserveDetection:true});
       if (baudSearch) {
+        baudSearchReady=true;
+        if(state.lastNmeaAt && Date.parse(state.lastNmeaAt)>=Date.parse(state.connectedAt)){noteNmea(Date.parse(state.lastNmeaAt));return;}
         emit({detectingBaud:true,error:'Testing '+rate+' baud for GPS messages…'});
         baudSearchTimer=setTimeout(attempt,8000);
       }
@@ -876,7 +880,6 @@ export async function requestExternalGpsConnection({ baudRate = storedBaud(), pr
   // Try the exact in-memory port first, then the unique saved USB identity.
   // Never silently substitute a different COM port when multiple ports share
   // identical USB vendor/product IDs (Windows serial adapters often do).
-  if(selectNewPort)unlockExternalGpsAntenna();
   const saved = storedSelector();
   // On initial approval, open the native permission chooser immediately in
   // the user's click; awaiting getPorts first could lose Chromium activation.
@@ -901,7 +904,7 @@ export async function requestExternalGpsConnection({ baudRate = storedBaud(), pr
     .then(async port => {
       const selector = portSelector(port);
       const lockedSelector = storedSelector();
-      if (antennaLockEnabled() && lockedSelector && !selectorMatches(port, lockedSelector)) {
+      if (!selectNewPort && antennaLockEnabled() && lockedSelector && !selectorMatches(port, lockedSelector)) {
         throw new Error('This computer is locked to a different GPS antenna. Unlock the saved antenna before changing receivers.');
       }
 
