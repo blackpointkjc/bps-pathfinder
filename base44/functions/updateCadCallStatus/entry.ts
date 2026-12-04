@@ -101,7 +101,7 @@ Deno.serve(async (req) => {
       triggering_action: 'updateCadCallStatus',
       audio_enabled: Boolean(wordingByStatus[newStatus]) && globalAudioEnabled && (!enabledTypes.length || enabledTypes.includes(eventByStatus[newStatus])),
       sensitive: false,
-    });
+    }).catch((error:any)=>console.warn('Call status log delayed',error?.message));
 
     return Response.json({ success: true, status: newStatus, updated_at: now });
   } catch (error: any) {

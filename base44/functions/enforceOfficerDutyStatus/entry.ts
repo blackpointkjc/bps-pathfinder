@@ -1,3 +1,4 @@
+import {releaseClosedCall,isClosedCall} from './releaseClosedCall.ts';
 import {isScheduledPlatformJob} from './scheduledPlatformJob.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { reconcileAbsences } from './absenceLifecycle.ts';
@@ -153,6 +154,15 @@ Deno.serve(async (req) => {
     // Server health sweep retires only stale browser presence. It never changes
     // CAD duty status. Open TimeEntry remains authoritative until Clock Out.
     const activeSessions = await base44.asServiceRole.entities.ActiveOfficer.list('-last_update', 2000).catch(() => []);
+    const referenced=[...new Set((activeSessions||[]).filter((s:any)=>s.current_call_id&&s.session_active!==false).map((s:any)=>String(s.current_call_id)))];
+    let closedPointersRepaired=0;
+    if(referenced.length){
+      const known=await base44.asServiceRole.entities.DispatchCall.filter({id:{$in:referenced}},'-updated_date',referenced.length);
+      for(const call of known||[])if(isClosedCall(call)){
+        try{await releaseClosedCall(base44.asServiceRole.entities,call);closedPointersRepaired++;}
+        catch(error:any){console.warn('Closed call release retry pending',call.id,error?.message);}
+      }
+    }
     const staleCutoff = Date.now() - STALE_SESSION_LIMIT_MS;
     const stampNow = new Date().toISOString();
     let retired = 0;
@@ -174,6 +184,7 @@ Deno.serve(async (req) => {
       checked: (activeSessions || []).length,
       forced_out_of_service: [],
       stale_sessions_retired: retired,
+      closed_pointers_repaired:closedPointersRepaired,
       absence,
     });
   } catch (error: any) {

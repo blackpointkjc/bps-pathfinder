@@ -1,3 +1,4 @@
+import { releaseClosedCall } from './releaseClosedCall.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { isOutOfOffice } from './absencePolicy.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk';
@@ -59,7 +60,7 @@ Deno.serve(async (req) => {
     const hasActiveAssignment=assignmentRows.some((row:any)=>!['cleared','cancelled','canceled'].includes(String(row.status||'').toLowerCase()));
     const assigned = Array.isArray(call.assigned_units) ? call.assigned_units : [];
     const assignedIds = assigned.map((id:any) => String(id));
-    if (!assignedIds.some((id:string)=>aliases.includes(id)) && !hasActiveAssignment ) {
+    if (!assignedIds.some((id:string)=>aliases.includes(id)) && !hasActiveAssignment && !(status==='Cleared'&&assignmentRows.length>0)) {
       return Response.json({ error: 'You must be assigned to this call before changing its status' }, { status: 403 });
     }
 
@@ -137,6 +138,7 @@ Deno.serve(async (req) => {
         }).catch(() => null);
       }
     }
+    const logTransition=async()=>{
     const eventType = status === 'Acknowledged' ? 'unit_acknowledged' : status === 'Enroute' ? 'unit_enroute' : status === 'On Scene' ? 'unit_on_scene' : 'unit_cleared';
     const wording = status === 'Acknowledged'
       ? `${officer} acknowledged the assignment. CAD number ${cadNumber}.`
@@ -164,7 +166,7 @@ Deno.serve(async (req) => {
       triggering_action: 'updateMyFieldCallStatus',
       audio_enabled: true,
       sensitive: false,
-    });
+    }).catch((error:any)=>console.warn('Call transition audit delayed',error?.message));
 
     await base44.asServiceRole.entities.CallNote.create({
       call_id,author_id:user.id,author_name:officer,
@@ -172,19 +174,21 @@ Deno.serve(async (req) => {
       note_type:status==='On Scene'?'arrival':status==='Cleared'?'clear':'update',
     }).catch((error:any)=>console.error('Unable to mirror unit action into shared notes',error?.message));
 
+    };
     if (status === 'Cleared') {
       // Move the officer directly to the next active queued assignment instead of
       // briefly marking them Available when another dispatched call is waiting.
-      const remainingGroups=await Promise.all([...new Set(aliases.filter(Boolean))].map(id=>base44.asServiceRole.entities.CallAssignment.filter({unit_id:id},'-assigned_at',300).catch(()=>[])));
+      const remainingGroups=await Promise.all([...new Set(aliases.filter(Boolean))].map(id=>base44.asServiceRole.entities.CallAssignment.filter({unit_id:id},'-assigned_at',300)));
       const remainingAssignments=[...new Map(remainingGroups.flat().map((a:any)=>[a.id,a])).values()];
       const activeRemaining = (remainingAssignments || []).filter((a: any) => String(a.call_id) !== String(call_id) && !['cleared','cancelled','canceled'].includes(String(a.status || '').toLowerCase()));
       const priorityWeight: Record<string, number> = { critical:0, high:1, medium:2, low:3 };
       const candidates: any[] = [];
-      await Promise.all([...new Map(activeRemaining.map((a:any)=>[a.call_id,a])).values()].map(async (assignment:any) => {
-        const queuedCall = await base44.asServiceRole.entities.DispatchCall.get(assignment.call_id).catch(() => null);
-        if (!queuedCall || queuedCall.manual_dismissed || ['cleared','cancelled','canceled','closed','resolved','completed'].includes(String(queuedCall.status || '').toLowerCase())) return;
-        candidates.push({ assignment, call:queuedCall });
-      }));
+      const assignmentMap=new Map(activeRemaining.map((a:any)=>[String(a.call_id),a]));
+      const candidateIds=[...assignmentMap.keys()];
+      for(let i=0;i<candidateIds.length;i+=100){
+        const queuedCalls=await base44.asServiceRole.entities.DispatchCall.filter({id:{$in:candidateIds.slice(i,i+100)}},'-updated_date',100);
+        for(const queuedCall of queuedCalls||[])if(!queuedCall.manual_dismissed&&!queuedCall.time_cleared&&!queuedCall.time_closed&&!['cleared','cancelled','canceled','closed','resolved','completed'].includes(String(queuedCall.status||'').toLowerCase()))candidates.push({assignment:assignmentMap.get(String(queuedCall.id)),call:queuedCall});
+      }
       candidates.sort((a,b) => {
         const p = (priorityWeight[String(a.call.priority || '').toLowerCase()] ?? 2) - (priorityWeight[String(b.call.priority || '').toLowerCase()] ?? 2);
         if (p) return p;
@@ -193,7 +197,9 @@ Deno.serve(async (req) => {
       const next = (otherCurrent?candidates.find(item=>String(item.call.id)===currentId):null)||candidates[0];
       const nextCad = next ? (next.call.agency_cad_number || next.call.bps_reference || next.call.call_id || next.call.id) : '';
       const preserveCurrent=otherCurrent&&String(next?.call?.id||'')===currentId;
-      const nextStatus = next ? (preserveCurrent?((ownedSessions||[]).find((s:any)=>s.session_active!==false)?.status||officerRecord.status||user.status||'Dispatched'):'Dispatched') : 'Available';
+      const latestUser=await base44.asServiceRole.entities.User.get(user.id);
+      const protectedStatus=['out of service','distress','emergency','dispatch'].includes(String(latestUser.status||'').toLowerCase())||latestUser.distress_active===true;
+      const nextStatus = protectedStatus?latestUser.status:next ? (preserveCurrent?((ownedSessions||[]).find((s:any)=>s.session_active!==false)?.status||officerRecord.status||user.status||'Dispatched'):'Dispatched') : 'Available';
       const nextInfo = next ? `${next.call.incident || 'Call for service'} · ${next.call.location || ''}`.slice(0, 500) : '';
       if(!preserveCurrent){
         await base44.asServiceRole.entities.User.update(user.id, { status: nextStatus, current_call_id: next?.call?.id || '', current_call_info: nextInfo, status_since: now, last_updated: now });
@@ -203,9 +209,12 @@ Deno.serve(async (req) => {
       if (next&&!preserveCurrent) {
         await base44.asServiceRole.entities.CallNote.create({ call_id:next.call.id, author_id:user.id, author_name:officer, note:`[QUEUE] Previous call cleared. This is now the officer's next active call (${nextCad}).`, note_type:'update' }).catch(()=>null);
       }
-      return Response.json({ success:true, status, call_cleared_at:callClearedAt, next_call_id:next?.call?.id || '', next_call_number:nextCad || '' });
+      if(callClearedAt)await releaseClosedCall(base44.asServiceRole.entities,{...call,status:'Cleared',time_cleared:callClearedAt});
+      await logTransition();
+      return Response.json({ success:true, status, officer_status:nextStatus, call_cleared_at:callClearedAt, next_call_id:next?.call?.id || '', next_call_number:nextCad || '' });
     }
 
+    await logTransition();
     return Response.json({ success: true, status });
   } catch (error: any) {
     console.error('updateMyFieldCallStatus failed', error);

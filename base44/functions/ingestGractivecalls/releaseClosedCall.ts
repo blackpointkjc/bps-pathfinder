@@ -1,5 +1,5 @@
 const lower = (value: unknown) => String(value || '').trim().toLowerCase();
-export const isClosedCall = (call: any) => !call || call.manual_dismissed === true || ['cleared','cancelled','canceled','closed','resolved','completed'].includes(lower(call.status));
+export const isClosedCall = (call: any) => !call || call.manual_dismissed === true || !!call.time_cleared || !!call.time_closed || ['cleared','cancelled','canceled','closed','resolved','completed'].includes(lower(call.status));
 
 // Update every duty-status mirror without modifying presence, GPS or clock records.
 // Re-running after a partial failure repairs the same terminal transition.
@@ -50,27 +50,31 @@ export async function releaseClosedCall(entities: any, call: any) {
       ...units.flatMap((u: any) => u.assigned_call_ids || []),
     ].filter(Boolean).map(String));
     // Also cover legacy calls that have assigned_units but no CallAssignment row.
-    const legacy = await entities.DispatchCall.filter({ assigned_units: { $in: aliases } }, '-updated_date', 1000);
+    const legacy = await entities.DispatchCall.filter({ assigned_units: { $in: aliases },status:{$nin:['Cleared','Cancelled','Canceled','Closed','Resolved','Completed']} }, '-updated_date', 1000);
     legacy.forEach((c: any) => candidateIds.add(String(c.id)));
     candidateIds.delete(callId);
     const remaining: any[] = [];
-    for (const id of candidateIds) {
-      const other = await entities.DispatchCall.get(id);
-      if (!isClosedCall(other)) remaining.push(other);
+    const candidateList=[...candidateIds];
+    for(let i=0;i<candidateList.length;i+=100){
+      const found=await entities.DispatchCall.filter({id:{$in:candidateList.slice(i,i+100)}},'-updated_date',100);
+      for(const other of found||[])if(!isClosedCall(other))remaining.push(other);
     }
-    const next = remaining[0];
     const current = await entities.User.get(user.id);
+    const currentId=String(current.current_call_id||sessions.find((s:any)=>s.session_active!==false)?.current_call_id||'');
+    const weight:Record<string,number>={critical:0,high:1,medium:2,low:3};
+    remaining.sort((a,b)=>(weight[lower(a.priority)]??2)-(weight[lower(b.priority)]??2)||Date.parse(a.time_received||a.created_date||'')-Date.parse(b.time_received||b.created_date||''));
+    const next = remaining.find(c=>String(c.id)===currentId)||remaining[0];
     const protectedStatus = ['out of service','distress','emergency','dispatch'].includes(lower(current.status)) || current.distress_active === true || sessions.some((s: any) => s.distress_active === true || ['distress','emergency'].includes(lower(s.status)));
     const distress = sessions.find((s: any) => ['distress','emergency'].includes(lower(s.status)));
-    const status = protectedStatus ? (distress?.status || current.status) : next ? (['dispatched','enroute','on scene','busy'].includes(lower(current.status)) ? current.status : 'Dispatched') : 'Available';
+    const status = protectedStatus ? (distress?.status || current.status) : next ? (String(next.id)===currentId && ['dispatched','enroute','on scene','busy'].includes(lower(current.status)) ? current.status : 'Dispatched') : 'Available';
     const patch = {
       status, current_call_id: next ? String(next.id) : '',
       current_call_info: next ? [next.incident || 'Call for service', next.location].filter(Boolean).join(' · ').slice(0,500) : '',
       last_updated: now, status_since: status === current.status ? current.status_since || now : now,
     };
     await entities.User.update(user.id, patch);
-    for (const unit of units) await entities.Unit.update(unit.id, { ...patch, assigned_call_ids: remaining.map(c => String(c.id)) });
-    for (const session of sessions) await entities.ActiveOfficer.update(session.id, { ...patch, ...(!next && !protectedStatus ? { show_lights: false } : {}) });
+    for (const unit of units) await entities.Unit.update(unit.id, { status, last_update_at:now, assigned_call_ids: remaining.map(c => String(c.id)) });
+    for (const session of sessions) await entities.ActiveOfficer.update(session.id, { status, current_call_id:patch.current_call_id, current_call_info:patch.current_call_info, ...(!next && !protectedStatus ? { show_lights: false } : {}) });
   }
   return { released_officer_ids: [...users.keys()] };
 }
