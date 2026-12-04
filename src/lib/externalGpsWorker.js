@@ -5,6 +5,8 @@ let lineBuffer = '';
 let lastMotion = { speed: 0, heading: null };
 let lastGgaFixAt = 0;
 let lastDataNoticeAt = 0;
+let lastDataAt = 0;
+let commandQueue=Promise.resolve();
 
 function coordinate(value, hemisphere, degreeDigits) {
   const raw = String(value || '').trim();
@@ -149,9 +151,10 @@ async function readLoop(port, localGeneration) {
         while (activePort === port && localGeneration === generation) {
           const { value, done } = await reader.read();
           if (done) break;
+          if(value?.byteLength)lastDataAt=Date.now();
           if (value?.byteLength && Date.now() - lastDataNoticeAt > 5000) {
             lastDataNoticeAt = Date.now();
-            self.postMessage({ type: 'data' });
+            self.postMessage({ type: 'data', at:lastDataAt });
           }
           if (value?.byteLength) { recentErrors=0; windowStart=Date.now(); }
           lineBuffer += decoder.decode(value, { stream: true });
@@ -209,6 +212,7 @@ async function startPort({ baudRate = 4800, selector = {} } = {}) {
     try {
       await port.open({ baudRate: baud, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' });
       activePort = port;
+      lastDataAt=Date.now();lastDataNoticeAt=0;
       const localGeneration = ++generation;
       self.postMessage({ type: 'status', connected: true, portGranted: true, baudRate: baud, error: '', backgroundReader: true });
       void readLoop(port, localGeneration);
@@ -227,6 +231,15 @@ async function startPort({ baudRate = 4800, selector = {} } = {}) {
 
 self.onmessage = event => {
   const data = event.data || {};
-  if (data.type === 'start') void startPort(data);
-  if (data.type === 'stop') void stopPort().then(() => self.postMessage({ type: 'status', connected: false, error: '' }));
+  if(data.type==='health'){
+    self.postMessage({type:'health',probeId:data.probeId,connected:!!activePort&&!!activePort.readable,lastDataAt});
+    return;
+  }
+  // Commands must not overlap an in-progress port.open()/driver retry.
+  if(data.type==='start'||data.type==='stop'){
+    commandQueue=commandQueue.catch(()=>{}).then(async()=>{
+      if(data.type==='start')await startPort(data);
+      else {await stopPort();self.postMessage({type:'status',connected:false,stopped:true,error:''});}
+    }).catch(error=>self.postMessage({type:'status',connected:false,error:error?.message||'GPS receiver operation failed.'}));
+  }
 };

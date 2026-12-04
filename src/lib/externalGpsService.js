@@ -24,8 +24,26 @@ let reconnectTimer=null;
 let workerUnsupported=false;
 let handoffUntil=0;
 let suspended=false;
-const SERIAL_STALL_MS = 18_000;
-const RECOVERY_COOLDOWN_MS = 8_000;
+export const SERIAL_STALL_MS = 90_000;
+export const SERIAL_RESUME_GRACE_MS = 30_000;
+export const WORKER_OPEN_TIMEOUT_MS = 30_000;
+const WORKER_STOP_TIMEOUT_MS = 8_000;
+const RECOVERY_COOLDOWN_MS = 30_000;
+let resumeGraceUntil=0;
+let workerStopPromise=null;
+let lastWorkerProbeAt=0;
+let workerProbeResult=null;
+let workerProbeId=0;
+export function serialRecoveryNeeded({connected,recoverStale,visible,connectedAt,dataAt,graceUntil=0,now=Date.now()}){
+  return connected===true&&recoverStale===true&&visible===true&&now>=graceUntil&&connectedAt>0&&now-connectedAt>=SERIAL_STALL_MS&&now-(dataAt||connectedAt)>=SERIAL_STALL_MS;
+}
+function retireWorker(worker){
+  if(!worker)return;
+  worker.onmessage=null;worker.onerror=null;
+  try{worker.terminate();}catch{}
+  if(serialWorker===worker)serialWorker=null;
+  workerProbeResult=null;lastWorkerProbeAt=0;
+}
 
 const STORAGE_BAUD_KEY = 'bps:external-gps-baud';
 const STORAGE_SELECTOR_KEY = 'bps:external-gps-selector';
@@ -228,10 +246,19 @@ function ensureSerialWorker() {
     type: 'module',
     name: 'bps-external-gps-reader',
   });
+  const worker=serialWorker;
   serialWorker.onmessage = event => {
+    if(serialWorker!==worker)return;
     const data = event?.data || {};
+    if(data.type==='health'){
+      if(data.probeId!==workerProbeId)return;
+      workerProbeResult={...data,receivedAt:Date.now()};
+      if(Number(data.lastDataAt)>lastSerialDataAt)lastSerialDataAt=Number(data.lastDataAt);
+      if(lastSerialDataAt)emit({lastDataAt:new Date(lastSerialDataAt).toISOString()});
+      return;
+    }
     if (data.type === 'data') {
-      lastSerialDataAt = Date.now();
+      lastSerialDataAt = Math.max(lastSerialDataAt,Number(data.at)||Date.now());
       if (!state.lastDataAt || Date.now() - Date.parse(state.lastDataAt) > 4000) emit({ lastDataAt: new Date().toISOString() });
       return;
     }
@@ -272,13 +299,13 @@ function ensureSerialWorker() {
       if(data.connected===true){nextAutomaticReconnectAt=0;consecutiveReconnectFailures=0;lastSerialDataAt=Date.now();}
       emit(patch);
       if(data.connected!==true&&!expectedStop&&!pendingWorkerStart&&!connectPromise)queueReconnect(500,true);
-      if (pendingWorkerStop && data.connected === false) {
+      if (pendingWorkerStop && data.type==='status' && data.stopped===true) {
         const pending = pendingWorkerStop;
         pendingWorkerStop = null;
         window.clearTimeout(pending.timeoutId);
         pending.resolve(getExternalGpsStatus());
       }
-      if (pendingWorkerStart) {
+      if (pendingWorkerStart && data.stopped!==true) {
         const pending = pendingWorkerStart;
         pendingWorkerStart = null;
         window.clearTimeout(pending.timeoutId);
@@ -288,6 +315,8 @@ function ensureSerialWorker() {
     }
   };
   serialWorker.onerror = event => {
+    if(serialWorker!==worker)return;
+    retireWorker(worker);
     const message = event?.message || 'External GPS background reader failed.';
     emit({ connected: false, connectedAt: null, connecting: false, backgroundReader: false, error: message });
     if (pendingWorkerStop) {
@@ -306,35 +335,35 @@ function ensureSerialWorker() {
   return serialWorker;
 }
 
-async function stopWorkerPort({ terminate = false } = {}) {
-  if (!serialWorker) return;
-  if (pendingWorkerStart) {
-    window.clearTimeout(pendingWorkerStart.timeoutId);
-    pendingWorkerStart.reject(new Error('External GPS connection restarted.'));
-    pendingWorkerStart = null;
+async function stopWorkerPort({ terminate = true } = {}) {
+  if(workerStopPromise)return workerStopPromise;
+  const worker=serialWorker;
+  if(!worker)return;
+  if(pendingWorkerStart){
+    const pending=pendingWorkerStart;pendingWorkerStart=null;
+    window.clearTimeout(pending.timeoutId);
+    pending.reject(new Error('External GPS connection restarted.'));
   }
-  await new Promise(resolve => {
-    const timeoutId = window.setTimeout(() => {
-      if (pendingWorkerStop) pendingWorkerStop = null;
-      resolve();
-    }, 4000);
-    pendingWorkerStop = { resolve, timeoutId };
-    try { serialWorker.postMessage({ type: 'stop' }); }
-    catch (_) {
+  // A worker which has not acknowledged close must never survive the handoff
+  // to another reader. Keep the same stop promise for all concurrent callers.
+  const stopping=new Promise(resolve=>{
+    const finish=()=>{
+      if(pendingWorkerStop?.worker===worker)pendingWorkerStop=null;
       window.clearTimeout(timeoutId);
-      pendingWorkerStop = null;
+      if(terminate)retireWorker(worker);
       resolve();
-    }
+    };
+    const timeoutId=window.setTimeout(()=>{retireWorker(worker);finish();},WORKER_STOP_TIMEOUT_MS);
+    pendingWorkerStop={resolve:finish,timeoutId,worker};
+    try{worker.postMessage({type:'stop'});}catch{retireWorker(worker);finish();}
   });
-  if (terminate && serialWorker) {
-    try { serialWorker.terminate(); } catch (_) {}
-    serialWorker = null;
-  }
+  workerStopPromise=stopping.finally(()=>{workerStopPromise=null;});
+  return workerStopPromise;
 }
 
 async function startWorkerPort({ baudRate = storedBaud(), selector = {} } = {}) {
   if (serialWorker && state.backgroundReader) {
-    await stopWorkerPort({ terminate: false });
+    await stopWorkerPort({ terminate: true });
     await delay(180);
   }
   const worker = ensureSerialWorker();
@@ -352,11 +381,13 @@ async function startWorkerPort({ baudRate = storedBaud(), selector = {} } = {}) 
     const timeoutId = window.setTimeout(() => {
       if (!pendingWorkerStart) return;
       pendingWorkerStart = null;
+      // Stop the timed-out owner before allowing page-reader fallback.
+      retireWorker(worker);
       emit({ connected: false, connecting: false, backgroundReader: false, error: 'Timed out opening the GPS/COM port in the background reader.' });
       reject(new Error('Timed out opening the GPS/COM port in the background reader.'));
-    }, 5000);
+    }, WORKER_OPEN_TIMEOUT_MS);
     pendingWorkerStart = { resolve, reject, timeoutId };
-    worker.postMessage({ type: 'start', baudRate: baud, selector });
+    try{worker.postMessage({ type: 'start', baudRate: baud, selector });}catch(error){window.clearTimeout(timeoutId);pendingWorkerStart=null;retireWorker(worker);reject(error);}
   });
 }
 
@@ -592,12 +623,11 @@ function installSerialEvents() {
   if(typeof window!=='undefined'){
     window.addEventListener('pagehide',()=>{
       suspended=true;clearTimeout(reconnectTimer);
-      try{serialWorker?.terminate();}catch{}
-      serialWorker=null;
+      retireWorker(serialWorker);
       void closeCurrentPort().finally(releaseGpsOwnership);
       emit({connected:false,connecting:false,connectedAt:null,backgroundReader:false});
     });
-    const resume=()=>{if(document.visibilityState==='hidden')return;suspended=false;queueReconnect(100,true);};
+    const resume=()=>{if(document.visibilityState==='hidden')return;suspended=false;resumeGraceUntil=Date.now()+SERIAL_RESUME_GRACE_MS;workerProbeResult=null;lastWorkerProbeAt=0;queueReconnect(100,true);};
     window.addEventListener('pageshow',resume);
     window.addEventListener('focus',resume);
     window.addEventListener('bps-operational-resume',resume);
@@ -658,12 +688,24 @@ export async function startExternalGpsAutoReconnect({ recoverStale = false } = {
   // Never close an open COM port solely because its last satellite fix is old.
   const connectedAtMs = state.connectedAt ? Date.parse(state.connectedAt) : 0;
   const dataAtMs = lastSerialDataAt || (state.lastDataAt ? Date.parse(state.lastDataAt) : 0);
-  const serialStreamStalled = state.connected && recoverStale
-    // Chromium may freeze worker-to-page messages while minimized. Resume
-    // before deciding a physically connected COM port has stopped streaming.
-    && (typeof document === 'undefined' || document.visibilityState === 'visible')
-    && connectedAtMs > 0 && Date.now() - connectedAtMs > SERIAL_STALL_MS
-    && Date.now() - (dataAtMs || connectedAtMs) > SERIAL_STALL_MS;
+  let serialStreamStalled=serialRecoveryNeeded({connected:state.connected,recoverStale,visible:typeof document==='undefined'||document.visibilityState==='visible',connectedAt:connectedAtMs,dataAt:dataAtMs,graceUntil:resumeGraceUntil});
+  if(serialStreamStalled&&serialWorker&&state.backgroundReader){
+    // Ask the actual COM owner first. A worker may be receiving data even when
+    // Chromium has delayed its messages to the page. Give it 30 seconds to reply.
+    const now=Date.now();
+    const reply=workerProbeResult;
+    if(!lastWorkerProbeAt){
+      lastWorkerProbeAt=now;workerProbeResult=null;
+      try{serialWorker.postMessage({type:'health',probeId:++workerProbeId});}catch{}
+      return getExternalGpsStatus();
+    }
+    if(reply&&reply.receivedAt>=lastWorkerProbeAt){
+      serialStreamStalled=reply.connected===false||serialRecoveryNeeded({connected:true,recoverStale:true,visible:true,connectedAt:connectedAtMs,dataAt:Number(reply.lastDataAt)||dataAtMs,graceUntil:resumeGraceUntil,now});
+      lastWorkerProbeAt=0;workerProbeResult=null;
+    }else if(now-lastWorkerProbeAt<SERIAL_RESUME_GRACE_MS)return getExternalGpsStatus();
+    else{lastWorkerProbeAt=0;workerProbeResult=null;}
+  }
+  if(!serialStreamStalled){lastWorkerProbeAt=0;workerProbeResult=null;}
   if (state.connected && !serialStreamStalled) return getExternalGpsStatus();
   if (Date.now() < nextAutomaticReconnectAt){if(!state.connected)queueReconnect(nextAutomaticReconnectAt-Date.now());return getExternalGpsStatus();}
   // Gate all automatic retries, including concurrent watchdogs on navigation,
@@ -730,13 +772,14 @@ export async function startExternalGpsAutoReconnect({ recoverStale = false } = {
           consecutiveReconnectFailures = 0;
           return ready;
         } catch (workerError) {
-          workerUnsupported=true;
+          if(/not available|unavailable|not supported/i.test(String(workerError?.message||'')))workerUnsupported=true;
           console.warn('External GPS worker reconnect failed, using page reader:', workerError?.message);
           await stopWorkerPort({ terminate: true });
           await delay(350);
         }
       }
 
+      if(manualDisconnect||suspended||gpsPreferredSource()==='device'||Date.now()<handoffUntil)return getExternalGpsStatus();
       emit({ backgroundReader: false });
       const ready = await connectPort(preferredPort, storedBaud());
       consecutiveReconnectFailures = 0;
@@ -831,7 +874,7 @@ export async function requestExternalGpsConnection({ baudRate = storedBaud() } =
         try {
           return await startWorkerPort({ baudRate, selector });
         } catch (workerError) {
-          workerUnsupported=true;
+          if(/not available|unavailable|not supported/i.test(String(workerError?.message||'')))workerUnsupported=true;
           console.warn('External GPS background reader unavailable, using exact selected port:', workerError?.message);
           await stopWorkerPort({ terminate: true });
           await delay(400);
@@ -841,6 +884,7 @@ export async function requestExternalGpsConnection({ baudRate = storedBaud() } =
       // If the receiver does not expose stable USB IDs, never let the worker
       // guess among approved COM ports. Open the exact SerialPort selected by
       // the officer in this tab.
+      if(manualDisconnect||suspended||gpsPreferredSource()==='device'||Date.now()<handoffUntil)throw new Error('GPS connection cancelled.');
       emit({ backgroundReader: false });
       return await connectPort(port, baudRate);
     })
