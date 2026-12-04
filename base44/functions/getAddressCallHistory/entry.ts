@@ -8,7 +8,7 @@ const timestamp = (value:any) => {
   const stamp=clean(value);
   return stamp ? Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(stamp) ? stamp : stamp+'Z') : NaN;
 };
-const statusOf = (row:any) => row.time_cleared || row.time_closed ? 'Cleared' : clean(row.status || row.callStatus);
+const statusOf = (row:any) => row.time_cleared || row.time_closed ? 'Cleared' : row._kind==='link' ? '' : clean(row.status || row.callStatus);
 const isFixture = (row:any, incident:string) => row.is_test === true || row.is_demo === true || row.is_sample === true
   || ['test','demo','sample','false_alarm','detached'].includes(clean(row.lifecycle_status || row.status).toLowerCase())
   || /^(?:test|demo|sample|(?:test|demo|sample|training) (?:call|incident|alert))(?:[\s#:-]+\d+)?$/i.test(incident);
@@ -104,8 +104,17 @@ Deno.serve(async req => {
   const fingerprints=new Set<string>();
   const calls:Array<{id:string;incident:string;location:string;time:string;status:string;reference:string}>=[];
   const rows=sources.flatMap(source=>source.rows).sort((a,b)=>order.indexOf(a._kind)-order.indexOf(b._kind));
-  const identityKeys=(row:any)=>[row.id,row.original_call_id,row.callId,row.archive_id,row.external_call_id,
-    row.agency_cad_number,row.bps_reference,row.cadNumber,row.call_number,row.call_id].map(clean).filter(Boolean);
+  const identityKeys=(row:any)=>{
+    const keys=[row.id,row.original_call_id,row.callId,row.archive_id].map(clean).filter(Boolean);
+    const agency=clean(row.agency).toUpperCase();
+    for(const raw of [row.agency_cad_number,row.bps_reference,row.cadNumber,row.call_number,row.call_id]){
+      const ref=clean(raw).toUpperCase();
+      if(/^BPS-/.test(ref))keys.push(ref);
+      else if(ref && agency)keys.push(agency+':'+ref);
+    }
+    if(agency && row.external_call_id)keys.push(agency+':external:'+clean(row.external_call_id));
+    return keys;
+  };
   for(const row of rows){
     const ids=identityKeys(row);
     if(ids.some(id=>excluded.has(id)))ids.forEach(id=>excluded.add(id));

@@ -179,6 +179,31 @@ assert.equal(result.data.count,1);
 records.DispatchCall.push({...prior,id:'original-prior'});
 result=await addressHistory({address:'3000 Griffin Avenue, Richmond, VA'});
 assert.equal(result.data.count,1); // active/archive copies are one call
+const currentAddressCall={...live,id:'current-address-call',time_received:new Date(now-500).toISOString(),created_date:new Date(now-500).toISOString()};
+records.DispatchCall.push(currentAddressCall,{...currentAddressCall,id:'fixture-address',incident:'Test'});
+records.CallHistory.push({...currentAddressCall,id:'archived-current',original_call_id:currentAddressCall.id});
+for(let i=0;i<360;i++){
+ const time=new Date(now-(i+1)*60000).toISOString();
+ records.CallHistory.push({...prior,id:'unrelated-'+i,original_call_id:'outside-'+i,location:'100 OTHER ROAD',time_received:time,created_date:time});
+}
+result=await addressHistory({address:'3000 Griffin Avenue, Richmond, VA',excludeCallId:currentAddressCall.id});
+assert.equal(result.status,200);
+assert.equal(result.data.partial,false,'busy unrelated archives do not truncate an address search');
+assert.equal(result.data.count,1,'current call and test fixtures are absent from the count');
+assert.equal(result.data.displayed,1);
+assert.equal(result.data.calls[0].id,'original-prior','the older archived match remains visible after 360 newer incidents');
+records.PropertyCallLink=[{id:'manual-address',call_id:'another-property-call',property_id:'managed',
+ incident:'Property check',location:'3000 Griffin Avenue',created_date:prior.created_date,time_received:prior.time_received,status:'active'}];
+result=await addressHistory({propertyId:'managed',excludeCallId:currentAddressCall.id});
+assert.equal(result.data.count,2,'manual property history links are included');
+records.PropertyCallLink=[];
+failSource='DispatchCall';
+result=await addressHistory({address:'3000 Griffin Avenue',excludeCallId:currentAddressCall.id});
+assert.equal(result.data.partial,true);
+assert.deepEqual(result.data.errors,['DispatchCall']);
+assert.equal(result.data.calls[0].id,'original-prior','available archive remains visible if live source is temporarily unavailable');
+failSource='';
+
 let browserFeedSource = await readFile('src/lib/activeDispatchCalls.js','utf8');
 browserFeedSource = browserFeedSource.replace('@/lib/cadSourceHealth',new URL('../src/lib/cadSourceHealth.js',import.meta.url).href).replace("../../base44/functions/_shared/callFeedPolicy.js",new URL('../base44/functions/_shared/callFeedPolicy.js',import.meta.url).href)
  .replace("import { base44,getBase44RequestHealth } from '@/api/base44Client';","const base44 = {}; const getBase44RequestHealth=()=>({});")

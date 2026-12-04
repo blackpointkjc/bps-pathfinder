@@ -28,7 +28,7 @@ async function readHistory(key, input, refresh) {
 
 export default function AddressCallHistory({ address = '', propertyId = '', excludeCallId = '', originalCallId = '' }) {
   const [state, setState] = useState(null);
-  const [retry, setRetry] = useState(0);
+  const [retry, setRetry] = useState(null);
   const key = JSON.stringify([3, address, propertyId, excludeCallId, originalCallId]);
   useEffect(() => {
     let active = true;
@@ -37,7 +37,7 @@ export default function AddressCallHistory({ address = '', propertyId = '', excl
       loading: true,
       data: previous?.key === key ? previous.data : undefined,
     }));
-    readHistory(key, { address, propertyId, excludeCallId, excludeCallIds: [originalCallId], version: 3 }, retry > 0)
+    readHistory(key, { address, propertyId, excludeCallId, excludeCallIds: [originalCallId], version: 3 }, retry?.key === key)
       .then(data => { if (active) setState({ key, data }); })
       .catch(error => {
         if (active) setState(previous => ({
@@ -51,7 +51,7 @@ export default function AddressCallHistory({ address = '', propertyId = '', excl
 
   const current = state?.key === key ? state : null;
   const { data, error, loading } = current || { loading: true };
-  const retryHistory = () => setRetry(value => value + 1);
+  const retryHistory = () => setRetry({ key });
 
   return (
     <section aria-label="Address call history" className="mt-3 rounded-xl border border-amber-700/60 bg-slate-950 p-3 text-sm text-white">
