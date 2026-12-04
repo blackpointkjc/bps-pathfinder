@@ -57,6 +57,7 @@ let baudSearch = false;
 let baudSearchTimer = null;
 let baudSearchReady = false;
 let baudSearchGeneration=0;
+let baudSearchPromise=null;
 let autoBaudTimer=null;
 let nextAutoBaudAt=0;
 let lastFramingAt=0;
