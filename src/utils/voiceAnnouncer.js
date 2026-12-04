@@ -1,3 +1,4 @@
+import {formatNavigationSpeech} from '@/utils/navigationSpeech';
 // In-app operational voice announcements using the browser's speech engine.
 // The default profile is an original polished American AI-assistant cadence.
 // It is calm, authoritative, and synthetic without cloning any named voice.
@@ -453,7 +454,7 @@ export function announceNavigationInstruction(instruction, distanceFeet) {
     ? distance < 1000 ? `In ${Math.max(50, Math.round(distance / 50) * 50)} feet`
       : `In ${(distance / 5280).toFixed(distance >= 5280 ? 1 : 2)} miles`
     : '';
-  announceVoice(`${distanceText ? `${distanceText}, ` : ''}${instruction}.`, {
+  announceVoice(`${distanceText ? `${distanceText}, ` : ''}${formatNavigationSpeech(instruction)}.`, {
     dedupeMs: 2200,
     priority: 'high',
     voiceProfile: 'female_navigation',
