@@ -1,8 +1,8 @@
 import {resolveFieldDisplay,readFieldDisplayInput} from '@/lib/fieldDisplayProfile';
-import {readCadDisplaySettings,writeCadDisplaySettings} from '@/lib/cadDisplaySettings';
+import {isCompactCadAccount,readCadDisplaySettings,writeCadDisplaySettings} from '@/lib/cadDisplaySettings';
 import CadZoomControls from '@/components/dispatch/cad/CadZoomControls';
 import { useEffect, useLayoutEffect, useState } from 'react';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Dialog, DialogContent, DialogTrigger, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog';
 import { DISPLAY_DEFAULTS, displayStorageKey, readDisplayPreferences, normalizeDisplayPreferences } from '@/lib/displayPreferences';
 
 const TEXT_SIZES = ['standard', 'large', 'extra-large'];
@@ -56,15 +56,16 @@ export default function DisplayPreferences({ userId, externalGps=false }) {
 
 
   return (
-    <Popover modal>
-      <PopoverTrigger asChild>
+    <Dialog>
+      <DialogTrigger asChild>
         <button type="button" className="pf-display-trigger" aria-label="Display settings: text size, contrast and spacing" title="Display settings">
           <span aria-hidden="true">Aa</span>
         </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} aria-label="Display settings" className="pf-display-panel bg-slate-900 text-white border-slate-600 w-[min(400px,calc(100vw-24px))] max-h-[min(760px,calc(100dvh-90px))] overflow-y-auto space-y-4">
-        <h2 className="font-bold">Display settings</h2>
-        <p>Make Pathfinder comfortable to read. Changes apply across your pages immediately.</p>
+      </DialogTrigger>
+      <DialogContent className="pf-display-panel pf-display-fit bg-slate-900 text-white border-slate-600">
+        <header className="pf-display-heading"><DialogTitle>Display settings</DialogTitle>
+        <DialogDescription>Changes apply immediately.</DialogDescription></header>
+        <div className="pf-display-scroll" tabIndex={0} role="region" aria-label="Scrollable display options">
 
         <fieldset className="pf-display-group">
           <legend>Screen layout</legend>
@@ -83,7 +84,7 @@ export default function DisplayPreferences({ userId, externalGps=false }) {
           </div>
         </fieldset>
 
-        <fieldset className="pf-display-group"><legend>CAD workspace zoom</legend><CadZoomControls value={cadScale} onChange={changeCadScale}/><p>Optional CAD magnification. Use 100% with automatic screen fitting first.</p></fieldset>
+        <fieldset className="pf-display-group"><legend>CAD workspace zoom</legend><CadZoomControls value={cadScale} onChange={changeCadScale}/><p>{isCompactCadAccount(userId)?'Auto fit compensates for your display scaling.':'Adjust CAD workspace magnification.'}</p></fieldset>
         <fieldset className="pf-display-group">
           <legend>Contrast</legend>
           <div className="pf-choice-row">
@@ -110,9 +111,12 @@ export default function DisplayPreferences({ userId, externalGps=false }) {
           <strong style={{ fontSize: settings.text === 'extra-large' ? 20 : settings.text === 'large' ? 18 : 16 }}>Officer status: Available</strong>
           <p style={{ fontSize: settings.text === 'extra-large' ? 16 : settings.text === 'large' ? 14 : 12, color: settings.contrast === 'high' ? '#f1f5f9' : '#aebfd0', paddingBlock: settings.spacing === 'comfortable' ? 10 : 2 }}>Incident details and location appear here.</p>
         </div>
-        <p className="pf-display-save" role="status">{saveError ? 'Applied for now. This browser could not save your preference.' : 'Saved for your account on this browser. Other officers keep their own settings.'}</p>
-        <button type="button" className="pf-display-reset" onClick={() => {update(DISPLAY_DEFAULTS);changeCadScale('standard');}}>Reset display settings</button>
-      </PopoverContent>
-    </Popover>
+        </div>
+        <footer className="pf-display-actions"><p className="pf-display-save" role="status">{saveError ? 'Applied for now. This browser could not save your preference.' : 'Saved for your account on this browser. Other officers keep their own settings.'}</p>
+        <button type="button" className="pf-display-reset" onClick={() => {update(DISPLAY_DEFAULTS);changeCadScale(isCompactCadAccount(userId)?'autoFit':'standard');}}>Reset display settings</button>
+        <DialogClose asChild><button type="button" className="pf-display-done">Done</button></DialogClose>
+        </footer>
+      </DialogContent>
+    </Dialog>
   );
 }

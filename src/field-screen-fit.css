@@ -97,4 +97,41 @@
 .cad-app[data-cad-fit-account=true] .cc-split-board .cc-grid{gap:6px;padding:4px}
 .cad-app[data-cad-fit-account=true] .cc-split-board .cc-call-list{gap:4px;padding:4px}
 .cad-app[data-cad-fit-account=true] :is(.cad-terminal-footer,.cad-bottom-status-wrap,.cad-workstation-tools){flex-shrink:0!important}
-body:has(.cad-app[data-cad-fit-account=true]) [role=dialog]{max-height:calc(100dvh - 16px)!important;overflow-y:auto!important;overscroll-behavior:contain}
+/* Portaled popovers are outside the zoomed CAD shell. Their available space
+   is determined by the actual viewport and anchor position, not CAD zoom. */
+body:has(.cad-app[data-popup-fit-account=true]) .bps-viewport-popover {
+ max-height:min(calc(100dvh - 16px),var(--radix-popover-content-available-height,calc(100dvh - 16px)))!important;
+ max-width:calc(100vw - 16px)!important;
+ overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+}
+body:has(.cad-app[data-popup-fit-account=true]) .bps-viewport-sheet {
+ max-height:calc(100dvh - 12px)!important;overscroll-behavior:contain;
+}
+body:has(.cad-app[data-popup-fit-account=true]) .bps-dialog:not(.pf-display-fit){
+ max-height:calc(100dvh - 16px)!important;overscroll-behavior:contain;
+}
+/* Fixed header and footer; only the options region scrolls. Works even at
+   150% Windows scaling or on the navigation map with very little height. */
+.bps-dialog.pf-display-fit{
+ display:flex!important;flex-direction:column!important;gap:0!important;
+ width:min(480px,calc(100vw - 16px))!important;max-width:calc(100vw - 16px)!important;
+ height:min(720px,calc(100dvh - 16px))!important;
+ max-height:calc(100dvh - 16px)!important;min-height:0!important;
+ padding:0!important;overflow:hidden!important;
+}
+.pf-display-fit .pf-display-heading{flex:none;padding:10px 44px 8px 12px;border-bottom:1px solid #405367}
+.pf-display-fit .pf-display-heading h2{font-size:17px!important;line-height:1.3;padding:0;margin:0}
+.pf-display-fit .pf-display-heading p{font-size:12px;line-height:1.3}
+.pf-display-fit .pf-display-scroll{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-gutter:stable;padding:12px;display:flex;flex-direction:column;gap:12px}
+.pf-display-fit .pf-display-scroll>*{flex-shrink:0}
+.pf-display-fit .pf-display-actions{flex:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:8px 12px;border-top:1px solid #405367;background:#111d2b}
+.pf-display-fit .pf-display-actions .pf-display-save{grid-column:1/-1;font-size:11px;line-height:1.3}
+.pf-display-fit .pf-display-actions button{min-height:34px;padding:5px 7px;font-size:12px}
+.pf-display-fit .pf-display-actions .pf-display-done{background:#164e63;border-color:#67e8f9}
+@media(max-height:600px){
+ .pf-display-fit .pf-display-scroll{gap:8px;padding:8px 12px}
+ .pf-display-fit .pf-display-group legend{margin-bottom:4px}
+ .pf-display-fit .pf-display-scroll button{min-height:32px;padding:5px 8px;font-size:12px}
+ .pf-display-fit .pf-display-scroll p{font-size:12px;line-height:1.35}
+ .pf-display-fit .pf-display-actions .pf-display-save{display:none}
+}
