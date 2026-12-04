@@ -489,14 +489,17 @@ Deno.serve(async (req) => {
       return Number.isFinite(assignedAt) && assignedAt>=shiftFloor && assignedAt<=Date.now()+60*1000;
     });
     const dispatchById = new Map<string,any>();
-    const recentStatusLogs=await base44.asServiceRole.entities.CallStatusLog.list('-created_date',250).catch(()=>[]);
+    const candidateCallIds = [...new Set(currentAssignmentRows.map((row:any)=>String(row.call_id)).filter(Boolean))].slice(0,20);
+    const recentStatusLogs=candidateCallIds.length ? await base44.asServiceRole.entities.CallStatusLog.filter({
+      call_id:{$in:candidateCallIds},
+      event_type:{$in:['unit_on_scene','unit_enroute','unit_acknowledged','unit_cleared']}
+    },'-created_date',250).catch(()=>[]) : [];
     const latestStatusByUnitCall=new Map<string,any>();
     for(const log of recentStatusLogs||[]){
       if(!log.unit_id||!log.call_id||!['unit_on_scene','unit_enroute','unit_acknowledged','unit_cleared'].includes(String(log.event_type||'')))continue;
       const key=`${log.call_id}|${log.unit_id}`;
       if(!latestStatusByUnitCall.has(key))latestStatusByUnitCall.set(key,log);
     }
-    const candidateCallIds = [...new Set(currentAssignmentRows.map((row:any)=>String(row.call_id)).filter(Boolean))].slice(0,20);
     const rosterCalls = await readRosterCalls(base44.asServiceRole.entities, [
       ...candidateCallIds, ...(users || []).map((user:any) => user.current_call_id),
     ]);
@@ -526,30 +529,8 @@ Deno.serve(async (req) => {
       dispatchById.set(String(officer.id),{assignment:{status:call.status,assigned_at:call.time_dispatched||call.created_date},call});
     }
 
-    // Repair stale CAD pointers once, without removing historical assignment
-    // records. A new assignment added concurrently wins: reread User before
-    // clearing and only touch the unchanged obsolete reference. Keep manually
-    // selected Busy/OOS and all live GPS/presence state intact.
-    const obsoletePointers=legacyUsers.filter((user:any)=>!dispatchById.has(String(user.id)));
-    await Promise.all(obsoletePointers.slice(0,12).map(async (officer:any)=>{
-      const current=await base44.asServiceRole.entities.User.get(officer.id).catch(()=>null);
-      if(!current||String(current.current_call_id||'')!==String(officer.current_call_id||''))return;
-      const oldId=String(officer.current_call_id);
-      const status=current.status;
-      const saved=await base44.asServiceRole.entities.User.update(officer.id,{
-        current_call_id:'',current_call_info:'',
-      }).catch((error:any)=>{console.error('Cannot reconcile obsolete CAD status',officer.id,error?.message);return null;});
-      if(!saved)return;
-      const session=newestActiveByEmail.get(lower(officer.email));
-      if(session?.id && String(session.current_call_id||'')===oldId){
-        await base44.asServiceRole.entities.ActiveOfficer.update(session.id,{
-          current_call_id:'',current_call_info:'',
-        }).catch(()=>null);
-        session.current_call_id='';session.current_call_info='';session.status=status;
-      }
-      officer.current_call_id='';officer.current_call_info='';officer.status=status;
-    }));
-
+    // This read returns only confirmed call pointers. Status transitions and
+    // closure jobs own persistence, so a partial snapshot cannot clear a live assignment.
     // Canonical Unit Status Board feed: TimeEntry owns duty state while the app
     // session owns only presence/GPS. A clocked-in officer keeps their selected
     // CAD status across refreshes, no movement, GPS loss, internet loss, and app

@@ -868,24 +868,34 @@ export default function GlobalMessageBanner({ user }) {
         timers.current.set(key, timer);
       };
 
-      const statusLogUnsubscribe = base44.entities.CallStatusLog.subscribe(event => {
-        if (event?.type === 'create') showCadAnnouncementEvent(event.data);
-      });
-      if (typeof statusLogUnsubscribe === 'function') unsubscribers.push(statusLogUnsubscribe);
+      try {
+        const unsubscribe = base44.entities.CallStatusLog.subscribe(event => {
+          if (event?.type === 'create') void showCadAnnouncementEvent(event.data);
+        });
+        if (typeof unsubscribe === 'function') unsubscribers.push(unsubscribe);
+      } catch (error) {
+        console.warn('CAD audio realtime unavailable; recovery remains active.',error?.message);
+      }
 
       // Recover property announcements missed while subscriptions connected.
       // Do not replay historical CAD activity on login or refresh. The receipt
       // claim is per user/event, so another tab cannot duplicate the audio.
+      let audioRecoveryPending=false;
       const recoverCadAudio = async () => {
-        if (!active || document.visibilityState === 'hidden' || navigator.onLine === false || getBase44RequestHealth().criticalRetryAt) return;
-        const rows = await base44.entities.CallStatusLog.filter({
-          event_type: {$in:['property_alert','unit_dispatched','additional_unit']},
-          created_date: {$gte:new Date(Date.now()-180_000).toISOString()},
-          audio_enabled: true,
-        }, '-created_date', 25);
-        for (const record of [...(rows || [])].reverse()) {
-          if (!active) break;
-          void showCadAnnouncementEvent(record);
+        if (audioRecoveryPending || !active || document.visibilityState === 'hidden' || navigator.onLine === false || getBase44RequestHealth().criticalRetryAt) return;
+        audioRecoveryPending=true;
+        try {
+          const rows = await base44.entities.CallStatusLog.filter({
+            event_type: {$in:['property_alert','unit_dispatched','additional_unit']},
+            created_date: {$gte:new Date(Math.max(audioStartedAt.current, Math.floor(Date.now()/60_000)*60_000-180_000)).toISOString()},
+            audio_enabled: true,
+          }, '-created_date', 25);
+          for (const record of [...(rows || [])].reverse()) {
+            if (!active) break;
+            void showCadAnnouncementEvent(record);
+          }
+        } finally {
+          audioRecoveryPending=false;
         }
       };
       void recoverCadAudio().catch(() => null);
@@ -894,11 +904,15 @@ export default function GlobalMessageBanner({ user }) {
       window.addEventListener('bps:cad-audio-enabled',resumeCadAudio);
       unsubscribers.push(()=>{window.clearInterval(audioRecoveryTimer);window.removeEventListener('bps:cad-audio-enabled',resumeCadAudio);});
 
-      const propertyUnsubscribe = base44.entities.PropertyAlert.subscribe(event => {
-        if (!['create', 'update'].includes(event?.type) || !event.data?.id) return;
-        showPropertyCall(event.data, { realtimeCreate: event.type === 'create' });
-      });
-      if (typeof propertyUnsubscribe === 'function') unsubscribers.push(propertyUnsubscribe);
+      try {
+        const unsubscribe = base44.entities.PropertyAlert.subscribe(event => {
+          if (!['create', 'update'].includes(event?.type) || !event.data?.id) return;
+          void showPropertyCall(event.data, { realtimeCreate: event.type === 'create' });
+        });
+        if (typeof unsubscribe === 'function') unsubscribers.push(unsubscribe);
+      } catch (error) {
+        console.warn('Property alert realtime unavailable; recovery remains active.',error?.message);
+      }
 
       // Recover only genuinely fresh property calls. The old six-hour recovery
       // window could announce a call 15+ minutes late after a refresh/reconnect,
@@ -927,11 +941,12 @@ export default function GlobalMessageBanner({ user }) {
       // recovery after every five-second GRAC heartbeat and exhaust Base44.
       let lastPropertyRecoveryAt=Date.now();
       const onCadIngestFinished = () => {
-        if (Date.now()-lastPropertyRecoveryAt<30_000) return;
+        if (Date.now()-lastPropertyRecoveryAt<60_000 || document.visibilityState==='hidden'
+          || navigator.onLine===false || getBase44RequestHealth().criticalRetryAt) return;
         lastPropertyRecoveryAt=Date.now();
         void recoverRecentPropertyCalls();
       };
-      const recoveryTimer=window.setInterval(onCadIngestFinished,30000);
+      const recoveryTimer=window.setInterval(onCadIngestFinished,60000);
       window.addEventListener('online',onCadIngestFinished);
       window.addEventListener('bps-cad-ingest-finished', onCadIngestFinished);
       unsubscribers.push(() => {window.clearInterval(recoveryTimer);window.removeEventListener('online',onCadIngestFinished);window.removeEventListener('bps-cad-ingest-finished',onCadIngestFinished);});

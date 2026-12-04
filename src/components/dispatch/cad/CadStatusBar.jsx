@@ -38,7 +38,7 @@ export default function CadStatusBar({
     { key: 'urgent', label: 'P1 / P2', value: telemetry.urgent, tone: 'danger', target: { tool: 'command', params: { cad_focus: 'urgent' } } },
     { key: 'overdue', label: 'Over SLA', value: telemetry.overdue, tone: telemetry.overdue ? 'danger' : 'normal', target: { tool: 'command', params: { cad_focus: 'overdue' } } },
     { key: 'onDuty', label: 'On duty', value: lastRosterVerifiedAt ? telemetry.onDuty : '—', tone: 'normal', target: { tool: 'units' } },
-    { key: 'available', label: 'Available', value: lastRosterVerifiedAt ? telemetry.available : '—', tone: 'ready', target: { tool: 'units', params: { cad_status: 'Available' } } },
+    { key: 'available', label: 'Available', description: 'Available duty status. Auto-dispatch also checks live presence, location and site eligibility.', value: lastRosterVerifiedAt ? telemetry.available : '—', tone: 'ready', target: { tool: 'units', params: { cad_status: 'Available' } } },
     { key: 'distress', label: 'Distress', value: lastRosterVerifiedAt ? telemetry.distress : '—', tone: telemetry.distress ? 'danger' : 'normal', target: { tool: 'units', params: { cad_status: 'Distress' } } },
   ];
 
@@ -49,7 +49,7 @@ export default function CadStatusBar({
       {!compact&&<div className="cad-status-metrics" title="Incident counts cover live CAD calls. Property unassigned counts only open verified property calls.">
         <span className="cad-status-scope">All live</span>
         {metrics.map(metric => (
-          metric.target ? <button key={metric.key} type="button" data-tone={metric.tone} onClick={() => onOpen?.(metric.target)}>
+          metric.target ? <button key={metric.key} type="button" data-tone={metric.tone} title={metric.description} onClick={() => onOpen?.(metric.target)}>
             <span>{metric.label}</span>
             <strong>{metric.value}</strong>
           </button> : <div className="cad-count-static" key={metric.key} data-tone={metric.tone}><span>{metric.label}</span><strong>{metric.value}</strong></div>
