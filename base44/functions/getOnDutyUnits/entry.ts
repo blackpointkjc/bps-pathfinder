@@ -167,7 +167,7 @@ Deno.serve(async (req) => {
       const sessionHealthyCutoff = Date.now() - 15 * 60 * 1000;
       const sessionRetentionCutoff = Date.now() - 8 * 60 * 60 * 1000;
       markExpiredSessions(activeOfficers, sessionRetentionCutoff);
-      const gpsFreshCutoff = Date.now() - 5 * 60 * 1000;
+      const gpsFreshCutoff = Date.now() - 45 * 1000;
       const newestByEmail = new Map<string, any>();
       for (const active of activeOfficers || []) {
         const email = lower(active?.officer_email);
@@ -392,7 +392,7 @@ Deno.serve(async (req) => {
     const sessionHealthyCutoff = Date.now() - 15 * 60 * 1000;
     const sessionRetentionCutoff = Date.now() - 8 * 60 * 60 * 1000;
     markExpiredSessions(activeOfficers, sessionRetentionCutoff);
-    const gpsFreshCutoff = Date.now() - 5 * 60 * 1000;
+    const gpsFreshCutoff = Date.now() - 45 * 1000;
     const units: any[] = [];
     for (const [email, active] of newestActiveByEmail.entries()) {
       const activeTs = new Date(active.last_update || active.updated_date || active.created_date || 0).getTime();

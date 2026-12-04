@@ -228,7 +228,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,selfUnitNum
     const rows=(otherUnits||[]).filter(u=>!selfUserId||String(u.id||u.user_id)!==String(selfUserId)).map(unit=>{
       const position=unitPosition(unit);
       if(!position)return null;
-      const stale=!position.at||Date.now()-position.at>5*60*1000;
+      const stale=!position.at||Date.now()-position.at>45000;
       return {...unit,latitude:Number(position.latitude),longitude:Number(position.longitude),location_state:stale?'last_known':unit.location_state};
     }).filter(Boolean);
     if(!ownLocationHidden&&coords(currentLocation))rows.push({...selfOfficer,id:selfUserId||'self',unit_number:selfUnitNumber||selfOfficer?.unit_number||'YOU',status:selfStatus,self:true,session_active:true,latitude:Number(currentLocation[0]),longitude:Number(currentLocation[1])});

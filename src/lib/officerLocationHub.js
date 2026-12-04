@@ -7,10 +7,10 @@ import { base44, clearBase44ReadCacheMatching, getBase44RequestHealth } from '@/
 // Realtime ActiveOfficer subscriptions clear this cache immediately on an actual
 // location/status change. A one-minute read cache therefore reduces duplicate map,
 // health-check, and CAD fetches without delaying genuine realtime invalidation.
-const SNAPSHOT_TTL_MS = 30_000;
+const SNAPSHOT_TTL_MS = 15_000;
 const FORCE_REFRESH_DEDUPE_MS = 15_000;
 const MAX_USABLE_GPS_ACCURACY_METERS = 2000;
-const GPS_PUBLISH_MIN_MS = 10 * 1000;
+const GPS_PUBLISH_MIN_MS = 5 * 1000;
 const HEARTBEAT_PUBLISH_MIN_MS = 2 * 60 * 1000;
 const CROSS_KIND_BURST_GAP_MS = 5 * 1000;
 const PUBLISH_LOCK_PREFIX = 'bps:pathfinder:location-publish:';
@@ -94,7 +94,7 @@ export function applyOfficerLocationEvent(rows = [], event) {
       // statuses; explicit User duty updates still flow through this stream.
       if (row?.status_source && !event?.directory_profile && ['status','current_call_id','current_call_info'].includes(field)) continue;
       if (record[field] === undefined) continue;
-      if(oldPosition&&['latitude','longitude','heading','speed','accuracy','gps_updated_at','gps_source'].includes(field))continue;
+      if((oldPosition||event.directory_profile)&&['latitude','longitude','heading','speed','accuracy','gps_updated_at','gps_source'].includes(field))continue;
       if(event?.directory_profile&&['status','status_since','current_call_id','current_call_info'].includes(field)){
         const incoming=Date.parse(record.status_since||record.last_updated||'')||0;
         const previous=Date.parse(row.status_since||'')||0;
@@ -375,7 +375,7 @@ export async function getOfficerLocationSnapshot({ locationOnly = false, force =
       }
       for(const [id,entry] of latestPositionEvents){
         if(cachedAt-entry.received>120000){latestPositionEvents.delete(id);continue;}
-        if(entry.received<now)continue;
+        if(entry.received<now&&(entry.event?.data?.live_location_hidden===true||entry.event?.data?.session_active===false||entry.event?.type==='delete'))continue;
         if(Array.isArray(rawPayload.units))rawPayload.units=applyOfficerLocationEvent(rawPayload.units,entry.event);
         if(Array.isArray(rawPayload.users))rawPayload.users=applyOfficerLocationEvent(rawPayload.users,entry.event);
       }

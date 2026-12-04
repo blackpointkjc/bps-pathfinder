@@ -132,6 +132,8 @@ export function publishLiveLocation(fix) {
     sensor_timestamp: Number(fix.sensor_timestamp) || Number(fix.timestamp) || Date.now(),
     source: String(fix.source || 'browser_geolocation'),
   };
+  if(candidate.timestamp>Date.now()+5000||Date.now()-candidate.timestamp>30000)return;
+  if(latestFix&&candidate.timestamp<latestFix.timestamp)return;
   const derived = movementMetrics(latestFix, candidate);
   // Reject an isolated physically impossible leap from a previously precise fix.
   // A single bad GNSS point must not move the officer marker several blocks.
