@@ -40,3 +40,12 @@ console.log('PASS: exact clock-in site primary, nearest eligible backup, similar
 propertyReset();tables.TimeEntry[1].location='Armstrong - 100 Test Street';tables.CallAssignment=[{call_id:'prior',unit_id:'eligible',status:'cleared',assigned_at:current}];r=await call();assert.equal(tables.CallAssignment.find(a=>a.call_id==='public-call').unit_id,'closer','rotate to officer least recently assigned at same site');
 propertyReset();tables.TimeEntry[1].location='Armstrong - 100 Test Street';tables.ActiveOfficer[0].status='Busy';r=await call();assert.equal(tables.CallAssignment.find(a=>a.call_id==='public-call').unit_id,'closer','available site officer precedes busy site officer');
 console.log('PASS: same-site rotation and availability preference');
+
+propertyReset();
+tables.CallAssignment=[{id:'interrupted',call_id:'public-call',unit_id:'eligible',role:'primary',status:'pending',description:'Automatically assigned from verified property alert alert-property'}];
+r=await call();
+assert.equal(r.status,200,JSON.stringify(r));
+assert.equal(tables.CallAssignment.length,1,'finish the existing assignment without creating a duplicate');
+assert.equal(tables.Notification.filter(row=>row.type==='call_assignment').length,1);
+assert.equal(tables.CallStatusLog.filter(row=>row.event_type==='unit_dispatched').length,1);
+assert.deepEqual(tables.DispatchCall[0].assigned_units,['eligible']);

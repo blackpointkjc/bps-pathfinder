@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { withRequestTimeout } from '../src/lib/requestTimeout.js';
 import { isClockedInAtProperty, getActiveTimeEntry, mayReceivePropertyAlarm } from '../src/lib/clockedPropertyAlarm.js';
 
 const now = Date.now();
@@ -21,7 +22,7 @@ assert.equal(isClockedInAtProperty([punch, { ...punch, clock_in: new Date(now - 
 // Exercise the actual app prelude with read-only fake SDK responses.
 const banner = await readFile('src/components/GlobalMessageBanner.jsx', 'utf8');
 const preludeSource = banner.slice(banner.indexOf('    const propertyHornPrelude ='), banner.indexOf('    const showPropertyCall ='));
-let entries = [punch], horns = 0, lookups = 0;
+let entries = [punch], horns = 0, lookups = 0, throttled = false;
 const fakeClient = {
   entities: {
     Schedule: {filter:async()=>[]},
@@ -35,9 +36,9 @@ const fakeClient = {
     return { data: { entries } };
   } },
 };
-const makePrelude = new Function('active', 'base44', 'mayReceivePropertyAlarm', 'playPropertyHorn', 'normalized', 'getActiveTimeEntry','user',
+const makePrelude = new Function('active', 'base44', 'mayReceivePropertyAlarm', 'playPropertyHorn', 'normalized', 'getActiveTimeEntry','user','getBase44RequestHealth','withRequestTimeout',
   preludeSource + '; return propertyHornPrelude;');
-const prelude = makePrelude(true, fakeClient, mayReceivePropertyAlarm, async () => { horns++; }, value => String(value || '').trim().toLowerCase(), getActiveTimeEntry,{email:'test@example.test'});
+const prelude = makePrelude(true, fakeClient, mayReceivePropertyAlarm, async () => { horns++; }, value => String(value || '').trim().toLowerCase(), getActiveTimeEntry,{email:'test@example.test'},()=>({criticalRetryAt:throttled?'retry':null}),withRequestTimeout);
 await prelude({ propertyId: 'site-a' })(() => true);
 await prelude({ callId: 'call-a' })(() => true);
 assert.equal(horns, 2); // Both raw PropertyAlert and durable CallStatusLog resolve the same post.
@@ -46,6 +47,10 @@ assert.equal(await prelude({ propertyId: 'site-a' })(() => true), true);
 assert.equal(horns, 2);
 assert.equal(await prelude({ propertyId: 'site-a' })(() => false), false);
 assert.equal(lookups, 3);
+throttled = true;
+assert.equal(await prelude({propertyId:'site-a'})(() => true),true);
+assert.equal(lookups,3,'Throttle skips the optional horn lookup while allowing speech');
+throttled = false;
 
 // On-duty at another post still hears the property call, with no horn.
 entries = [{ ...punch, location: 'Another Post - 99 Main St' }];
