@@ -1,3 +1,4 @@
+import {NAVIGATION_PATROL_ZOOM} from '@/lib/mapUnitGrouping';
 import { leafletUnitBadge } from '@/lib/mapUnitStatus';
 import interceptorFront from './assets/bps-interceptor-front.png?inline';
 import interceptorRear from './assets/bps-interceptor-rear.png?inline';
@@ -168,6 +169,7 @@ function MapController({ center, routeBounds, mapCenter, fitBounds, mapPickEnabl
     const manuallyDetachedRef = useRef(false);
     const lastUpdateTimeRef = useRef(0);
     const lastRouteKeyRef = useRef('');
+    const firstFixCentered=useRef(false);
     const lastRecenterRevisionRef = useRef(recenterRevision);
 
     useEffect(() => {
@@ -224,6 +226,11 @@ function MapController({ center, routeBounds, mapCenter, fitBounds, mapPickEnabl
             map.fitBounds(routeBounds, { padding: [50, 50], animate: false, maxZoom: 16 });
             return;
         }
+        if(center&&!firstFixCentered.current){
+            firstFixCentered.current=true;
+            map.setView(center,Math.max(map.getZoom(),NAVIGATION_PATROL_ZOOM),{animate:false});
+            return;
+        }
         if (!gpsFollowEnabled || !center) return;
         const now = Date.now();
         if (now - lastUpdateTimeRef.current < 1100) return;
@@ -260,7 +267,7 @@ const MapView = function MapView({ currentLocation, destination, route, trafficS
         <div className="pathfinder-map-shell relative z-0 isolate h-full w-full overflow-hidden">
         <MapContainer
             center={defaultCenter}
-            zoom={isNavigating ? 18 : 13}
+            zoom={isNavigating ? 18 : NAVIGATION_PATROL_ZOOM}
             className="pathfinder-leaflet-map relative z-0 h-full w-full"
             zoomControl={false}
             rotate={true}

@@ -1,4 +1,4 @@
-import {groupMapUnits,mapUnitPresentation,mapUnitKey} from '@/lib/mapUnitGrouping';
+import {groupMapUnits,mapUnitPresentation,mapUnitKey,unitZoomExpression,unitZoomOffset,NAVIGATION_PATROL_ZOOM} from '@/lib/mapUnitGrouping';
 import MapUnitGroupDetails from './MapUnitGroupDetails';
 import {useOwnLocationHidden} from '@/lib/useOwnLocationVisibility';
 import { mapUnitLabel, mapUnitStatus } from '@/lib/mapUnitStatus';
@@ -120,16 +120,16 @@ function loadVehicleImages() {
 function addUnitStatusLayers(map, source, badgeOffset) {
   for(const [slot,dx,suffix] of [['center',0,''],['left',-42,'-left'],['right',42,'-right']]){
     map.addLayer({id:source+'-status'+suffix,type:'circle',source,filter:['all',['==',['get','slot'],slot],['!=',['get','kind'],'group']],
-      paint:{'circle-radius':5,'circle-translate':[badgeOffset[0]+dx,badgeOffset[1]],'circle-translate-anchor':'viewport',
-        'circle-pitch-alignment':'viewport','circle-color':['get','statusColor'],'circle-stroke-color':'#fff','circle-stroke-width':1.8}});
+      paint:{'circle-radius':unitZoomExpression(5),'circle-translate':unitZoomOffset(badgeOffset[0]+dx,badgeOffset[1]),'circle-translate-anchor':'viewport',
+        'circle-pitch-alignment':'viewport','circle-color':['get','statusColor'],'circle-stroke-color':'#fff','circle-stroke-width':unitZoomExpression(1.8)}});
   }
   map.addLayer({id:source+'-label',type:'symbol',source,
-    layout:{'text-field':['get','label'],'text-size':13,'text-anchor':'top','text-offset':['get','labelOffset'],
+    layout:{'text-field':['get','label'],'text-size':['interpolate',['linear'],['zoom'],10,10,14,11,18,13,19,14],'text-anchor':'top','text-offset':['get','labelOffset'],
       'text-pitch-alignment':'viewport','text-rotation-alignment':'viewport',
       'text-allow-overlap':true,'text-ignore-placement':true},
     paint:{'text-color':'#fff','text-halo-color':'#07131c','text-halo-width':2.5}});
   map.addLayer({id:source+'-group-count',type:'symbol',source,filter:['==',['get','kind'],'group'],
-    layout:{'text-field':['get','countLabel'],'text-size':14,'text-anchor':'center','text-offset':[1.8,-1.25],
+    layout:{'text-field':['get','countLabel'],'text-size':['interpolate',['linear'],['zoom'],10,10,14,11,18,14,19,15],'text-anchor':'center','text-offset':[1.8,-1.25],
       'text-pitch-alignment':'viewport','text-rotation-alignment':'viewport','text-allow-overlap':true,'text-ignore-placement':true},
     paint:{'text-color':'#fff','text-halo-color':'#1d4ed8','text-halo-width':5}});
 }
@@ -205,7 +205,7 @@ const TOMTOM_CLOSE_PITCH = 30;
 const safeZoom = value => Math.min(TOMTOM_CLOSE_ZOOM, Number(value) || 16);
 
 /** TomTom main CAD map, with automatic fallback to the original map on failure. */
-export default function TomTomSdkMapPreview({onClose,currentLocation,selfUnitNumber,selfStatus,selfUserId,selfOfficer=null,activeCalls=[],otherUnits=[],route=[],destination,mapTheme='day',navigation=null,onCallClick,embedded=false,heading=null,onSelectPoint,onMapUnavailable,onMapReady,searchPins=[],selectedPin=null,speedMph=0,recenterRevision=0,mapPickEnabled=false,facilityFilters={},showPoliceStations=true,showFireStations=true,showJails=true,onSelectFacility,initialCenter=null,fitMarkers=false,geofence=null,allowBlankMapFallback=false,showDistress=false,centerDistress=false,tacticalCamera=null,districtOverlays=null}) {
+export default function TomTomSdkMapPreview({onClose,currentLocation,selfUnitNumber,selfStatus,selfUserId,selfOfficer=null,activeCalls=[],otherUnits=[],route=[],destination,mapTheme='day',navigation=null,onCallClick,embedded=false,heading=null,onSelectPoint,onMapUnavailable,onMapReady,searchPins=[],selectedPin=null,speedMph=0,recenterRevision=0,mapPickEnabled=false,facilityFilters={},showPoliceStations=true,showFireStations=true,showJails=true,onSelectFacility,initialCenter=null,fitMarkers=false,geofence=null,allowBlankMapFallback=false,showDistress=false,centerDistress=false,tacticalCamera=null,districtOverlays=null,patrolView=false}) {
   const recentMapCalls=useLiveMapWindow(activeCalls);
   const distressAlerts=useActiveDistress(showDistress);
   const centeredDistressRef=useRef(new Set());
@@ -383,7 +383,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,selfUnitNum
           style:{type:'standard',id:mapTheme==='night'?'streetDarkDriving':'streetLightDriving',include:[]},
           mapLibre:{container:elementRef.current,center:coords(currentLocation)
             ? [Number(currentLocation[1]),Number(currentLocation[0])] : coords(initialCenter)
-              ? [Number(initialCenter[1]),Number(initialCenter[0])] : [-77.436,37.541],zoom:fitMarkers?12:coords(currentLocation)?15:11.5,
+              ? [Number(initialCenter[1]),Number(initialCenter[0])] : [-77.436,37.541],zoom:fitMarkers?12:patrolView?NAVIGATION_PATROL_ZOOM:coords(currentLocation)?15:11.5,
             maxZoom:TOMTOM_CLOSE_ZOOM,maxPitch:55,pitch:embedded?0:30},
           // MapLibre's transformRequest MUST be synchronous; an async callback
           // returns a Promise instead of RequestParameters and breaks tiles.
@@ -472,7 +472,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,selfUnitNum
           if(!map.getSource('pathfinder-units')){
             map.addSource('pathfinder-units',{type:'geojson',data:featureCollection([])});
             map.addLayer({id:'pathfinder-units-dot',type:'symbol',source:'pathfinder-units',
-              layout:{'icon-image':['coalesce',['image',['get','vehicle']],['image',['get','icon']]],'icon-size':1.05,'icon-offset':['get','iconOffset'],'icon-pitch-alignment':'viewport','icon-rotation-alignment':'viewport','icon-allow-overlap':true,'icon-ignore-placement':true}});
+              layout:{'icon-image':['coalesce',['image',['get','vehicle']],['image',['get','icon']]],'icon-size':unitZoomExpression(1.05),'icon-offset':['get','iconOffset'],'icon-pitch-alignment':'viewport','icon-rotation-alignment':'viewport','icon-allow-overlap':true,'icon-ignore-placement':true}});
             addUnitStatusLayers(map,'pathfinder-units',[31,-11]);
           }
           if(!map.getSource('pathfinder-route')){
@@ -558,6 +558,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,selfUnitNum
           if(!features.length && mapClickEnabledRef.current)onSelectPointRef.current?.([event.lngLat.lat,event.lngLat.lng]);
         });
         map.on('dragstart',()=>{userInteractedRef.current=true;});
+        map.on('zoomstart',e=>{if(e.originalEvent)userInteractedRef.current=true;});
         // The SDK can preserve the driver's pitched camera during manual zoom.
         // Ease toward a readable near-top-down view at the closest street scale.
         map.on('zoomend',()=>{
@@ -688,6 +689,14 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,selfUnitNum
     const map=sdkRef.current?.mapLibreMap;
     if(ready&&map)syncCadData(map);
   },[ready,unitGroups,currentLocation,navigationActive,selfUnitNumber,selfStatus,recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays]);
+  // The first valid local fix may arrive after the map has opened at city scale.
+  const patrolCenteredRef=useRef(false);
+  useEffect(()=>{
+    const map=sdkRef.current?.mapLibreMap;
+    if(!ready||!patrolView||!map||!coords(currentLocation)||patrolCenteredRef.current||userInteractedRef.current||navigationActive)return;
+    patrolCenteredRef.current=true;
+    map.easeTo({center:[Number(currentLocation[1]),Number(currentLocation[0])],zoom:NAVIGATION_PATROL_ZOOM,duration:350});
+  },[ready,patrolView,currentLocation,navigationActive]);
   const navigationFollow = navigation?.follow !== false;
   const wasNavigatingRef = useRef(false);
   useEffect(()=>{
@@ -740,7 +749,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,selfUnitNum
     userInteractedRef.current=false;
     const map=sdkRef.current?.mapLibreMap;
     if(map && coords(currentLocation))map.easeTo({center:[Number(currentLocation[1]),Number(currentLocation[0])],
-      zoom:navigationActive?17.5:16,pitch:navigationActive?53:map.getPitch(),
+      zoom:navigationActive?17.5:patrolView?NAVIGATION_PATROL_ZOOM:16,pitch:navigationActive?53:map.getPitch(),
       offset:navigationActive?[0,Math.round(map.getContainer().clientHeight*0.19)]:[0,0],duration:550});
   },[ready,recenterRevision]);
   // Explicit tactical map controls. Do not recenter on background GPS updates.
@@ -748,7 +757,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,selfUnitNum
     const map=sdkRef.current?.mapLibreMap;
     if(!ready||!map||!tacticalCamera)return;
     const {mode,points}=tacticalCamera;
-    if(mode==='in'||mode==='out'){map.easeTo({zoom:safeZoom(map.getZoom()+(mode==='in'?1:-1)),duration:200});return;}
+    if(mode==='in'||mode==='out'){userInteractedRef.current=true;map.easeTo({zoom:safeZoom(map.getZoom()+(mode==='in'?1:-1)),duration:200});return;}
     const valid=(points||[]).filter(p=>mapped(p?.[0],p?.[1])).map(p=>[Number(p[1]),Number(p[0])]);
     if(!valid.length){if(mode==='overview')map.easeTo({center:[-77.436,37.541],zoom:11.5,pitch:0,bearing:0,duration:300});return;}
     if(mode==='focus'||valid.every(p=>p[0]===valid[0][0]&&p[1]===valid[0][1])){map.easeTo({center:valid[0],zoom:mode==='focus'?15:13,pitch:0,bearing:0,duration:300});return;}

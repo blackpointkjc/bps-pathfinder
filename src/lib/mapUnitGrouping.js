@@ -35,3 +35,18 @@ export function groupMapUnits(rows=[],radius=UNIT_GROUP_RADIUS_METERS){
 export function mapUnitPresentation(groups){
  return groups.flatMap(g=>g.count>=3?[{...g,unit:null,offset:0,kind:'group'}]:g.members.map((unit,i)=>({...g,unit,kind:g.count===2?'pair':'single',offset:g.count===2?(i===0?-UNIT_PAIR_OFFSET_PX:UNIT_PAIR_OFFSET_PX):0,latitude:g.count===2?g.latitude:Number(unit.latitude),longitude:g.count===2?g.longitude:Number(unit.longitude)})));
 }
+
+// Shared screen-size curve. Keep unit numbers readable at city scale without
+// covering several blocks; preserve full-size vehicles at street level.
+export const UNIT_ZOOM_STOPS=[[10,.28],[12,.38],[14,.55],[16,.78],[18,1],[19,1.15]];
+export function unitZoomScale(zoom){
+ const z=Number(zoom)||16;
+ for(let i=1;i<UNIT_ZOOM_STOPS.length;i++){
+  const [a,x]=UNIT_ZOOM_STOPS[i-1],[b,y]=UNIT_ZOOM_STOPS[i];
+  if(z<=b)return x+(y-x)*Math.max(0,(z-a)/(b-a));
+ }
+ return UNIT_ZOOM_STOPS.at(-1)[1];
+}
+export const unitZoomExpression=(factor=1)=>['interpolate',['linear'],['zoom'],...UNIT_ZOOM_STOPS.flatMap(([z,s])=>[z,s*factor])];
+export const unitZoomOffset=(x,y)=>['interpolate',['linear'],['zoom'],...UNIT_ZOOM_STOPS.flatMap(([z,s])=>[z,['literal',[x*s,y*s]]])];
+export const NAVIGATION_PATROL_ZOOM=16.5;

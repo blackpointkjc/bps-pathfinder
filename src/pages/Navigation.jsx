@@ -1770,7 +1770,7 @@ function NavigationWorkspace({embedded=false}={}) {
                   <Suspense fallback={<div role="status" className="absolute inset-0 flex items-center justify-center bg-slate-950 text-sm text-white">Loading TomTom live map…</div>}>
                     <TomTomSdkMapPreview showDistress
                       key={'tomtom-gps-'+tomTomRecoveryAttempt}
-                      embedded allowBlankMapFallback tacticalCamera={!isNavigating?cadMapCamera:null}
+                      embedded patrolView allowBlankMapFallback tacticalCamera={!isNavigating?cadMapCamera:null}
                       currentLocation={isNavigating ? (navigationDisplayLocation || currentLocation) : currentLocation}
                       selfUserId={currentUser?.id}
                       selfOfficer={currentUser}

@@ -1,8 +1,8 @@
 import { leafletUnitBadge } from '@/lib/mapUnitStatus';
 import interceptorFront from './assets/bps-interceptor-front.png?inline';
-import { Fragment } from 'react';
-import { Circle, Marker, Popup } from 'react-leaflet';
-import {groupMapUnits,mapUnitPresentation,mapUnitKey} from '@/lib/mapUnitGrouping';
+import { Fragment,useState } from 'react';
+import { Circle, Marker, Popup,useMapEvents } from 'react-leaflet';
+import {groupMapUnits,mapUnitPresentation,mapUnitKey,unitZoomScale} from '@/lib/mapUnitGrouping';
 import MapUnitGroupDetails from './MapUnitGroupDetails';
 import L from 'leaflet';
 import { Badge } from '@/components/ui/badge';
@@ -47,8 +47,19 @@ const getStatusColor = (status) => {
     }
 };
 
+function scaledUnitIcon(icon,scale,offset=0){
+ const [w,h]=icon.options.iconSize||[72,58];
+ const [ax,ay]=icon.options.iconAnchor||[36,23];
+ const [px,py]=icon.options.popupAnchor||[0,-40];
+ return L.divIcon({...icon.options,
+  html:`<div style="width:${w}px;height:${h}px;transform:scale(${scale});transform-origin:top left">${icon.options.html}</div>`,
+  iconSize:[w*scale,h*scale],iconAnchor:[(ax-offset)*scale,ay*scale],popupAnchor:[(px+offset)*scale,py*scale]});
+}
 export default function OtherUnitsLayer({ units=[], currentUserId, onUnitClick, selfUnit=null, selfIcon=null }) {
     
+    const map=useMapEvents({zoomend:()=>setZoom(map.getZoom())});
+    const [zoom,setZoom]=useState(()=>map.getZoom());
+    const scale=unitZoomScale(zoom);
     // Keep every officer represented, but merge markers that are physically within
     // 25 feet so overlapping icons never hide one another.
     const toLocTs = v => { const t = new Date(v || 0).getTime(); return Number.isFinite(t) ? t : 0; };
@@ -99,9 +110,9 @@ export default function OtherUnitsLayer({ units=[], currentUserId, onUnitClick, 
     return (<>
       {unitsToShow.filter(u=>u.location_state==='low_accuracy'&&u.display_accuracy).map(u=><Circle key={'accuracy:'+mapUnitKey(u)} center={[u.latitude,u.longitude]} radius={Math.max(25,u.display_accuracy)} pathOptions={{color:'#f59e0b',weight:1.5,fillOpacity:.08,dashArray:'6 6'}}/>)}
       {markers.map(entry=>{
-        if(entry.kind==='group')return <Marker key={entry.id} position={[entry.latitude,entry.longitude]} title={entry.count+' nearby units'} icon={L.divIcon({
+        if(entry.kind==='group')return <Marker key={entry.id} position={[entry.latitude,entry.longitude]} title={entry.count+' nearby units'} icon={scaledUnitIcon(L.divIcon({
           className:'custom-marker patrol-vehicle-marker',
-          html:`<div style="position:relative;width:72px;height:58px"><img alt="" src="${interceptorFront}" style="width:72px;height:43px;object-fit:contain;filter:drop-shadow(0 0 2px white)"><span style="position:absolute;right:-4px;top:-5px;background:#1d4ed8;border:2px solid white;border-radius:12px;color:white;padding:2px 6px;font:800 14px Arial">${entry.count}</span><span style="position:absolute;top:42px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#07131c;color:white;border:1px solid #60a5fa;border-radius:4px;padding:1px 5px;font:800 12px Arial">${entry.count} UNITS</span></div>`,iconSize:[72,58],iconAnchor:[36,23],popupAnchor:[0,-40]})}>
+          html:`<div style="position:relative;width:72px;height:58px"><img alt="" src="${interceptorFront}" style="width:72px;height:43px;object-fit:contain;filter:drop-shadow(0 0 2px white)"><span style="position:absolute;right:-4px;top:-5px;background:#1d4ed8;border:2px solid white;border-radius:12px;color:white;padding:2px 6px;font:800 14px Arial">${entry.count}</span><span style="position:absolute;top:42px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#07131c;color:white;border:1px solid #60a5fa;border-radius:4px;padding:1px 5px;font:800 12px Arial">${entry.count} UNITS</span></div>`,iconSize:[72,58],iconAnchor:[36,23],popupAnchor:[0,-40]}),scale)}>
           <Popup autoPan={false}><div className="p-2"><h3 className="mb-2 font-bold text-slate-900">{entry.count} nearby units</h3><MapUnitGroupDetails members={entry.members} onNavigate={onUnitClick}/></div></Popup>
         </Marker>;
         const unit=entry.unit;
@@ -110,7 +121,7 @@ export default function OtherUnitsLayer({ units=[], currentUserId, onUnitClick, 
                 const markerKey=mapUnitKey(unit);
                 const icon=unit.self&&selfIcon?selfIcon:createOtherUnitIcon(unit.status, unit.heading, flashAssignedEnroute, unit.is_supervisor, unit.unit_number || unit.unitName);
                 // Adjust the icon anchor only, not the underlying GPS position.
-                const displayedIcon=entry.offset?L.divIcon({...icon.options,iconAnchor:[36-entry.offset,23],popupAnchor:[entry.offset,-40]}):icon;
+                const displayedIcon=scaledUnitIcon(icon,scale,entry.offset);
                 return (
                 <Fragment key={markerKey}>
 

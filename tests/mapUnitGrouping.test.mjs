@@ -26,6 +26,14 @@ test('both live map engines use shared grouping and open group unit lists',()=>{
  for(const code of [t,l]){assert.match(code,/groupMapUnits\(/);assert.match(code,/mapUnitPresentation\(/);assert.match(code,/<MapUnitGroupDetails/);}
  assert.match(t,/'icon-offset':\['get','iconOffset'\]/);
  assert.match(t,/setSelectedUnitKey\(String\(key\)\)/);
- assert.match(l,/iconAnchor:\[36-entry.offset,23\]/);
+ assert.match(l,/scaledUnitIcon\(icon,scale,entry.offset\)/);
  assert.match(v,/selfUnit=\{currentUserId&&safeCurrentLocation&&!ownLocationHidden/);
+});
+
+test('patrol vehicles scale down at city zoom and up at street zoom',async()=>{
+ const {unitZoomScale,unitZoomExpression,NAVIGATION_PATROL_ZOOM}=await import('../src/lib/mapUnitGrouping.js');
+ assert.ok(unitZoomScale(12)<.4);assert.ok(unitZoomScale(16)>.7);
+ assert.equal(unitZoomScale(18),1);assert.ok(unitZoomScale(19)>1);
+ assert.equal(NAVIGATION_PATROL_ZOOM,16.5);
+ assert.equal(unitZoomExpression()[2][0],'zoom');
 });
