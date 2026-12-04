@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
       } catch { /* Missing or unprivileged credentials remain unauthorized. */ }
     }
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    const authorized = user.role === 'admin' || user.role === 'dispatch' || Boolean(user.dispatch_role)
+    const authorized = user.is_service === true || user.role === 'admin' || user.role === 'dispatch' || Boolean(user.dispatch_role)
       || hasRole(user, 'full_access') || hasRole(user, 'cad_access') || hasRole(user, 'supervisor') || hasRole(user, 'dispatch');
     if (!authorized) return Response.json({ error: 'Dispatch or supervisor access required' }, { status: 403 });
 
@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
     // made a healthy dispatch decision vulnerable to rate limits and generic 500s.
     // Resolve the exact alert/property first, then load only operational datasets.
     if (!call) return Response.json({ error: 'Call not found' }, { status: 404 });
-    if (!simulation && ['cleared', 'cancelled', 'canceled', 'closed', 'resolved'].includes(lower(call.status))) return Response.json({ success: true, skipped: true, reason: 'Call is no longer active' });
+    if (!simulation && (call.time_closed || ['cleared', 'cancelled', 'canceled', 'closed', 'completed', 'resolved'].includes(lower(call.status)))) return Response.json({ success: true, skipped: true, reason: 'Call is no longer active' });
     const publicCall=call.source==='public_helpme';
     // Evaluate new public calls immediately; a recently authenticated
     // dispatcher is not necessarily watching CAD. Existing assigned units and
@@ -445,20 +445,27 @@ Deno.serve(async (req) => {
           ? 'no_eligible_unit'
           : staffingShortfall > 0 ? 'partially_assigned' : 'assigned';
     const cadNumber = call.agency_cad_number || call.bps_reference || call.call_id || call.id;
+    // The assignment row is written before its notifications and call mirror.
+    // Resume only assignments owned by this alert if a previous run stopped mid-write.
+    const pendingDelivery = existingAssignmentSummaries.filter(summary =>
+      existingCallAssignments.some((assignment: any) => String(assignment.unit_id) === summary.unit_id
+        && !assignment.cleared_at
+        && assignment.description === `Automatically assigned from verified property alert ${alert.id}`));
+    const deliveries = [...pendingDelivery, ...newRecommendations];
 
     await renewLease();
     let assignmentCreated = false;
     let unitStatusChanged = false;
-    if (['assigned', 'partially_assigned'].includes(decision) && newRecommendations.length) {
+    if (['assigned', 'partially_assigned'].includes(decision) && deliveries.length) {
       const nowIso = new Date().toISOString();
       const existingAssignedIds = new Set(Array.isArray(call.assigned_units) ? call.assigned_units.map(String) : []);
       const nextAssignedIds = new Set(existingAssignedIds);
       let hasPrimaryAssignment = existingCallAssignments.some((item: any) => lower(item.role) === 'primary');
 
-      for (const recommendation of newRecommendations) {
+      for (const recommendation of deliveries) {
         await renewLease();
         const unitId = String(recommendation.unit_id);
-        const assignmentRole = hasPrimaryAssignment ? 'backup' : 'primary';
+        const assignmentRole = recommendation.already_assigned ? recommendation.role : hasPrimaryAssignment ? 'backup' : 'primary';
         hasPrimaryAssignment = true;
         const existingAssignments = await base44.asServiceRole.entities.CallAssignment.filter({ call_id: callId, unit_id: unitId }, '-assigned_at', 20);
         const hasActiveAssignment = (existingAssignments || []).some((item: any) => !['cleared', 'cancelled','canceled','closed','completed','resolved'].includes(lower(item.status)));
@@ -466,9 +473,9 @@ Deno.serve(async (req) => {
         // A dispatcher can explicitly reassign later through the manual assignment workflow,
         // but realtime/refresh reevaluation cannot recreate the cleared assignment.
         const wasPreviouslyCleared = (existingAssignments || []).some((item: any) => lower(item.status) === 'cleared');
-        if(wasPreviouslyCleared&&!hasActiveAssignment)continue;
+        if (!hasActiveAssignment && (wasPreviouslyCleared || recommendation.already_assigned)) continue;
         nextAssignedIds.add(unitId);
-        if (!hasActiveAssignment && !wasPreviouslyCleared) {
+        if (!hasActiveAssignment && !wasPreviouslyCleared && !recommendation.already_assigned) {
           await base44.asServiceRole.entities.CallAssignment.create({
             call_id: callId,
             unit_id: unitId,
@@ -486,7 +493,8 @@ Deno.serve(async (req) => {
         const currentStatus=lower(session?.status||officer?.status);
         const queued=Boolean(currentId&&currentId!==callId)||['busy','enroute','en route','on scene','dispatched'].includes(currentStatus)&&currentId!==callId;
         const statusUpdate = {status:'Dispatched',current_call_id:callId,current_call_info:`${cadNumber} · ${call.incident||'Property alert'} · ${property.site_name||property.address}`,last_updated:nowIso,status_since:nowIso};
-        if(!queued){
+        const progressed = existingAssignments.some((item: any) => ['accepted','acknowledged','enroute','on_scene','on scene'].includes(lower(item.status)));
+        if (!queued && !progressed && (currentId !== callId || currentStatus !== 'dispatched')) {
           if(officer){await base44.asServiceRole.entities.User.update(officer.id,statusUpdate);unitStatusChanged=true;}
           if(session){await base44.asServiceRole.entities.ActiveOfficer.update(session.id,{status:'Dispatched',current_call_id:callId,current_call_info:statusUpdate.current_call_info,last_update:nowIso,session_active:true});unitStatusChanged=true;}
         }

@@ -206,10 +206,11 @@ var PROPERTY_MONITORING_EDGE_TOLERANCE_METERS = 100;
 // time is informational; a still-active call must not become silent history
 // simply because GRAC publishes late or a boundary match is recovered.
 function isFreshLivePropertyCall(call) {
-  return !!call?.id && call.manual_dismissed!==true && !call.time_cleared && !['cleared','cancelled','canceled','closed','resolved','completed'].includes(String(call.status||'').trim().toLowerCase());
+  return !!call?.id && call.manual_dismissed!==true && !call.time_cleared && !call.time_closed && !['cleared','cancelled','canceled','closed','resolved','completed'].includes(String(call.status||'').trim().toLowerCase());
 }
 var normalizeStatus = (raw) => {
   const value = String(raw || "").trim().toUpperCase();
+  if (/^(CLEARED|CANCELLED|CANCELED|CLOSED|COMPLETED|RESOLVED)(?:$|\s|\s*[-·:])/.test(value)) return 'Cleared';
   if (value.includes("DISPATCH") || value.includes("ASSIGN")) return "Dispatched";
   if (value.includes("ENROUTE") || value.includes("EN ROUTE")) return "Enroute";
   if (value.includes("ARRIV") || value.startsWith("ARV") || value.includes("ON SCENE")) return "On Scene";
@@ -1235,12 +1236,18 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
   }
   waitUntil(Promise.allSettled(sideEffects));
   const closedIds = closedIdsFromSource;
-  try{await repairRecentPropertyAnnouncementEvents(base44,alerts,saved,monitored,closedIds);}catch(error){alertFailures++;console.error('Property announcement recovery deferred to next poll',error?.message||error);}
-
-  const activeIds = new Set(saved.filter((call) => !closedIds.has(String(call.id)) && !["Cleared", "Cancelled"].includes(String(call.status))).map((call) => String(call.id)));
+  const currentCalls = new Map();
+  for (const source of recent) {
+    const stored = matchAgencyRecord(source,byExternal,byLegacy);
+    if (!stored || closedIds.has(String(stored.id)) || !isFreshLivePropertyCall(stored)) continue;
+    const row = {...stored, ...source, id:stored.id};
+    if (isFreshLivePropertyCall(row)) currentCalls.set(String(stored.id), row);
+  }
+  for (const call of createdCalls) if (isFreshLivePropertyCall(call)) currentCalls.set(String(call.id), call);
+  try{await repairRecentPropertyAnnouncementEvents(base44,alerts,[...currentCalls.values()],monitored,closedIds);}catch(error){alertFailures++;console.error('Property announcement recovery deferred to next poll',error?.message||error);}
   const properties = new Map(monitored.map((property) => [String(property.id), property]));
   const candidates = alerts.filter((alert) => {
-    if (!activeIds.has(String(alert.callId)) || alert.is_test === true || ["resolved", "false_alarm", "test"].includes(String(alert.lifecycle_status || "").toLowerCase())) return false;
+    if (!currentCalls.has(String(alert.callId)) || alert.is_test === true || ["resolved", "false_alarm", "test", "inactive", "closed"].includes(String(alert.lifecycle_status || "").toLowerCase())) return false;
     const property = properties.get(String(alert.propertyId));
     if (!property) return false;
     const call = saved.find((row) => String(row.id) === String(alert.callId));
