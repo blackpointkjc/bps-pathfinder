@@ -58,6 +58,7 @@ export default function RateLimitDiagnostics({ open, onClose }) {
     const payload = {
       exported_at: new Date().toISOString(),
       health,
+      history_window_minutes: 15,
       top_sources: summary.slice(0, 30),
       rate_limits: rateLimits.slice(0, 100),
       recent_requests: recent,
@@ -87,11 +88,17 @@ export default function RateLimitDiagnostics({ open, onClose }) {
 
         <div className="grid grid-cols-2 gap-2 border-b border-slate-800 p-3 sm:grid-cols-5">
           <div className="rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2"><div className="text-lg font-black text-white">{rows.length}</div><div className="text-[8px] font-black uppercase text-slate-500">Logged Events</div></div>
-          <div className="rounded-lg border border-red-500/40 bg-red-950/25 px-3 py-2"><div className="text-lg font-black text-red-300">{rateLimits.length}</div><div className="text-[8px] font-black uppercase text-red-200/60">429 / Rate Limits</div></div>
+          <div className="rounded-lg border border-red-500/40 bg-red-950/25 px-3 py-2"><div className="text-lg font-black text-red-300">{rateLimits.length}</div><div className="text-[8px] font-black uppercase text-red-200/60">429s · Last 15 min</div></div>
           <div className="rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2"><div className="text-lg font-black text-cyan-300">{health.queuedReads}</div><div className="text-[8px] font-black uppercase text-slate-500">Queued Reads</div></div>
           <div className="rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2"><div className="text-lg font-black text-blue-300">{health.activeReads}</div><div className="text-[8px] font-black uppercase text-slate-500">Active Reads</div></div>
           <div className="rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2"><div className="text-lg font-black text-amber-300">{health.activeWrites}</div><div className="text-[8px] font-black uppercase text-slate-500">Active Writes</div></div>
         </div>
+
+        {!health.criticalRetryAt && rateLimits.length>0 && (
+          <p className="border-b border-slate-800 px-4 py-2 text-xs text-slate-300">
+            Provider retry window ended. The 429s above are still in the 15-minute request history.
+          </p>
+        )}
 
         {health.rateLimitedUntil && (
           <div className="flex items-center gap-2 border-b border-red-700/60 bg-red-950/40 px-4 py-2 text-[10px] font-black text-red-200">
