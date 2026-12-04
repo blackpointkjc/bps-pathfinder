@@ -10,7 +10,7 @@ import { base44, clearBase44ReadCacheMatching, getBase44RequestHealth } from '@/
 const SNAPSHOT_TTL_MS = 30_000;
 const FORCE_REFRESH_DEDUPE_MS = 15_000;
 const MAX_USABLE_GPS_ACCURACY_METERS = 2000;
-const GPS_PUBLISH_MIN_MS = 30 * 1000;
+const GPS_PUBLISH_MIN_MS = 10 * 1000;
 const HEARTBEAT_PUBLISH_MIN_MS = 2 * 60 * 1000;
 const CROSS_KIND_BURST_GAP_MS = 5 * 1000;
 const PUBLISH_LOCK_PREFIX = 'bps:pathfinder:location-publish:';
@@ -19,6 +19,7 @@ const snapshotCache = new Map();
 const inflight = new Map();
 const lastForcedAt = new Map();
 const latestDutyEvents = new Map();
+const latestPositionEvents = new Map();
 let localPublishPromise = null;
 
 function cacheKey(locationOnly, includeLastKnown) { if (includeLastKnown) return 'admin-location'; return locationOnly ? 'location' : 'full'; }
@@ -76,6 +77,10 @@ export function applyOfficerLocationEvent(rows = [], event) {
     if (!matches) return row;
 
     const next = { ...row };
+    const previousFix=Date.parse(row.gps_updated_at||'')||0;
+    const incomingFix=Date.parse(record.gps_updated_at||'')||0;
+    const oldPosition=!!incomingFix&&incomingFix<previousFix&&record.live_location_hidden!==true&&(!record.tracking_session_key||record.tracking_session_key===row.tracking_session_key);
+
     const fields = [
       ...(event?.directory_profile ? ['unit_number','rank','first_name','last_name','full_name','officer_name','profile_photo_url','status_since','platoon','oversight_platoon'] : []),
       'status','session_active','current_call_id','current_call_info','current_location',
@@ -89,6 +94,7 @@ export function applyOfficerLocationEvent(rows = [], event) {
       // statuses; explicit User duty updates still flow through this stream.
       if (row?.status_source && !event?.directory_profile && ['status','current_call_id','current_call_info'].includes(field)) continue;
       if (record[field] === undefined) continue;
+      if(oldPosition&&['latitude','longitude','heading','speed','accuracy','gps_updated_at','gps_source'].includes(field))continue;
       if(event?.directory_profile&&['status','status_since','current_call_id','current_call_info'].includes(field)){
         const incoming=Date.parse(record.status_since||record.last_updated||'')||0;
         const previous=Date.parse(row.status_since||'')||0;
@@ -119,6 +125,12 @@ function applyRealtimeEventToSnapshotCache(event) {
       const old=latestDutyEvents.get(id);
       if(!old||at>=old.at)latestDutyEvents.set(id,{at,event});
     }
+  }
+  if(!event?.directory_profile&&row){
+    const id=String(row.officer_email||row.email||row.id||event.id||'').toLowerCase();
+    const at=Date.parse(row.gps_updated_at||'')||0;
+    const old=latestPositionEvents.get(id);
+    if(id&&(event.type==='delete'||row.live_location_hidden===true||row.session_active===false||at&&(!old||at>=old.at)))latestPositionEvents.set(id,{at,event,received:Date.now()});
   }
   for (const [key, cached] of snapshotCache.entries()) {
     if (!cached?.payload) continue;
@@ -358,6 +370,12 @@ export async function getOfficerLocationSnapshot({ locationOnly = false, force =
       // the status changed, rather than replacing the board with stale data.
       for(const [id,entry] of latestDutyEvents){
         if(cachedAt-entry.at>5*60*1000){latestDutyEvents.delete(id);continue;}
+        if(Array.isArray(rawPayload.units))rawPayload.units=applyOfficerLocationEvent(rawPayload.units,entry.event);
+        if(Array.isArray(rawPayload.users))rawPayload.users=applyOfficerLocationEvent(rawPayload.users,entry.event);
+      }
+      for(const [id,entry] of latestPositionEvents){
+        if(cachedAt-entry.received>120000){latestPositionEvents.delete(id);continue;}
+        if(entry.received<now)continue;
         if(Array.isArray(rawPayload.units))rawPayload.units=applyOfficerLocationEvent(rawPayload.units,entry.event);
         if(Array.isArray(rawPayload.users))rawPayload.users=applyOfficerLocationEvent(rawPayload.users,entry.event);
       }

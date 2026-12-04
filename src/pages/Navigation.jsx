@@ -470,7 +470,7 @@ function NavigationWorkspace({embedded=false}={}) {
         // publishing GPS at once cannot trigger a full roster read for each event.
         const fallback = setInterval(() => {
             if (document.visibilityState === 'visible') fetchOtherUnits();
-        }, 120000);
+        }, 45000);
         window.addEventListener('bps-operational-resume', recoverUnits);
         window.addEventListener('online', recoverUnits);
         window.addEventListener('pageshow', recoverUnits);

@@ -63,6 +63,7 @@ export default function BackgroundLocationTracker({ user }) {
   const geofenceStateRef = useRef(new Map());
   const activeOfficerRecordRef = useRef(null);
   const uploadInFlightRef = useRef(null);
+  const lastHistoryAttemptRef = useRef(0);
   const rateLimitBackoffUntilRef = useRef(0);
   const sessionStartedRef = useRef(new Date().toISOString());
   const trackingDeviceIdRef = useRef(getTrackingDeviceId());
@@ -115,8 +116,7 @@ export default function BackgroundLocationTracker({ user }) {
     persistOfficerStatus('Available', { force: true })
       .then(() => {
         queryClient.invalidateQueries({ queryKey: ['currentUser'] });
-        queryClient.invalidateQueries({ queryKey: ['activeOfficers'] });
-        queryClient.invalidateQueries({ queryKey: ['activeOfficerLocations'] });
+        // Realtime ActiveOfficer updates deliver positions without forcing a full roster read.
       })
       .catch(error => {
         const message = String(error?.message || error || '');
@@ -299,10 +299,10 @@ export default function BackgroundLocationTracker({ user }) {
         // External NMEA/USB is a live tactical source: publish it at near-live
         // cadence instead of holding a good fix for 30-60 seconds. Moving browser
         // GPS stays conservative to avoid unnecessary backend pressure.
-        const livePushIntervalMs = moving ? 30000 : 60000;
+        const livePushIntervalMs = moving ? 10000 : 20000;
         // Keep high-frequency serial/browser fixes locally for navigation;
-        // cloud GPS persists at most every 30 seconds while moving and every
-        // minute while parked. ActiveOfficer realtime pushes still drive maps.
+        // cloud GPS persists every 10 seconds while moving and every
+        // 20 seconds while parked when fresh fixes and service capacity permit. ActiveOfficer realtime pushes still drive maps.
         if (uploadInFlightRef.current || now < rateLimitBackoffUntilRef.current) return;
         if (!restoreLiveSharing && now - Math.max(lastGpsPushRef.current, lastGpsAttemptRef.current) < livePushIntervalMs) return;
         lastGpsAttemptRef.current = now;
@@ -325,7 +325,7 @@ export default function BackgroundLocationTracker({ user }) {
           speed: speedMph,
           accuracy: accuracy,
           gps_source: fix.source || 'browser_geolocation',
-          record_history: true,
+          record_history: now - lastHistoryAttemptRef.current >= (moving || fix.source === 'external_serial' ? 30000 : 60000),
           reset_gps: restoreLiveSharing,
           publish_interval_ms: livePushIntervalMs,
           device_id: trackingDeviceIdRef.current,
@@ -335,6 +335,8 @@ export default function BackgroundLocationTracker({ user }) {
         if (!liveResult?.success || liveResult.suppressed) return;
         lastLivePushRef.current = Date.now();
         if (!liveResult.gps_accepted) return;
+        if (liveResult.history_recorded) lastHistoryAttemptRef.current = now;
+        else if (!liveResult.history_error && now-lastHistoryAttemptRef.current >= (moving || fix.source === 'external_serial' ? 30000 : 60000)) lastHistoryAttemptRef.current=now;
         lastGpsPushRef.current = now;
         lastPushedFixRef.current = { latitude: lat, longitude: lng, timestamp: fixTimestamp };
         if (liveResult.history_error) {
@@ -357,8 +359,7 @@ export default function BackgroundLocationTracker({ user }) {
         }));
         
         // Invalidate active officers query to refresh map
-        queryClient.invalidateQueries({ queryKey: ['activeOfficers'] });
-        queryClient.invalidateQueries({ queryKey: ['activeOfficerLocations'] });
+        // Realtime ActiveOfficer updates deliver positions without forcing a full roster read.
 
         // Keep geofence evaluation at one minute even though live GPS persists faster.
         if (!liveResult.live_location_hidden && activeEntry && now - lastGeofenceCheckRef.current >= 60000 && locations) {
