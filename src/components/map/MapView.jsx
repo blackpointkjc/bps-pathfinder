@@ -1,3 +1,4 @@
+import { leafletUnitBadge } from '@/lib/mapUnitStatus';
 import interceptorFront from './assets/bps-interceptor-front.png?inline';
 import interceptorRear from './assets/bps-interceptor-rear.png?inline';
 import EmergencyStationMarkers from './EmergencyStationMarkers';
@@ -35,28 +36,24 @@ L.Icon.Default.mergeOptions({
     shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
 });
 
-const makeCurrentOfficerVehicle = (heading = null, flashAssignedEnroute = false, unitName = 'YOU', rearView = false) => {
+const makeCurrentOfficerVehicle = (heading = null, flashAssignedEnroute = false, unitName = 'YOU', rearView = false, status) => {
     const normalizedHeading = Number.isFinite(Number(heading)) ? ((Number(heading) % 360) + 360) % 360 : 0;
-    const unitLabel = String(unitName || 'YOU').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 7) || 'YOU';
     return new L.DivIcon({
         className: 'custom-marker patrol-vehicle-marker current-officer-marker',
         html: `
-          <div style="position:relative;width:41px;height:48px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.58));">
+          <div style="position:relative;width:72px;height:58px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.58));">
             ${flashAssignedEnroute ? `<div style="position:absolute;left:14px;top:0;width:30px;height:7px;border-radius:5px;overflow:hidden;border:1px solid #fff;z-index:4;background:#052e16"><span style="position:absolute;left:0;top:0;width:50%;height:100%;background:#22c55e;animation:bpsCurrentAssignedFlash .75s infinite"></span><span style="position:absolute;right:0;top:0;width:50%;height:100%;background:#ffffff;animation:bpsCurrentAssignedFlash .75s .375s infinite"></span></div>` : ''}
             <img alt="" src="${rearView ? interceptorRear : interceptorFront}" style="position:absolute;left:0;top:0;width:72px;height:43px;object-fit:contain;z-index:2;filter:drop-shadow(0 0 2px #fff8df) drop-shadow(0 0 2px #fff8df)">
-            <span style="position:absolute;z-index:3;top:41px;left:36px;transform:translateX(-50%);color:#fff;background:#07131c;border:1px solid #67e8f9;border-radius:4px;padding:0 4px;font:900 11px Arial,sans-serif;white-space:nowrap">${unitLabel}</span>
+            ${leafletUnitBadge(status, unitName, 'YOU')}
             ${Number.isFinite(Number(heading)) ? `<div style="position:absolute;left:32px;top:-9px;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:11px solid #67e8f9;transform:rotate(${normalizedHeading}deg);transform-origin:4px 42px;z-index:1"></div>` : ''}
           </div>
           <style>@keyframes bpsCurrentAssignedFlash{0%,48%{opacity:1}50%,100%{opacity:.18}}</style>
         `,
-        iconSize: [72, 54],
+        iconSize: [72, 58],
         iconAnchor: [36, 23],
         popupAnchor: [0, -42],
     });
 };
-
-const createCurrentLocationIcon = (flashAssignedEnroute = false, unitName = 'YOU') => makeCurrentOfficerVehicle(null, flashAssignedEnroute, unitName);
-const createLocationWithHeading = (heading, flashAssignedEnroute = false, unitName = 'YOU') => makeCurrentOfficerVehicle(heading, flashAssignedEnroute, unitName);
 
 // Custom red marker for destination
 const destinationIcon = new L.DivIcon({
@@ -241,7 +238,7 @@ function MapController({ center, routeBounds, mapCenter, fitBounds, mapPickEnabl
 
 const validCoordPair = value => Array.isArray(value) && value.length >= 2 && value.slice(0,2).every(v => v !== null && v !== undefined && String(v).trim() !== "" && Number.isFinite(Number(v))) && Math.abs(Number(value[0])) <= 90 && Math.abs(Number(value[1])) <= 180;
 
-const MapView = function MapView({ currentLocation, destination, route, trafficSegments, useOfflineTiles, activeCalls, heading, locationHistory, unitName, flashAssignedEnroute = false, otherUnits, currentUserId, onCallClick, speed, mapCenter, fitBounds, isNavigating, gpsFollowEnabled = false, recenterRevision = 0, baseMapType = 'street', jurisdictionFilters, showPoliceStations = true, showFireStations = true, showJails = true, searchPin = null, searchPins = [], mapPickEnabled = false, onMapPick = null, onNavigateToPoint = null, onNavigateToJail = () => {}, mapTheme = 'day', showHeatmap = false, children, allCalls = [] }) {
+const MapView = function MapView({ currentLocation, destination, route, trafficSegments, useOfflineTiles, activeCalls, heading, locationHistory, unitName, unitStatus, flashAssignedEnroute = false, otherUnits, currentUserId, onCallClick, speed, mapCenter, fitBounds, isNavigating, gpsFollowEnabled = false, recenterRevision = 0, baseMapType = 'street', jurisdictionFilters, showPoliceStations = true, showFireStations = true, showJails = true, searchPin = null, searchPins = [], mapPickEnabled = false, onMapPick = null, onNavigateToPoint = null, onNavigateToJail = () => {}, mapTheme = 'day', showHeatmap = false, children, allCalls = [] }) {
     const ownLocationHidden = useOwnLocationHidden(currentUserId);
     const safeCurrentLocation = validCoordPair(currentLocation) ? [Number(currentLocation[0]), Number(currentLocation[1])] : null;
     const safeMapCenter = validCoordPair(mapCenter) ? [Number(mapCenter[0]), Number(mapCenter[1])] : null;
@@ -331,7 +328,7 @@ const MapView = function MapView({ currentLocation, destination, route, trafficS
                     key="self-location"
                     zIndexOffset={1500}
                     position={safeCurrentLocation}
-                    icon={isNavigating ? makeCurrentOfficerVehicle(0, flashAssignedEnroute, unitName, true) : heading !== null ? createLocationWithHeading(heading, flashAssignedEnroute, unitName) : createCurrentLocationIcon(flashAssignedEnroute, unitName)}
+                    icon={makeCurrentOfficerVehicle(isNavigating ? 0 : heading, flashAssignedEnroute, unitName, isNavigating, unitStatus)}
                 />
             )}
             

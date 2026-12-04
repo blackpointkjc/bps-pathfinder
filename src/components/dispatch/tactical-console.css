@@ -190,3 +190,4 @@
 .tac-call-strip[data-sla=overdue]{background:#1d1a20}
 .tac-call-strip[data-sla=overdue]:hover{background:#2a2027}
 .tac-call-strip[data-sla=watch]{background:#1a2129}
+.tac-unit-status-dot { display:inline-block; width:8px; height:8px; border:1px solid #e4edf5; border-radius:50%; margin-inline-end:4px; }

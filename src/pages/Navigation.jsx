@@ -1772,6 +1772,8 @@ function NavigationWorkspace({embedded=false}={}) {
                       key={'tomtom-gps-'+tomTomRecoveryAttempt}
                       embedded allowBlankMapFallback tacticalCamera={!isNavigating?cadMapCamera:null}
                       currentLocation={isNavigating ? (navigationDisplayLocation || currentLocation) : currentLocation}
+                      selfUnitNumber={currentUser?.unit_number || unitName}
+                      selfStatus={unitStatus}
                       activeCalls={showActiveCalls ? displayedCalls : []}
                       otherUnits={mapVisibleUnits}
                       route={navRoute}
@@ -1809,7 +1811,8 @@ function NavigationWorkspace({embedded=false}={}) {
                     activeCalls={showActiveCalls ? displayedCalls : []}
                     heading={heading}
                     locationHistory={isLiveTracking ? locationHistory : []}
-                    unitName={unitName || currentUser?.unit_number}
+                    unitName={currentUser?.unit_number || unitName}
+                    unitStatus={unitStatus}
                     flashAssignedEnroute={flashSelfAssignedEnroute && isLiveTracking}
                     otherUnits={mapVisibleUnits}
                     currentUserId={currentUser?.id}

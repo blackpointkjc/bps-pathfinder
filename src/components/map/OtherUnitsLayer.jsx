@@ -1,3 +1,4 @@
+import { leafletUnitBadge } from '@/lib/mapUnitStatus';
 import interceptorFront from './assets/bps-interceptor-front.png?inline';
 import { Fragment } from 'react';
 import { Circle, Marker, Popup } from 'react-leaflet';
@@ -6,46 +7,22 @@ import L from 'leaflet';
 import { Badge } from '@/components/ui/badge';
 import { Car, Radio, Clock } from 'lucide-react';
 
-// Get agency label from unit data
-const getAgencyLabel = (unitNumber) => {
-    if (!unitNumber) return 'UNIT';
-    const num = unitNumber.toString().toUpperCase();
-    
-    if (num.includes('HENRICO') || num.includes('HPD')) return 'HPD';
-    if (num.includes('RICHMOND') || num.includes('RPD')) return 'RPD';
-    if (num.includes('CHESTERFIELD') || num.includes('CCPD')) return 'CCPD';
-    if (num.includes('HFD')) return 'HFD';
-    
-    return num.slice(0, 4) || 'UNIT';
-};
-
-// BPS vehicle with a status-colored unit label.
-const createOtherUnitIcon = (status, heading, flashAssignedEnroute, isSupervisor, unitNumber, locationState = 'live') => {
-    let statusColor = '#64748B';
-    if (status === 'Dispatched' || status === 'Enroute') statusColor = '#EF4444';
-    else if (status === 'On Scene') statusColor = '#22C55E';
-    else if (status === 'Busy') statusColor = '#F59E0B';
-    else if (status === 'Out of Service') statusColor = '#475569';
-    if (isSupervisor) statusColor = '#EAB308';
-    if (locationState === 'last_known' || locationState === 'site_fallback' || locationState === 'shift_clock_in') statusColor = '#94A3B8';
-    if (locationState === 'low_accuracy') statusColor = '#F59E0B';
-
+const createOtherUnitIcon = (status, heading, flashAssignedEnroute, isSupervisor, unitNumber) => {
     const normalizedHeading = Number.isFinite(Number(heading)) ? ((Number(heading) % 360) + 360) % 360 : 0;
-    const unitLabel = String(unitNumber || getAgencyLabel(unitNumber) || 'UNIT').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 7) || 'UNIT';
     const emergency = flashAssignedEnroute === true;
 
     return new L.DivIcon({
         className: 'custom-marker patrol-vehicle-marker',
         html: `
-          <div style="position:relative;width:38px;height:46px;filter:drop-shadow(0 5px 8px rgba(0,0,0,.55));">
+          <div style="position:relative;width:72px;height:58px;filter:drop-shadow(0 5px 8px rgba(0,0,0,.55));">
             ${emergency ? `<div style="position:absolute;left:13px;top:0;width:28px;height:6px;border-radius:5px;overflow:hidden;border:1px solid rgba(255,255,255,.95);z-index:4;background:#052e16"><span style="position:absolute;left:0;top:0;width:50%;height:100%;background:#22c55e;animation:bpsAssignedEnrouteFlash .8s infinite"></span><span style="position:absolute;right:0;top:0;width:50%;height:100%;background:#ffffff;animation:bpsAssignedEnrouteFlash .8s .4s infinite"></span></div>` : ''}
             <img alt="" src="${interceptorFront}" style="position:absolute;left:0;top:0;width:72px;height:43px;object-fit:contain;z-index:2;filter:drop-shadow(0 0 2px #fff8df) drop-shadow(0 0 2px #fff8df)">
-            <span style="position:absolute;z-index:3;top:41px;left:36px;transform:translateX(-50%);color:#fff;background:#07131c;border:1px solid ${statusColor};border-radius:4px;padding:0 4px;font:900 11px Arial,sans-serif;white-space:nowrap">${unitLabel}${isSupervisor ? ' · SUPV' : ''}</span>
+            ${leafletUnitBadge(status, unitNumber)}
             ${Number.isFinite(Number(heading)) ? `<div style="position:absolute;left:32px;top:-8px;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:10px solid ${isSupervisor ? '#facc15' : '#67e8f9'};transform:rotate(${normalizedHeading}deg);transform-origin:4px 39px;z-index:1"></div>` : ''}
           </div>
           <style>@keyframes bpsAssignedEnrouteFlash{0%,48%{opacity:1}50%,100%{opacity:.2}}</style>
         `,
-        iconSize: [72, 54],
+        iconSize: [72, 58],
         iconAnchor: [36, 23],
         popupAnchor: [0, -40],
     });
@@ -202,7 +179,7 @@ export default function OtherUnitsLayer({ units, currentUserId, onUnitClick }) {
                     key={markerKey}
                     position={[unit.latitude, unit.longitude]}
                     title={unit.rank && unit.last_name ? `${unit.rank} ${unit.last_name}` : unit.full_name || unit.officer_name || unit.email || 'Officer'}
-                    icon={createOtherUnitIcon(unit.status, unit.heading, flashAssignedEnroute, unit.is_supervisor, unit.unit_number, unit.location_state)}
+                    icon={createOtherUnitIcon(unit.status, unit.heading, flashAssignedEnroute, unit.is_supervisor, unit.unit_number || unit.unitName)}
                 >
                         <Popup autoPan={false}>
                             <div className="p-3 min-w-[240px]">

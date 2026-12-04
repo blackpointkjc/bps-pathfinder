@@ -1,3 +1,4 @@
+import { MAP_UNIT_STATUSES } from '@/lib/mapUnitStatus';
 import {useState,useEffect,useRef} from 'react';
 import {MapContainer,useMap} from 'react-leaflet';
 import {Map as MapIcon,RefreshCw,Maximize2,Minimize2,Plus,Minus,Crosshair} from 'lucide-react';
@@ -42,6 +43,6 @@ export default function TacticalCommandMap({calls=[],units=[],onCallClick,compac
   <div className="tac-map-surface">{!backup?<LazyTomTomMap key={revision} embedded showDistress centerDistress activeCalls={calls} otherUnits={units} mapTheme={theme} tacticalCamera={camera} onCallClick={onCallClick} onMapUnavailable={()=>setBackup(true)} showPoliceStations={false} showFireStations={false} showJails={false}/>:<MapContainer key={revision} center={[37.5407,-77.436]} zoom={11} className="h-full w-full" zoomControl={false}><PathfinderTileLayer theme={theme}/><ActiveCallMarkers calls={calls} onCallClick={onCallClick}/><OtherUnitsLayer units={units}/><OfficerDistressMarker autoCenter/><BackupCamera camera={camera}/></MapContainer>}
     <div className="tac-map-camera-tools" aria-label="Map view controls"><button type="button" onClick={()=>setCamera({mode:'in'})} aria-label="Zoom in"><Plus size={19}/></button><button type="button" onClick={()=>setCamera({mode:'out'})} aria-label="Zoom out"><Minus size={19}/></button><button type="button" onClick={overview} title="Fit mapped calls and visible units"><Maximize2 size={17}/> Overview</button><button type="button" disabled={!selectedPoint} onClick={focus} title="Center on selected incident"><Crosshair size={17}/> Selected call</button></div>
   </div>
-  <div className="tac-map-legend"><span>● Calls</span><span>◆ Units</span><span className="text-red-300">● SOS</span><span>{backup?'Backup map':'TomTom'} · recorded locations</span></div>
+  <div className="tac-map-legend"><span>● Calls</span>{MAP_UNIT_STATUSES.map(({id,label,color})=><span key={id}><i className="tac-unit-status-dot" style={{backgroundColor:color}} aria-hidden="true" />{label}</span>)}<span className="text-red-300">● SOS</span><span>{backup?'Backup map':'TomTom'} · recorded locations</span></div>
  </section>
 }

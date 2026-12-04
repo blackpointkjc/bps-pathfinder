@@ -1,3 +1,4 @@
+import { mapUnitLabel, mapUnitStatus } from '@/lib/mapUnitStatus';
 import interceptorFront from './assets/bps-interceptor-front.png?inline';
 import interceptorRear from './assets/bps-interceptor-rear.png?inline';
 import useLiveMapWindow from '@/hooks/useLiveMapWindow';
@@ -79,13 +80,8 @@ const unitPosition = unit => {
   return entries[0] || null;
 };
 const unitShieldIcon = unit => {
-  const state=String(unit.status||'').toLowerCase();
-  if(unit.is_supervisor || unit.isSupervisor)return 'bps-unit-supervisor';
-  if(state.includes('enroute')||state.includes('dispatch'))return 'bps-unit-enroute';
-  if(state.includes('scene'))return 'bps-unit-scene';
-  if(state.includes('busy'))return 'bps-unit-busy';
-  if(state.includes('out of service'))return 'bps-unit-offline';
-  return 'bps-unit-shield';
+  const state=mapUnitStatus(unit.status).id;
+  return ['enroute','scene','busy','offline'].includes(state) ? `bps-unit-${state}` : 'bps-unit-shield';
 };
 const cadCallIcon = call => {
   const kind=callType(call);
@@ -116,6 +112,18 @@ function loadVehicleImages() {
     return [name, context.getImageData(0, 0, canvas.width, canvas.height)];
   })).catch(() => []);
   return vehicleImages;
+}
+
+function addUnitStatusLayers(map, source, badgeOffset) {
+  map.addLayer({id:source+'-status',type:'circle',source,
+    paint:{'circle-radius':5,'circle-translate':badgeOffset,'circle-translate-anchor':'viewport',
+      'circle-pitch-alignment':'viewport','circle-color':['get','statusColor'],
+      'circle-stroke-color':'#fff','circle-stroke-width':1.8}});
+  map.addLayer({id:source+'-label',type:'symbol',source,
+    layout:{'text-field':['get','label'],'text-size':13,'text-anchor':'top','text-offset':[0,1.45],
+      'text-pitch-alignment':'viewport','text-rotation-alignment':'viewport',
+      'text-allow-overlap':true,'text-ignore-placement':true},
+    paint:{'text-color':'#fff','text-halo-color':'#07131c','text-halo-width':2.5}});
 }
 
 function registerCadIcons(map){
@@ -189,7 +197,7 @@ const TOMTOM_CLOSE_PITCH = 30;
 const safeZoom = value => Math.min(TOMTOM_CLOSE_ZOOM, Number(value) || 16);
 
 /** TomTom main CAD map, with automatic fallback to the original map on failure. */
-export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls=[],otherUnits=[],route=[],destination,mapTheme='day',navigation=null,onCallClick,embedded=false,heading=null,onSelectPoint,onMapUnavailable,onMapReady,searchPins=[],selectedPin=null,speedMph=0,recenterRevision=0,mapPickEnabled=false,facilityFilters={},showPoliceStations=true,showFireStations=true,showJails=true,onSelectFacility,initialCenter=null,fitMarkers=false,geofence=null,allowBlankMapFallback=false,showDistress=false,centerDistress=false,tacticalCamera=null,districtOverlays=null}) {
+export default function TomTomSdkMapPreview({onClose,currentLocation,selfUnitNumber,selfStatus,activeCalls=[],otherUnits=[],route=[],destination,mapTheme='day',navigation=null,onCallClick,embedded=false,heading=null,onSelectPoint,onMapUnavailable,onMapReady,searchPins=[],selectedPin=null,speedMph=0,recenterRevision=0,mapPickEnabled=false,facilityFilters={},showPoliceStations=true,showFireStations=true,showJails=true,onSelectFacility,initialCenter=null,fitMarkers=false,geofence=null,allowBlankMapFallback=false,showDistress=false,centerDistress=false,tacticalCamera=null,districtOverlays=null}) {
   const recentMapCalls=useLiveMapWindow(activeCalls);
   const distressAlerts=useActiveDistress(showDistress);
   const centeredDistressRef=useRef(new Set());
@@ -206,7 +214,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
   const onMapUnavailableRef=useRef(onMapUnavailable);
   const onMapReadyRef=useRef(onMapReady);
   const navigationActive=Boolean(navigation);
-  const cadDataRef=useRef({currentLocation,navigationActive,activeCalls:recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays});
+  const cadDataRef=useRef({currentLocation,navigationActive,selfUnitNumber,selfStatus,activeCalls:recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays});
   const layerSnapshotRef=useRef({});
   const trafficRef=useRef({flow:null,incidents:null});
   const trafficModulesRef=useRef(null);
@@ -231,7 +239,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
   onSelectFacilityRef.current=onSelectFacility;
   onMapUnavailableRef.current=onMapUnavailable;
   onMapReadyRef.current=onMapReady;
-  cadDataRef.current={currentLocation,navigationActive,activeCalls:recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays};
+  cadDataRef.current={currentLocation,navigationActive,selfUnitNumber,selfStatus,activeCalls:recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays};
   mapClickEnabledRef.current=mapPickEnabled;
   // A traffic style reload creates new sources. Immediately repopulate them
   // from the latest CAD snapshot instead of waiting for the next GPS update.
@@ -269,7 +277,8 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
     if (unitsChanged) {
       unitSource?.setData(featureCollection(units.map(({unit,position},i)=>
         marker(unit.id||i,position.latitude,position.longitude,{
-          icon:unitShieldIcon(unit),label:String(unit.unit_number||unit.unitName||unit.name||'Officer').slice(0,35)
+          icon:unitShieldIcon(unit),label:mapUnitLabel(unit.unit_number||unit.unitName),
+          statusColor:mapUnitStatus(unit.status).color
         }))));
       previous.units=snapshot.otherUnits;
       previous.unitSource=unitSource;
@@ -284,7 +293,8 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
         map.fitBounds(bounds,{padding:60,maxZoom:13.5,duration:300});
       }
     }
-    map.getSource('pathfinder-self')?.setData(featureCollection(coords(snapshot.currentLocation)?[marker('self',snapshot.currentLocation[0],snapshot.currentLocation[1],{vehicle:snapshot.navigationActive?'bps-interceptor-rear':'bps-interceptor-front'})]:[]));
+    map.getSource('pathfinder-self')?.setData(featureCollection(coords(snapshot.currentLocation)?[marker('self',snapshot.currentLocation[0],snapshot.currentLocation[1],{vehicle:snapshot.navigationActive?'bps-interceptor-rear':'bps-interceptor-front',
+      label:mapUnitLabel(snapshot.selfUnitNumber,'YOU'),statusColor:mapUnitStatus(snapshot.selfStatus).color})]:[]));
     map.getSource('pathfinder-destination')?.setData(featureCollection(snapshot.destination && coords(snapshot.destination.coords)?[marker('destination',snapshot.destination.coords[0],snapshot.destination.coords[1])]:[]));
     const pins=(snapshot.searchPins||[]).filter(pin=>coords(pin?.coords));
     map.getSource('pathfinder-search-results')?.setData(featureCollection(pins.map((pin,index)=>marker(pin.id||`search-${index}`,pin.coords[0],pin.coords[1],{title:String(pin.name||pin.address||'Destination').slice(0,70)}))));
@@ -438,16 +448,13 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
             map.addSource('pathfinder-units',{type:'geojson',data:featureCollection([])});
             map.addLayer({id:'pathfinder-units-dot',type:'symbol',source:'pathfinder-units',
               layout:{'icon-image':['coalesce',['image','bps-interceptor-front'],['image',['get','icon']]],'icon-size':1.05,'icon-pitch-alignment':'viewport','icon-rotation-alignment':'viewport','icon-allow-overlap':true,'icon-ignore-placement':true}});
-            map.addLayer({id:'pathfinder-units-gps-pings',type:'circle',source:'pathfinder-units',
-              paint:{'circle-radius':4,'circle-translate':[29,-12],'circle-translate-anchor':'viewport','circle-color':['match',['get','icon'],'bps-unit-supervisor','#facc15','bps-unit-enroute','#ef4444','bps-unit-scene','#22c55e','bps-unit-busy','#f59e0b','bps-unit-offline','#64748b','#0ea5e9'],'circle-stroke-color':'#ffffff','circle-stroke-width':1.5,'circle-opacity':0.95}});
-            map.addLayer({id:'pathfinder-units-label',type:'symbol',source:'pathfinder-units',
-              layout:{'text-field':['get','label'],'text-size':9,'text-offset':[0,2.9],'text-max-width':8,'text-optional':true,'text-allow-overlap':false},
-              paint:{'text-color':'#fff','text-halo-color':'#075985','text-halo-width':2}});
+            addUnitStatusLayers(map,'pathfinder-units',[31,-11]);
           }
           if(!map.getSource('pathfinder-self')){
             map.addSource('pathfinder-self',{type:'geojson',data:featureCollection([])});
             map.addLayer({id:'pathfinder-self-dot',type:'symbol',source:'pathfinder-self',
               layout:{'icon-image':['coalesce',['image',['get','vehicle']],['image','bps-self-shield']],'icon-size':1.25,'icon-pitch-alignment':'viewport','icon-rotation-alignment':'viewport','icon-allow-overlap':true,'icon-ignore-placement':true}});
+            addUnitStatusLayers(map,'pathfinder-self',[36,-13]);
           }
           if(!map.getSource('pathfinder-route')){
             map.addSource('pathfinder-route',{type:'geojson',data:featureCollection([])});
@@ -500,7 +507,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
             map.addLayer({id:'pathfinder-distress-pin',type:'circle',source:'pathfinder-distress',paint:{'circle-radius':13,'circle-color':'#b91c1c','circle-stroke-color':'#fff','circle-stroke-width':3}});
             map.addLayer({id:'pathfinder-distress-label',type:'symbol',source:'pathfinder-distress',layout:{'text-field':['get','label'],'text-size':13,'text-offset':[0,-2],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#fff','text-halo-color':'#991b1b','text-halo-width':3}});
           }
-          for(const id of ['pathfinder-units-dot','pathfinder-units-gps-pings','pathfinder-units-label','pathfinder-self-dot','pathfinder-distress-halo','pathfinder-distress-pin','pathfinder-distress-label']){
+          for(const id of ['pathfinder-units-dot','pathfinder-units-status','pathfinder-units-label','pathfinder-self-dot','pathfinder-self-status','pathfinder-self-label','pathfinder-distress-halo','pathfinder-distress-pin','pathfinder-distress-label']){
             if(map.getLayer(id)) map.moveLayer(id);
           }
           syncCadData(map);
@@ -657,7 +664,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
   useEffect(()=>{
     const map=sdkRef.current?.mapLibreMap;
     if(ready&&map)syncCadData(map);
-  },[ready,currentLocation,navigationActive,recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays]);
+  },[ready,currentLocation,navigationActive,selfUnitNumber,selfStatus,recentMapCalls,otherUnits,route,destination,searchPins,selectedPin,facilityFilters,showPoliceStations,showFireStations,showJails,geofence,distressAlerts,centerDistress,districtOverlays]);
   const navigationFollow = navigation?.follow !== false;
   const wasNavigatingRef = useRef(false);
   useEffect(()=>{
