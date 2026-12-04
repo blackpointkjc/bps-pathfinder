@@ -26,11 +26,15 @@ failLogin=true;assert.equal((await call('sign_in',{email:'test@example.test',pas
 let response=await call('sign_in',{email:'test@example.test',password:'mock-correct-password'});assert.equal(response.access_token,'mock-native-token');assert.equal(records.length,1);
 assert.equal(JSON.stringify(records).includes('mock-native-token'),false);assert.equal(JSON.stringify(records).includes('mock-correct-password'),false);
 assert.equal((await call('check')).success,true);
+const initialActivity=records[0].last_activity_at;
+clock+=1000;
+assert.equal((await call('activity')).success,true);
+assert.equal(records[0].last_activity_at,initialActivity,'other tabs cannot multiply recent heartbeat writes');
 actor.portal_approved=true;
 let bootstrap=await call('bootstrap');
 assert.equal(bootstrap.status,200);assert.equal(bootstrap.profile.id,actor.id);assert.equal(bootstrap.needs_registration,false);assert.ok(bootstrap.session_started_at);
 accountLocked=true;assert.equal((await call('bootstrap')).status,401);accountLocked=false;
-storeUnavailable=true;const delayed=await call('bootstrap');assert.equal(delayed.status,503);assert.equal(delayed.code,'SESSION_STORE_UNAVAILABLE');assert.equal(delayed.profile,undefined);storeUnavailable=false;
+storeUnavailable=true;const delayed=await call('bootstrap');assert.equal(delayed.status,503);assert.equal(delayed.code,'SESSION_STORE_UNAVAILABLE');assert.equal(delayed.profile,undefined);assert.equal((await call('activity')).status,429);storeUnavailable=false;
 identityUnavailable=true;assert.equal((await call('bootstrap')).status,503);identityUnavailable=false;
 actor.additional_roles=['full_access'];bootstrap=await call('bootstrap');assert.deepEqual(bootstrap.profile.additional_roles,[]);assert.equal(bootstrap.needs_registration,true);
 actor.additional_roles=['officer'];

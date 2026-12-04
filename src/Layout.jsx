@@ -1314,7 +1314,7 @@ export default function Layout({ children, currentPageName }) {
         // reads are cached rather than multiplied on every 10-second timer.
         const alerts = incomingAlert?.id ? [incomingAlert] : await base44.entities.PropertyAlert.list('-created_date', 50);
         if (!alerts.some(alert => propertyAlertWasTimely(alert) && Date.now()-parseCadUtcTime(alert.created_date) <= 180000)) {
-          if (!cancelled) {setPropertyAlert(null);setPropertyAlertSilenced(false);}
+          if (!cancelled && !incomingAlert) {setPropertyAlert(null);setPropertyAlertSilenced(false);}
           return;
         }
         const calls = readSharedActiveCalls();
@@ -1361,7 +1361,7 @@ export default function Layout({ children, currentPageName }) {
             && !dismissedPropertyAlertIdsRef.current.has(item.id);
         });
         if (!record || cancelled) {
-          if (!cancelled) {
+          if (!cancelled && !incomingAlert) {
             setPropertyAlert(null);
             setPropertyAlertSilenced(false);
           }
