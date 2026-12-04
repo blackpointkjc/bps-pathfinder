@@ -257,9 +257,10 @@ function ensureSerialWorker() {
       if(lastSerialDataAt)emit({lastDataAt:new Date(lastSerialDataAt).toISOString()});
       return;
     }
+    if(pendingWorkerStop&&!(data.type==='status'&&data.stopped===true))return;
     if (data.type === 'data') {
       lastSerialDataAt = Math.max(lastSerialDataAt,Number(data.at)||Date.now());
-      if (!state.lastDataAt || Date.now() - Date.parse(state.lastDataAt) > 4000) emit({ lastDataAt: new Date().toISOString() });
+      if (!state.lastDataAt || Date.now() - Date.parse(state.lastDataAt) > 4000) emit({ lastDataAt: new Date(lastSerialDataAt).toISOString() });
       return;
     }
     if (data.type === 'read_warning' && data.code === 'SERIAL_FRAMING') {
@@ -268,11 +269,11 @@ function ensureSerialWorker() {
     }
     if (data.type === 'fix' && data.fix) {
       publishLiveLocation(data.fix);
-      lastSerialDataAt = Date.now();
+      lastSerialDataAt = Math.max(lastSerialDataAt,Number(data.fix.timestamp)||Date.now());
       consecutiveReconnectFailures = 0;
       nextAutomaticReconnectAt=0;
       emit({
-        lastDataAt: new Date().toISOString(),
+        lastDataAt: new Date(lastSerialDataAt).toISOString(),
         connected: true,
         connecting: false,
         portGranted: true,
@@ -567,8 +568,10 @@ async function connectPort(port, baudRate) {
 
   let lastError = null;
   for (let attempt = 0; attempt < 6; attempt += 1) {
+    if(manualDisconnect||suspended||Date.now()<handoffUntil)throw new Error('GPS connection cancelled.');
     try {
       await port.open({ baudRate: baud, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' });
+      if(manualDisconnect||suspended||Date.now()<handoffUntil){try{await port.close();}catch{}throw new Error('GPS connection cancelled.');}
       activePort = port;
       const generation = ++readGeneration;
       rememberBaud(baud);
