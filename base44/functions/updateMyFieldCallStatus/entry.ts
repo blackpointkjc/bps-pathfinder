@@ -48,8 +48,8 @@ Deno.serve(async (req) => {
 
 
     const [ownedUnits, ownedSessions]=await Promise.all([
-      base44.asServiceRole.entities.Unit.filter({user_id:user.id},'-last_update_at',30).catch(()=>[]),
-      base44.asServiceRole.entities.ActiveOfficer.filter({officer_email:user.email},'-last_update',15).catch(()=>[]),
+      base44.asServiceRole.entities.Unit.filter({user_id:user.id},'-last_update_at',30),
+      base44.asServiceRole.entities.ActiveOfficer.filter({officer_email:user.email},'-last_update',15),
     ]);
     const aliases=[String(user.id),String(user.email||''),...(ownedUnits||[]).map((row:any)=>String(row.id)),...(ownedSessions||[]).map((row:any)=>String(row.id))];
     // Combined call_id + unit_id filters were returning no matches for valid
@@ -66,6 +66,7 @@ Deno.serve(async (req) => {
 
     const currentId=String((ownedSessions||[]).find((s:any)=>s.session_active!==false)?.current_call_id||officerRecord?.current_call_id||user.current_call_id||'');
     const otherCurrent=!!currentId&&currentId!==String(call_id);
+    if(status==='Cleared'&&!hasActiveAssignment&&!assignedIds.some(id=>aliases.includes(id))&&!currentId&&String(officerRecord.current_call_id||'')!==String(call_id)&&!(ownedUnits||[]).some(u=>(u.assigned_call_ids||[]).map(String).includes(String(call_id))))return Response.json({success:true,status,duplicate_transition:true,officer_status:officerRecord.status});
     if(otherCurrent&&['Enroute','On Scene'].includes(status))return Response.json({error:'Finish your current incident before responding to the next queued assignment.'},{status:409});
     const now = new Date().toISOString();
     const unitAlreadyOnScene=assignmentRows.some((a:any)=>String(a.status||'').toLowerCase()==='on_scene')

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-const REFRESH_DEFER_MS = 20_000;
-const UPDATE_CHECK_MS = 45_000;
+const REFRESH_DEFER_MS = 5_000;
+const UPDATE_CHECK_MS = 15_000;
 const refreshUrl = () => {
   const url = new URL(window.location.href);
   url.searchParams.set('_pathfinder_refresh', String(Date.now()));

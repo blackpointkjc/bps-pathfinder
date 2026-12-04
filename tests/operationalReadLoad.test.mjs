@@ -46,3 +46,15 @@ for(const initialStatus of ['Enroute','Out of Service']){
  assert.equal(data.ActiveOfficer[0].last_update,'unchanged');
 }
 console.log('PASS: 32 call lookups use one query; missing/error behavior preserved; all closure paths resolve persisted pointers and preserve OOS/GPS/presence.');
+
+// Closure recovery must not depend on optional speech/audit logging or stale
+// historical assignments, and it must promote the next queue entry correctly.
+{
+ const data={User:[{id:'u',email:'u@example.test',status:'On Scene',current_call_id:'closed'}],ActiveOfficer:[{id:'s',officer_email:'u@example.test',status:'On Scene',current_call_id:'closed',session_active:true}],Unit:[{id:'v',user_id:'u',status:'On Scene',assigned_call_ids:['closed','next']}],CallAssignment:[{id:'a',unit_id:'u',call_id:'closed',status:'cleared'},{id:'b',unit_id:'u',call_id:'next',status:'pending'},{id:'c',unit_id:'u',call_id:'archived',status:'pending'}],DispatchCall:[{id:'closed',status:'Cleared'},{id:'next',status:'Dispatched',priority:'high'}]};
+ const entities=new Proxy({},{get:(_,name)=>({filter:async q=>data[name].filter(row=>Object.entries(q).every(([k,v])=>v&&typeof v==='object'?'$in'in v?(Array.isArray(row[k])?row[k]:[row[k]]).some(x=>v.$in.includes(x)):'$nin'in v?!v.$nin.includes(row[k]):false:row[k]===v)),get:async id=>data[name].find(row=>row.id===id),update:async(id,patch)=>Object.assign(data[name].find(row=>row.id===id),patch)})});
+ await releaseClosedCall(entities,data.DispatchCall[0]);
+ assert.equal(data.User[0].status,'Dispatched');assert.equal(data.User[0].current_call_id,'next');assert.equal(data.ActiveOfficer[0].status,'Dispatched');
+ data.DispatchCall[1].status='Cleared';data.CallAssignment[1].status='cleared';
+ await releaseClosedCall(entities,data.DispatchCall[1]);
+ assert.equal(data.User[0].status,'Available');assert.equal(data.ActiveOfficer[0].status,'Available');assert.equal(data.Unit[0].status,'Available');assert.deepEqual(data.Unit[0].assigned_call_ids,[]);
+}

@@ -12,7 +12,7 @@ fn=>{const dispose=fn();if(dispose)cleanup=dispose;},
 ()=>{const i=index++;return[false,value=>{if(i===0)available=value;}]},
 target,{...target,visibilityState:'visible'},{onLine:true},
 async()=>{if(fail)throw Error('offline');return{ok:true,headers:{get:()=>json?'application/json':'text/html'},json:async()=>body};},
-()=>1,()=>{},(fn,ms)=>{if(ms===45000)check=fn;return 2;},()=>{},class CustomEvent {constructor(name,options){this.type=name;this.detail=options.detail;}});
+()=>1,()=>{},(fn,ms)=>{if(ms===15000)check=fn;return 2;},()=>{},class CustomEvent {constructor(name,options){this.type=name;this.detail=options.detail;}});
 await check();assert.equal(available,false,'same build has no notice');
 body={app:'pathfinder',buildId:'new-release'};await check();assert.equal(available,true,'new release prompts refresh');
 body={app:'pathfinder',buildId:'running-build'};await check();assert.equal(available,false,'rollback to loaded version clears notice');
