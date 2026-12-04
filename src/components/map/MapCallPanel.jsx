@@ -32,7 +32,7 @@ export default function MapCallPanel({call,currentUser,district,collapsed,onColl
      </div>
    </div>
    <nav className="pf-call-tabs" aria-label="Call information">
-     {[['overview','Overview'],...(isActiveCall?[['history','Address history']]:[]),['response','Response']].map(([key,label])=><button type="button" key={key} aria-current={tab===key?'page':undefined} onClick={()=>setTab(key)}>{label}</button>)}
+     {[['overview','Overview'],...(call.location?[['history','Address history']]:[]),['response','Response']].map(([key,label])=><button type="button" key={key} aria-current={tab===key?'page':undefined} onClick={()=>setTab(key)}>{label}</button>)}
    </nav>
    <div className="pf-call-panel-body">
      {call.hazards&&<section className="pf-call-hazard"><ShieldAlert size={17}/><div><strong>Safety information</strong><p>{call.hazards}</p></div></section>}
@@ -51,7 +51,7 @@ export default function MapCallPanel({call,currentUser,district,collapsed,onColl
          <button type="button" onClick={onStreetView} disabled={!call.latitude||!call.longitude}><Image size={14}/>Street view</button>
        </div>
      </>}
-     {tab==='history'&&isActiveCall&&<AddressCallHistory address={call.location} excludeCallId={call.id}/>}
+     {tab==='history'&&call.location&&<AddressCallHistory address={call.location} excludeCallId={call.id} originalCallId={call.original_call_id}/>}
      {tab==='response'&&<section className="pf-call-response"><h3>Field response</h3><FieldCallActions call={call}/></section>}
    </div>
    <footer className="pf-call-footer"><span className={assigned?'pf-assignment-active':''}>{assigned?'You are assigned to this call':'Available for assignment'}</span>
