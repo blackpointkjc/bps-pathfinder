@@ -493,7 +493,7 @@ Deno.serve(async (req) => {
         const currentStatus=lower(session?.status||officer?.status);
         const queued=Boolean(currentId&&currentId!==callId)||['busy','enroute','en route','on scene','dispatched'].includes(currentStatus)&&currentId!==callId;
         const statusUpdate = {status:'Dispatched',current_call_id:callId,current_call_info:`${cadNumber} · ${call.incident||'Property alert'} · ${property.site_name||property.address}`,last_updated:nowIso,status_since:nowIso};
-        const progressed = existingAssignments.some((item: any) => ['accepted','acknowledged','enroute','on_scene','on scene'].includes(lower(item.status)));
+        const progressed = (existingAssignments || []).some((item: any) => ['accepted','acknowledged','enroute','on_scene','on scene'].includes(lower(item.status)));
         if (!queued && !progressed && (currentId !== callId || currentStatus !== 'dispatched')) {
           if(officer){await base44.asServiceRole.entities.User.update(officer.id,statusUpdate);unitStatusChanged=true;}
           if(session){await base44.asServiceRole.entities.ActiveOfficer.update(session.id,{status:'Dispatched',current_call_id:callId,current_call_info:statusUpdate.current_call_info,last_update:nowIso,session_active:true});unitStatusChanged=true;}

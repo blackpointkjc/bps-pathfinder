@@ -3,7 +3,7 @@ import {watchInactivity,requiresFreshLogin,activityKey} from '@/lib/sessionPolic
 import {offlineIdentity,forgetOfflineIdentity,rememberOfflineIdentity} from '@/lib/offlineSession';
 import {queryClientInstance} from '@/lib/query-client';
 import React, { createContext, useState, useContext, useEffect, useCallback, useRef } from 'react';
-import { base44, clearBase44ReadCache } from '@/api/base44Client';
+import { base44, clearBase44ReadCache, getBase44RequestHealth } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
 import { withRequestTimeout } from '@/lib/requestTimeout';
 import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
@@ -522,18 +522,24 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(()=>{
     if(!isAuthenticated||!user?.id)return;
-    let lastSent=Number(localStorage.getItem(activityKey(user.id))||0),stopped=false,checking=false,lastActivitySent=0;
-    const check=async(activityEvent=false)=>{
-      if(checking||activityEvent&&Date.now()-lastActivitySent<60000)return;checking=true;
+    let lastSent=Number(localStorage.getItem(activityKey(user.id))||0);
+    let stopped=false,checking=false,lastAttempt=Date.now(),lastVerified=Date.now();
+    const check=async()=>{
+      const now=Date.now();
+      const activity=Number(localStorage.getItem(activityKey(user.id))||0);
+      const hasActivity=activity>lastSent;
+      if(checking || now-lastAttempt<120000 || (!hasActivity && now-lastVerified<300000))return;
+      if(getBase44RequestHealth().criticalRetryAt || navigator.onLine===false)return;
+      checking=true;
+      lastAttempt=now;
       try{
-        const activity=Number(localStorage.getItem(activityKey(user.id))||0);
-        const response=await base44.functions.invoke('portalSession',{action:activity>lastSent?'activity':'check'});
-        if(response.data?.success&&activity>lastSent){lastSent=activity;lastActivitySent=Date.now();}
+        const response=await base44.functions.invoke('portalSession',{action:hasActivity?'activity':'check'});
+        if(response.data?.success){lastVerified=Date.now();if(hasActivity)lastSent=activity;}
       }catch(error){if(error?.response?.data?.code==='SESSION_REAUTH_REQUIRED'&&!stopped)window.dispatchEvent(new Event('bps:session-reauthentication-required'));}finally{checking=false;}
     };
-    const onActivity=()=>void check(true);
+    const onActivity=()=>void check();
     window.addEventListener('bps:auth-activity',onActivity);
-    const timer=window.setInterval(()=>void check(),60000);
+    const timer=window.setInterval(onActivity,60000);
     return()=>{stopped=true;window.clearInterval(timer);window.removeEventListener('bps:auth-activity',onActivity);};
   },[isAuthenticated,user?.id]);
 

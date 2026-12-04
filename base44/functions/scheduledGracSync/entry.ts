@@ -1240,7 +1240,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
   for (const source of recent) {
     const stored = matchAgencyRecord(source,byExternal,byLegacy);
     if (!stored || closedIds.has(String(stored.id)) || !isFreshLivePropertyCall(stored)) continue;
-    const row = {...stored, ...source, id:stored.id};
+    const row = {...stored, status:source.status ?? stored.status};
     if (isFreshLivePropertyCall(row)) currentCalls.set(String(stored.id), row);
   }
   for (const call of createdCalls) if (isFreshLivePropertyCall(call)) currentCalls.set(String(call.id), call);
@@ -1250,7 +1250,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
     if (!currentCalls.has(String(alert.callId)) || alert.is_test === true || ["resolved", "false_alarm", "test", "inactive", "closed"].includes(String(alert.lifecycle_status || "").toLowerCase())) return false;
     const property = properties.get(String(alert.propertyId));
     if (!property) return false;
-    const call = saved.find((row) => String(row.id) === String(alert.callId));
+    const call = currentCalls.get(String(alert.callId));
     const priorityFour = /\bOFFICER\b|(?:^|[^A-Z0-9])D\.?\s*O\.?\s*A\.?(?=$|[^A-Z0-9])/i.test(String(call?.incident || alert.callIncident || ""));
     return priorityFour || property.auto_dispatch_enabled === true && property.auto_dispatch_mode === "live";
   });
@@ -1261,7 +1261,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
       for (const evaluation of evaluations) if (!latest.has(String(evaluation.property_alert_id))) latest.set(String(evaluation.property_alert_id), evaluation);
       const due = candidates.filter((alert) => {
         const evaluation = latest.get(String(alert.id));
-        const call = saved.find((row) => String(row.id) === String(alert.callId));
+        const call = currentCalls.get(String(alert.callId));
         const priorityFour = /\bOFFICER\b|(?:^|[^A-Z0-9])D\.?\s*O\.?\s*A\.?(?=$|[^A-Z0-9])/i.test(String(call?.incident || alert.callIncident || ""));
         if (evaluation?.mode === "live" && evaluation?.decision === "assigned" && (!priorityFour || (evaluation.recommended_unit_ids || []).length >= 4)) return false;
         const last = new Date(evaluation?.evaluated_at || 0).getTime();

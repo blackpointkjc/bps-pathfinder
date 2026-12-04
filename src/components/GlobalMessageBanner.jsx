@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Bell, MessageCircle, Siren, Volume2, VolumeX, X } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
+import { base44, getBase44RequestHealth } from '@/api/base44Client';
+import { withRequestTimeout } from '@/lib/requestTimeout';
 import { createPageUrl } from '../utils';
 import { announceVoice, announceVoiceAsync, isVoiceEnabled, retryVoiceAnnouncement, setVoiceEnabled, setVoiceRuntimeConfig, stopVoice } from '@/utils/voiceAnnouncer';
 import { cleanIncident } from '@/utils/callUtils';
@@ -501,16 +502,18 @@ export default function GlobalMessageBanner({ user }) {
       // to load duty records, GPS, or a property must never mute a CAD event.
       if (hornCompleted) return true;
       try {
-        let id = propertyId;
-        if (!id && callId) {
-          const alerts = await base44.entities.PropertyAlert.filter({ callId }, '-created_date', 10);
-          id = alerts.find(row => row.is_test !== true && !['resolved','false_alarm','test','inactive','closed'].includes(normalized(row.lifecycle_status)))?.propertyId;
-        }
-        if (!id || id === 'public-helpme') return active && isCurrent();
-        const property = await base44.entities.Location.get(id);
-        if (await mayReceivePropertyAlarm(base44,user,property,{fresh:true})) {
-          await playPropertyHorn(() => active && isCurrent());
-        }
+        if (getBase44RequestHealth().criticalRetryAt) return active && isCurrent();
+        const eligible = await withRequestTimeout((async () => {
+          let id = propertyId;
+          if (!id && callId) {
+            const alerts = await base44.entities.PropertyAlert.filter({ callId }, '-created_date', 10);
+            id = alerts.find(row => row.is_test !== true && !['resolved','false_alarm','test','inactive','closed'].includes(normalized(row.lifecycle_status)))?.propertyId;
+          }
+          if (!id || id === 'public-helpme') return false;
+          const property = await base44.entities.Location.get(id);
+          return mayReceivePropertyAlarm(base44,user,property,{fresh:true});
+        })(), 2500, 'Property horn eligibility');
+        if (eligible && active && isCurrent()) await playPropertyHorn(() => active && isCurrent());
       } catch (error) {
         console.warn('Property horn unavailable; CAD voice will proceed:', error?.message);
       }
@@ -873,17 +876,23 @@ export default function GlobalMessageBanner({ user }) {
       // Recover property announcements missed while subscriptions connected.
       // Do not replay historical CAD activity on login or refresh. The receipt
       // claim is per user/event, so another tab cannot duplicate the audio.
-      base44.entities.CallStatusLog.list('-created_date', 150).then(records => {
-        (records || []).slice().reverse().forEach(record => {
-          if (!record?.event_key) return;
-          const age=Date.now()-parseCadUtcTime(record.created_date);
-          if(['property_alert','new_call','priority_call','unit_dispatched','additional_unit'].includes(record.event_type)&&age>=0&&age<=90_000&&record.audio_enabled!==false){
-            void showCadAnnouncementEvent(record);
-          }else{
-            knownIds.current.add(`CallStatusLog:${record.event_key}`);
-          }
-        });
-      }).catch(() => null);
+      const recoverCadAudio = async () => {
+        if (!active || document.visibilityState === 'hidden' || navigator.onLine === false || getBase44RequestHealth().criticalRetryAt) return;
+        const rows = await base44.entities.CallStatusLog.filter({
+          event_type: {$in:['property_alert','unit_dispatched','additional_unit']},
+          created_date: {$gte:new Date(Date.now()-180_000).toISOString()},
+          audio_enabled: true,
+        }, '-created_date', 25);
+        for (const record of [...(rows || [])].reverse()) {
+          if (!active) break;
+          void showCadAnnouncementEvent(record);
+        }
+      };
+      void recoverCadAudio().catch(() => null);
+      const audioRecoveryTimer=window.setInterval(()=>void recoverCadAudio().catch(()=>null),45_000);
+      const resumeCadAudio=()=>void recoverCadAudio().catch(()=>null);
+      window.addEventListener('bps:cad-audio-enabled',resumeCadAudio);
+      unsubscribers.push(()=>{window.clearInterval(audioRecoveryTimer);window.removeEventListener('bps:cad-audio-enabled',resumeCadAudio);});
 
       const propertyUnsubscribe = base44.entities.PropertyAlert.subscribe(event => {
         if (!['create', 'update'].includes(event?.type) || !event.data?.id) return;
@@ -1155,7 +1164,7 @@ export default function GlobalMessageBanner({ user }) {
         <div role="alert" className="pf-voice-warning pointer-events-auto flex items-center gap-2 rounded-xl border border-amber-400/60 bg-amber-950/95 px-3 py-2 text-xs font-semibold text-amber-50 shadow-2xl">
           <VolumeX className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">CAD audio paused by device. Visual alerts are active.</span>
-          <button type="button" className="shrink-0 rounded-md border border-amber-300/70 px-2 py-2 font-bold text-white" onClick={() => { if (!retryVoiceAnnouncement()) announceVoice("Pathfinder CAD audio ready.", { force: true }); }} aria-label="Retry CAD audio">Enable audio</button>
+          <button type="button" className="shrink-0 rounded-md border border-amber-300/70 px-2 py-2 font-bold text-white" onClick={() => { if (!retryVoiceAnnouncement()) announceVoice("Pathfinder CAD audio ready.", { force: true }); window.dispatchEvent(new Event('bps:cad-audio-enabled')); }} aria-label="Retry CAD audio">Enable audio</button>
           <button type="button" className="shrink-0 rounded p-2" onClick={() => setVoiceWarning(null)} aria-label="Dismiss CAD audio warning"><X className="h-4 w-4" /></button>
         </div>
       )}

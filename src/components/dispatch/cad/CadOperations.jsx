@@ -32,7 +32,7 @@ export default function CadOperations({ calls, units, propertyIds, loading, prop
         </button>)}
     </div>
     <section className="cad-operations-calls" aria-label="Active call queue">
-      <header><h2>Calls</h2>{scope === 'property' && <button type="button" onClick={propertyLog?.refresh}
+      <header><h2>{scope === 'property' ? 'Property calls · last 12 hours' : 'Active agency calls'}</h2>{scope === 'property' && <button type="button" onClick={propertyLog?.refresh}
         disabled={propertyLog?.refreshing}>{propertyLog?.refreshing ? 'Refreshing…' : 'Refresh'}</button>}</header>
       <div className="cad-operations-scopes" role="group" aria-label="Call source">
         <button type="button" aria-pressed={scope === 'property'} onClick={() => setScope('property')}>Property <b>{property.length}</b></button>
@@ -51,7 +51,7 @@ export default function CadOperations({ calls, units, propertyIds, loading, prop
             }}>
               <span className="cad-operations-priority">{CAD_SLA[priority].code}</span>
               <span><b>{call.incident || 'Call for service'}</b><small>{call.location || 'Location pending'}</small>
-                <small>{cadReferenceValue(call)} · {call.status || 'Reported'}{unitCount ? ' · ' + unitCount + (unitCount === 1 ? ' unit' : ' units') : ''}</small></span>
+                <small>{cadReferenceValue(call)} · {isOpenIncident(call) ? call.status || 'Reported' : 'Closed'}{unitCount ? ' · ' + unitCount + (unitCount === 1 ? ' unit' : ' units') : ''}</small></span>
             </button>
             <button type="button" title="Open incident record" aria-label={'Open incident ' + cadReferenceValue(call)} onClick={() => onOpenCall(call)}>
               <ArrowUpRight size={16} aria-hidden="true" />
