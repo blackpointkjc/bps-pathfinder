@@ -1712,10 +1712,10 @@ export default function Layout({ children, currentPageName }) {
                 <div className="border-b border-[#233b55] bg-[#0b1c2b] px-3 py-3">
                   <div className="flex items-center justify-between gap-3"><h2 id="pathfinder-antenna-title" className="text-[10px] font-black uppercase tracking-[0.16em] text-cyan-300">GPS / External Antenna</h2><button type="button" onClick={() => setGpsMenuOpen(false)} aria-label="Close antenna settings" className="rounded p-2 text-slate-200 hover:bg-slate-700"><X className="h-4 w-4" /></button></div>
                   <div className="mt-1 text-[11px] font-bold text-white">
-                    {externalGps.connecting ? 'Connecting to receiver…' : externalGps.connected ? 'External USB / NMEA receiver active' : 'Windows / device location active'}
+                    {externalGps.detectingBaud ? 'Testing approved receiver baud rates…' : externalGps.connecting ? 'Connecting to receiver…' : externalGps.connected ? externalGps.verifiedBaudRate ? 'External USB / NMEA receiver detected' : 'COM port open · GPS data unverified' : 'Windows / device location active'}
                   </div>
                   <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-slate-400">
-                    {externalGps.connected && <span>Baud {externalGps.baudRate || 9600}</span>}
+                    {externalGps.connected && <span>Baud {externalGps.baudRate || 9600}{externalGps.verifiedBaudRate===externalGps.baudRate?' · verified NMEA':' · testing / unverified'}</span>}
                     {externalGps.satellites != null && <span>{externalGps.satellites} satellites</span>}
                     {externalGps.backgroundReader && <span className="text-emerald-300">Background reader active</span>}
                     {externalGps.connected && <span className={externalGps.lastFixAt && Date.now() - Date.parse(externalGps.lastFixAt) < 30_000 ? 'text-emerald-300' : 'text-amber-300'}>{externalGps.lastFixAt && Date.now() - Date.parse(externalGps.lastFixAt) < 30_000 ? 'Satellite position current' : 'Connected · acquiring satellite fix'}</span>}
@@ -1723,7 +1723,7 @@ export default function Layout({ children, currentPageName }) {
                     {externalGps.lockedToAntenna && <span className="text-cyan-300">Locked to saved antenna</span>}
                   </div>
                   {externalGps.error && <div role="status" className="mt-2 rounded-md border border-amber-700/70 bg-amber-950/40 px-2 py-1.5 text-[10px] font-bold text-amber-100">{externalGps.error}</div>}
-                  {externalGps.error && /framing|parity|serial data/i.test(externalGps.error) && <div className="mt-1 text-[10px] text-slate-300">Pathfinder will retry the data reader automatically. If no valid satellite fix returns, select the antenna's actual baud rate below. Do not assume the open COM port means valid GPS data.</div>}
+                  {externalGps.error && /framing|parity|serial data/i.test(externalGps.error) && <div className="mt-1 text-[10px] text-slate-300">Pathfinder checks the saved receiver automatically. A verified NMEA stream and a current satellite fix are separate requirements. If testing fails, verify the selected COM port and receiver driver.</div>}
                 </div>
 
                 <div className="space-y-2 p-3">
@@ -1765,7 +1765,7 @@ export default function Layout({ children, currentPageName }) {
                       id="pathfinder-gps-baud"
                       value={String(externalGps.baudRate || 9600)}
                       onChange={event => changeExternalGpsBaud(event.target.value)}
-                      disabled={!externalGps.serialApiAvailable || externalGps.policyAllowed === false || gpsChanging}
+                      disabled={!externalGps.serialApiAvailable || externalGps.policyAllowed === false || gpsChanging || externalGps.detectingBaud}
                       className="mt-1.5 h-9 w-full rounded-md border border-slate-600 bg-slate-950 px-2 text-[11px] font-bold text-white outline-none focus:border-cyan-500"
                     >
                       <option value="4800">4800 baud</option>

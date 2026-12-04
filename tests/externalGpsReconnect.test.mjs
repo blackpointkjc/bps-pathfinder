@@ -96,3 +96,34 @@ test('worker queues stop behind a pending COM open and acknowledges only after c
  assert.equal(closed,1);assert.equal(messages.at(-1).stopped,true);
  delete globalThis.self;
 });
+
+test('automatic baud detection requires actual malformed or unrecognized serial data, not a satellite outage',async()=>{
+ const code=source.replace("import { publishLiveLocation } from '@/lib/liveLocationService';","const publishLiveLocation=()=>{};");
+ const gps=await import('data:text/javascript;base64,'+Buffer.from(code+'\n// auto baud policy').toString('base64'));
+ const now=200000,base={connected:true,connectedAt:100000,lastNmeaAt:0,lastDataAt:now-1000,lastFramingAt:now-2000,now};
+ assert.equal(gps.shouldAutoDetectBaud(base),true);
+ assert.equal(gps.shouldAutoDetectBaud({...base,lastNmeaAt:now-5000}),false);
+ assert.equal(gps.shouldAutoDetectBaud({...base,lastDataAt:0,lastFramingAt:0}),false);
+ assert.equal(gps.shouldAutoDetectBaud({...base,visible:false}),false);
+ assert.equal(gps.shouldAutoDetectBaud({...base,nextAllowedAt:now+500}),false);
+});
+test('baud scan stays on approved receiver and verifies messages before saving a working rate',async()=>{
+ const storage=new Map([['bps:external-gps-selector',JSON.stringify({usbVendorId:1,usbProductId:2})],['bps:external-gps-locked','1'],['bps:external-gps-source-preference','external'],['bps:external-gps-baud','9600']]);
+ const rates=[];let chooser=0;
+ const port={getInfo:()=>({usbVendorId:1,usbProductId:2}),readable:null,writable:null,async open({baudRate}){
+  rates.push(baudRate);assert.equal(storage.get('bps:external-gps-baud'),'9600');
+  this.readable=new ReadableStream({start(c){if(baudRate===4800)setTimeout(()=>{try{c.enqueue(new TextEncoder().encode('$GPGGA,123519,3728.000,N,07725.000,W,1,08,0.9,0,M,0,M,,\r\n$GPGGA,123520,3728.000,N,07725.000,W,1,08,0.9,0,M,0,M,,\r\n'));}catch{}},10);}});
+ },async close(){this.readable=null;}};
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{serial:{getPorts:async()=>[port],requestPort:async()=>{chooser++;throw Error('not permitted');},addEventListener(){}}}});
+ globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+ globalThis.document={visibilityState:'visible',addEventListener(){}};
+ globalThis.window={setTimeout,clearTimeout,addEventListener(){}};
+ globalThis.BroadcastChannel=undefined;globalThis.Worker=undefined;
+ const code=source.replace("import { publishLiveLocation } from '@/lib/liveLocationService';","const publishLiveLocation=()=>{};").replace('const BAUD_SAMPLE_MS=12000;','const BAUD_SAMPLE_MS=40;');
+ const gps=await import('data:text/javascript;base64,'+Buffer.from(code+'\n// scan integration').toString('base64'));
+ try{
+ const result=await gps.detectExternalGpsBaud();
+ assert.equal(result.verifiedBaudRate,4800);assert.equal(storage.get('bps:external-gps-baud'),'4800');
+ assert.deepEqual(rates,[9600,4800]);assert.equal(chooser,0);assert.ok(result.lastFixAt);
+ }finally{await gps.disconnectExternalGps();}
+});

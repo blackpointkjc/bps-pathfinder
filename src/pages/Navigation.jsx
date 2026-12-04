@@ -872,11 +872,11 @@ function NavigationWorkspace({embedded=false}={}) {
         if (gpsRecovering) return;
         setGpsRecovering(true);
         try {
-            // Explicitly reopen the device chooser on a user click. Merely
-            // selecting External GPS previously could keep a silent COM port open.
+            // Test only the uniquely approved receiver and await verification.
             const result = await detectExternalGpsBaud();
             if (!result.connected) throw new Error(result.error || 'Receiver port did not open.');
-            toast.info('Testing the approved GPS receiver for recognizable NMEA messages.');
+            if(!result.verifiedBaudRate)throw new Error(result.error||'No verified NMEA data. Confirm receiver output and the selected COM port.');
+            toast.success('GPS protocol verified at '+result.verifiedBaudRate+' baud. '+(result.lastFixAt?'Satellite fix received.':'Waiting for a satellite fix.'));
         } catch (error) {
             toast.error(error?.message || 'Could not reconnect the external GPS antenna.');
         } finally { setGpsRecovering(false); }

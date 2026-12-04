@@ -43,7 +43,7 @@ function estimatedAccuracy(hdop, fixQuality) {
 
 function handleSentence(sentence) {
   const line = String(sentence || '').trim();
-  if (!/^\$[A-Z]{2}(GGA|RMC|GSA|GSV|GLL|VTG|ZDA|GNS),/.test(line) || !checksumValid(line)) return;
+  if (!/^\$[A-Z]{2}(GGA|RMC|GSA|GSV|GLL|VTG|ZDA|GNS),/.test(line) || !/^[\x20-\x7e]+$/.test(line) || line.split(',').length<5 || !checksumValid(line)) return;
   pendingNmeaCount++;
   if(!lastNmeaNoticeAt||pendingNmeaCount>=2||Date.now()-lastNmeaNoticeAt>3000){lastNmeaNoticeAt=Date.now();self.postMessage({type:'nmea',at:lastNmeaNoticeAt,count:pendingNmeaCount});pendingNmeaCount=0;}
   const fields = line.replace(/\*[0-9A-F]{2}$/i, '').split(',');

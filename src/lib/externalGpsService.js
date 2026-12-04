@@ -54,7 +54,6 @@ const GPS_CHANNEL = 'bps:pathfinder:external-gps-control';
 const DEFAULT_BAUD = 9600;
 const GPS_BAUD_RATES = [9600, 4800, 38400, 115200];
 let baudSearch = false;
-let baudSearchAttempts = 0;
 let baudSearchTimer = null;
 let baudSearchReady = false;
 let baudSearchGeneration=0;
@@ -63,7 +62,6 @@ let nextAutoBaudAt=0;
 let lastFramingAt=0;
 let nmeaCount=0;
 let scanResolve=null;
-let scanPort=null;
 const BAUD_SAMPLE_MS=12000;
 const AUTO_BAUD_COOLDOWN_MS=600000;
 export function shouldAutoDetectBaud({connected,connectedAt,lastNmeaAt,lastDataAt,lastFramingAt,now=Date.now(),nextAllowedAt=0,visible=true,graceUntil=0}){
@@ -85,7 +83,7 @@ function scheduleAutoBaud(ms=12000){
 function cancelBaudSearch(){
  baudSearchGeneration++;baudSearch=false;baudSearchReady=false;
  clearTimeout(baudSearchTimer);clearTimeout(autoBaudTimer);autoBaudTimer=null;
- scanResolve?.(false);scanResolve=null;scanPort=null;
+ scanResolve?.(false);scanResolve=null;
 }
 function recordFraming(){
  lastFramingAt=Date.now();
@@ -473,7 +471,7 @@ function estimatedAccuracy(hdop, fixQuality) {
 
 function handleSentence(sentence) {
   const line = String(sentence || '').trim();
-  if (!/^\$[A-Z]{2}(GGA|RMC|GSA|GSV|GLL|VTG|ZDA|GNS),/.test(line) || !checksumValid(line)) return;
+  if (!/^\$[A-Z]{2}(GGA|RMC|GSA|GSV|GLL|VTG|ZDA|GNS),/.test(line) || !/^[\x20-\x7e]+$/.test(line) || line.split(',').length<5 || !checksumValid(line)) return;
   noteNmea(Date.now());
   const fields = line.replace(/\*[0-9A-F]{2}$/i, '').split(',');
   const type = String(fields[0] || '').slice(-3).toUpperCase();
@@ -866,7 +864,8 @@ export async function detectExternalGpsBaud({automatic=false}={}) {
   if(baudSearchPromise)return baudSearchPromise;
   if(connectPromise)await connectPromise.catch(()=>null);
   if(baudSearchPromise)return baudSearchPromise;
-  if(manualDisconnect||suspended||gpsPreferredSource()==='device')return getExternalGpsStatus();
+  if(suspended||automatic&&(manualDisconnect||gpsPreferredSource()==='device'))return getExternalGpsStatus();
+  if(!automatic)manualDisconnect=false;
   const previous=storedBaud(),initial=state.baudRate||previous;
   const remembered=storedSelector();
   const ports=await navigator.serial.getPorts().catch(()=>[]);
@@ -876,7 +875,7 @@ export async function detectExternalGpsBaud({automatic=false}={}) {
   if(baudSearchPromise)return baudSearchPromise;
   const generation=++baudSearchGeneration;
   const current=()=>generation===baudSearchGeneration&&!manualDisconnect&&!suspended&&Date.now()>=handoffUntil;
-  baudSearch=true;scanPort=approved;clearTimeout(reconnectTimer);clearTimeout(autoBaudTimer);autoBaudTimer=null;
+  baudSearch=true;clearTimeout(reconnectTimer);clearTimeout(autoBaudTimer);autoBaudTimer=null;
   nextAutoBaudAt=Date.now()+AUTO_BAUD_COOLDOWN_MS;
   const rates=[initial,...GPS_BAUD_RATES.filter(rate=>rate!==initial)];
   const run=async()=>{
@@ -910,7 +909,7 @@ export async function detectExternalGpsBaud({automatic=false}={}) {
       }
       return getExternalGpsStatus();
     }finally{
-      if(generation===baudSearchGeneration){baudSearch=false;baudSearchReady=false;scanPort=null;scanResolve=null;clearTimeout(baudSearchTimer);emit({detectingBaud:false});if(!state.connected)queueReconnect(1000);}
+      if(generation===baudSearchGeneration){baudSearch=false;baudSearchReady=false;scanResolve=null;clearTimeout(baudSearchTimer);emit({detectingBaud:false});if(!state.connected)queueReconnect(1000);}
     }
   };
   baudSearchPromise=run().finally(()=>{baudSearchPromise=null;});
