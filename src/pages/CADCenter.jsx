@@ -74,7 +74,7 @@ function CadShell({ embedded = false }) {
   useLayoutEffect(() => {
     setUniversalHeader(document.getElementById('pathfinder-cad-header-slot'));
   }, []);
-  const [display, setDisplay] = useState(() => readCadDisplaySettings());
+  const [display, setDisplay] = useState(() => readCadDisplaySettings(user?.id));
   const monitorOpen=display.monitor;
 
   const units = useMemo(() => rows.filter(isOperationalOfficer), [rows]);
@@ -105,7 +105,7 @@ function CadShell({ embedded = false }) {
   });
   const scale = cadScaleValue(display.scale);
   const [viewportHeight,setViewportHeight]=useState(null);
-  const shellStyle={'--cad-scale':scale,zoom:scale,'--cad-scaled-height':viewportHeight?viewportHeight/scale+'px':undefined};
+  const shellStyle={'--cad-scale':scale,zoom:scale,width:scale<1?100/scale+'%':undefined,maxWidth:scale<1?'none':undefined,'--cad-scaled-height':viewportHeight?viewportHeight/scale+'px':undefined};
 
   const select = (nextSection, tool, extra = {}) => {
     if(tool==='dispatch')return;
@@ -130,10 +130,10 @@ function CadShell({ embedded = false }) {
   }, [manualRefresh, refreshRoster]);
 
   const updateDisplay = useCallback(next => {
-    setDisplay(previous=>writeCadDisplaySettings(typeof next==='function'?next(previous):next));
-  }, []);
+    setDisplay(previous=>writeCadDisplaySettings(typeof next==='function'?next(previous):next,user?.id));
+  }, [user?.id]);
 
-  useEffect(()=>{const sync=()=>setDisplay(readCadDisplaySettings());window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[]);
+  useEffect(()=>{const sync=()=>setDisplay(readCadDisplaySettings(user?.id));sync();window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[user?.id]);
   const toggleMonitor = () => {
     updateDisplay(previous=>({...previous,monitor:!previous.monitor}));
   };

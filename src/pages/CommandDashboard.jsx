@@ -50,17 +50,18 @@ function elapsed(call) {
 
 // Inner dashboard — consumes context
 function CommandDashboardInner({embedded=false}) {
-    const [monitor,setMonitor]=useState(()=>readCadDisplaySettings().monitor);
-    const toggleMonitor=()=>setMonitor(previous=>writeCadDisplaySettings({...readCadDisplaySettings(),monitor:!previous}).monitor);
-    const [localScale,setLocalScale]=useState(()=>readCadDisplaySettings().scale);
     const location=useLocation();
     const { calls: liveCalls, loading, lastRefresh, rateLimited, manualRefresh } = useDashboardData();
     const { user: authenticatedUser } = useAuth();
+    const displayUserId=authenticatedUser?.id;
+    const [monitor,setMonitor]=useState(()=>readCadDisplaySettings(displayUserId).monitor);
+    const toggleMonitor=()=>setMonitor(previous=>writeCadDisplaySettings({...readCadDisplaySettings(displayUserId),monitor:!previous},displayUserId).monitor);
+    const [localScale,setLocalScale]=useState(()=>readCadDisplaySettings(displayUserId).scale);
     const propertyLog=useRecentPropertyIncidents(authenticatedUser?.id);
     const calls = useMemo(() => withoutClosedPropertyCalls(liveCalls, propertyLog.rows), [liveCalls, propertyLog.rows]);
     const {ids:propertyIds,error:propertyError}=usePropertyAssignmentCalls(calls);
     const {ids:monitoredIds,toggle:togglePin}=useCadMonitorSelection(authenticatedUser?.id||authenticatedUser?.email);
-    useEffect(()=>{const sync=()=>{const next=readCadDisplaySettings();setLocalScale(next.scale);setMonitor(next.monitor);};window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[]);
+    useEffect(()=>{const sync=()=>{const next=readCadDisplaySettings(displayUserId);setLocalScale(next.scale);setMonitor(next.monitor);};sync();window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[displayUserId]);
 
     const [currentUser, setCurrentUser] = useState(() => authenticatedUser ? { ...authenticatedUser, status: authenticatedUser.status || getLastOfficerStatus() || 'Out of Service' } : null);
     const [syncStatus, setSyncStatus]           = useState({ state: 'syncing', lastSync: null, added: 0, updated: 0, total: 0, error: null });

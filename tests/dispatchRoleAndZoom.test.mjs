@@ -23,7 +23,7 @@ test('zoom controls step up/down through 200%, reset and persist',()=>{
  let id='standard';for(let i=0;i<10;i++)id=stepCadScale(id,1);
  assert.equal(cadScaleValue(id),2);assert.equal(stepCadScale(id,1),id);
  for(let i=0;i<10;i++)id=stepCadScale(id,-1);
- assert.equal(cadScaleValue(id),.9);assert.equal(stepCadScale(id,-1),id);
+ assert.equal(cadScaleValue(id),.85);assert.equal(stepCadScale(id,-1),id);
  const mem=new Map();globalThis.window={localStorage:{getItem:k=>mem.get(k),setItem:(k,v)=>mem.set(k,v)}};
  try{writeCadDisplaySettings({scale:'200',monitor:false,showMap:true});assert.equal(readCadDisplaySettings().scale,'200');assert.equal(cadScaleValue(readCadDisplaySettings().scale),2);}finally{delete globalThis.window;}
  assert.ok(CAD_SCALES.every((s,i)=>i===0||s.value>CAD_SCALES[i-1].value));
@@ -56,4 +56,16 @@ test('dispatch idle monitor expands both queues; field intake, cloning and recom
  assert.ok(page.includes('CadCloneIncidentDialog open={cloneOpen}'));
  assert.ok(page.includes('CadRecommendationList key={selectedCall.id}'));
  assert.ok(css.includes('.dispatch-v4-grid[data-selected=false] .dispatch-v4-queue-lanes'));
+});
+test('Unit 103 gets a new compact account-specific setting even with old oversized browser preference',()=>{
+ const data=new Map();globalThis.window={localStorage:{getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)}};
+ try{
+  const jones='6ad8de63574c2fb0c92a7ed3';
+  writeCadDisplaySettings({scale:'200'});
+  assert.equal(cadScaleValue(readCadDisplaySettings(jones).scale),.85);
+  assert.equal(readCadDisplaySettings().scale,'200');
+  writeCadDisplaySettings({scale:'standard'},jones);
+  assert.equal(readCadDisplaySettings(jones).scale,'standard');
+  assert.equal(readCadDisplaySettings().scale,'200');
+ }finally{delete globalThis.window;}
 });

@@ -64,9 +64,10 @@ export default function DispatchCenter({embedded=false}) {
 }
 
 function DispatchWorkspace({embedded=false}) {
-    const [standaloneScale,setStandaloneScale]=useState(()=>readCadDisplaySettings().scale);
+    const {user:displayUser}=useAuth();
+    const [standaloneScale,setStandaloneScale]=useState(()=>readCadDisplaySettings(displayUser?.id).scale);
     const zoom=embedded?1:cadScaleValue(standaloneScale);
-    useEffect(()=>{const sync=()=>setStandaloneScale(readCadDisplaySettings().scale);window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[]);
+    useEffect(()=>{const sync=()=>setStandaloneScale(readCadDisplaySettings(displayUser?.id).scale);sync();window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[displayUser?.id]);
     const workstationRef=React.useRef(null);
     const statusBarRef=React.useRef(null);
     useEffect(()=>{

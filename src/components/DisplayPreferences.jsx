@@ -14,9 +14,9 @@ export default function DisplayPreferences({ userId, externalGps=false }) {
     try { return readDisplayPreferences(window.localStorage, storageKey); }
     catch { return { ...DISPLAY_DEFAULTS }; }
   });
-  const [cadScale,setCadScale]=useState(()=>readCadDisplaySettings().scale);
-  useEffect(()=>{const sync=()=>setCadScale(readCadDisplaySettings().scale);window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[]);
-  const changeCadScale=scale=>{const next=writeCadDisplaySettings({...readCadDisplaySettings(),scale});setCadScale(next.scale);window.dispatchEvent(new CustomEvent('bps-cad-display-changed',{detail:next}));};
+  const [cadScale,setCadScale]=useState(()=>readCadDisplaySettings(userId).scale);
+  useEffect(()=>{const sync=()=>setCadScale(readCadDisplaySettings(userId).scale);window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[]);
+  const changeCadScale=scale=>{const next=writeCadDisplaySettings({...readCadDisplaySettings(userId),scale},userId);setCadScale(next.scale);window.dispatchEvent(new CustomEvent('bps-cad-display-changed',{detail:next}));};
   const [profile,setProfile]=useState(()=>resolveFieldDisplay({...readFieldDisplayInput(window,externalGps),mode:settings.layout}));
   useLayoutEffect(()=>{
     const apply=()=>{const next=resolveFieldDisplay({...readFieldDisplayInput(window,externalGps),mode:settings.layout});document.documentElement.dataset.pfProfile=next;setProfile(next);};
