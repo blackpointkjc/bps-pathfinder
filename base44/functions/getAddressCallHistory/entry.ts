@@ -52,6 +52,9 @@ Deno.serve(async req => {
   const since=new Date(sinceMs).toISOString();
   const pattern=addressHistoryPattern(address);
   const matcher=pattern ? new RegExp(pattern,'i') : null;
+  // Apply the strict end-of-address check locally so the candidate search
+  // never depends on database support for lookahead.
+  const candidatePattern=pattern.split('(?=')[0];
   if(!propertyId && !pattern)return Response.json({error:'Select a numbered street address or managed property to check call history.'},{status:400});
   const excluded=new Set([input.excludeCallId,...(Array.isArray(input.excludeCallIds)?input.excludeCallIds.slice(0,6):[])].map(clean).filter(Boolean));
   const db=api.asServiceRole.entities;
@@ -72,7 +75,7 @@ Deno.serve(async req => {
   };
   const readAddress=async(entity:string,kind:string)=>{
     const date={created_date:{$gte:since}};
-    const result=await scan(entity,{...date,location:{$regex:pattern,$options:'i'}},kind,8);
+    const result=await scan(entity,{...date,location:{$regex:candidatePattern,$options:'i'}},kind,8);
     const status=Number((result.error as any)?.status||(result.error as any)?.response?.status);
     // Older data stores can reject regex filters. Check multiple pages and
     // keep the coverage explicitly partial when the fallback reaches its limit.

@@ -203,6 +203,8 @@ assert.equal(result.data.partial,true);
 assert.deepEqual(result.data.errors,['DispatchCall']);
 assert.equal(result.data.calls[0].id,'original-prior','available archive remains visible if live source is temporarily unavailable');
 failSource='';
+records.DispatchCall=records.DispatchCall.filter(row=>![currentAddressCall.id,'fixture-address'].includes(row.id));
+records.CallHistory=records.CallHistory.filter(row=>row.id!=='archived-current'&&!row.id.startsWith('unrelated-'));
 
 let browserFeedSource = await readFile('src/lib/activeDispatchCalls.js','utf8');
 browserFeedSource = browserFeedSource.replace('@/lib/cadSourceHealth',new URL('../src/lib/cadSourceHealth.js',import.meta.url).href).replace("../../base44/functions/_shared/callFeedPolicy.js",new URL('../base44/functions/_shared/callFeedPolicy.js',import.meta.url).href)
