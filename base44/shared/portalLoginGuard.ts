@@ -54,14 +54,14 @@ export async function portalSessionState(request: any, sdk: any, user: any) {
 
   const db = sdk.asServiceRole.entities;
   const direct = await readSessions(db, { token_hash: tokenHash }, '-created_date', 1);
-  if (direct.error) return { state: 'unknown', row: null };
+  if (direct.error) return { state: 'unknown', row: null, error: direct.error };
   const matched = direct.rows[0];
   if (matched) return { state: live(matched, user.id) ? 'current' : 'invalid', row: matched };
 
   // No row for this exact token: the platform issued a newer token for an account
   // whose portal session is still live. Adopt it rather than ending the session.
   const open = await readSessions(db, { user_id: user.id }, '-last_activity_at', 5);
-  if (open.error) return { state: 'unknown', row: null };
+  if (open.error) return { state: 'unknown', row: null, error: open.error };
   const active = open.rows.find((row: any) => live(row, user.id));
   if (!active) return { state: 'invalid', row: null };
 

@@ -36,7 +36,10 @@ export default async function(req){
   // guard re-binds the newest token to the account's active session row.
   const sessionState=await portalSessionState(req,sdk,user);
   if(sessionState.state==='invalid')return expired();
-  if(sessionState.state==='unknown')return temporarilyUnavailable();
+  if(sessionState.state==='unknown'){
+   if(body.action==='activity' && Number(sessionState.error?.status||sessionState.error?.response?.status)===429)throw sessionState.error;
+   return temporarilyUnavailable();
+  }
   const row=sessionState.row||{};
   const locks=await db.AccountLock.filter({user_id:user.id,locked:true},'-created_date',1);
   if(locks.length)return expired();
@@ -45,7 +48,8 @@ export default async function(req){
    return Response.json({success:true});
   }
   if(!['check','activity','bootstrap'].includes(body.action))return Response.json({error:'Unknown session action.'},{status:400});
-  if(body.action==='activity'&&row.id)await db.PortalAuthSession.update(row.id,{last_activity_at:new Date().toISOString()});
+  if(body.action==='activity' && row.id && Date.now()-Date.parse(row.last_activity_at||'')>=120000)
+   await db.PortalAuthSession.update(row.id,{last_activity_at:new Date().toISOString()});
   if(body.action==='bootstrap'){
    const saved=await db.User.get(user.id);
    if(!saved||String(saved.id)!==String(user.id))return temporarilyUnavailable();

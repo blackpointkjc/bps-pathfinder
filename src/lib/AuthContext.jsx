@@ -522,22 +522,39 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(()=>{
     if(!isAuthenticated||!user?.id)return;
-    let lastSent=Number(localStorage.getItem(activityKey(user.id))||0);
-    let stopped=false,checking=false,lastAttempt=Date.now(),lastVerified=Date.now();
-    const check=async()=>{
-      const now=Date.now();
-      const activity=Number(localStorage.getItem(activityKey(user.id))||0);
-      const hasActivity=activity>lastSent;
-      if(checking || now-lastAttempt<120000 || (!hasActivity && now-lastVerified<300000))return;
-      if(getBase44RequestHealth().criticalRetryAt || navigator.onLine===false)return;
-      checking=true;
+    const syncKey='bps:portal-heartbeat:'+user.id;
+    const latestActivity=()=>Number(localStorage.getItem(activityKey(user.id))||0);
+    let lastSent=latestActivity(),stopped=false,checking=false,lastAttempt=Date.now(),lastVerified=Date.now();
+    const readShared=()=>{
+      try {return JSON.parse(localStorage.getItem(syncKey)||'{}')||{};} catch {return {};}
+    };
+    const saveShared=state=>{try {localStorage.setItem(syncKey,JSON.stringify(state));}catch{}};
+    const run=async()=>{
+      if(stopped)return;
+      const now=Date.now(), activity=latestActivity(), shared=readShared();
+      const hasActivity=activity>Math.max(lastSent,Number(shared.activity)||0);
+      const previousAttempt=Math.max(lastAttempt,Number(shared.attemptedAt)||0);
+      const previousCheck=Math.max(lastVerified,Number(shared.verifiedAt)||0);
+      if(now-previousAttempt<120000 || (!hasActivity && now-previousCheck<300000))return;
+      const health=getBase44RequestHealth();
+      if(health.rateLimitedUntil || health.criticalRetryAt || navigator.onLine===false)return;
       lastAttempt=now;
+      saveShared({...shared,attemptedAt:now});
       try{
         const response=await base44.functions.invoke('portalSession',{action:hasActivity?'activity':'check'});
-        if(response.data?.success){lastVerified=Date.now();if(hasActivity)lastSent=activity;}
-      }catch(error){if(error?.response?.data?.code==='SESSION_REAUTH_REQUIRED'&&!stopped)window.dispatchEvent(new Event('bps:session-reauthentication-required'));}finally{checking=false;}
+        if(response.data?.success){
+          lastVerified=Date.now();
+          if(hasActivity)lastSent=activity;
+          saveShared({attemptedAt:now,verifiedAt:lastVerified,activity:Math.max(lastSent,Number(shared.activity)||0)});
+        }
+      }catch(error){if(error?.response?.data?.code==='SESSION_REAUTH_REQUIRED'&&!stopped)window.dispatchEvent(new Event('bps:session-reauthentication-required'));}
     };
-    const onActivity=()=>void check();
+    const onActivity=()=>{
+      if (checking || Date.now()-lastAttempt<120000) return;
+      checking=true;
+      const check=navigator.locks?.request(syncKey,{ifAvailable:true},lock=>lock?run():undefined) || run();
+      void check.catch(()=>null).finally(()=>{checking=false;});
+    };
     window.addEventListener('bps:auth-activity',onActivity);
     const timer=window.setInterval(onActivity,60000);
     return()=>{stopped=true;window.clearInterval(timer);window.removeEventListener('bps:auth-activity',onActivity);};

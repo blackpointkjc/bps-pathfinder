@@ -6,17 +6,6 @@ import { createClientFromRequest } from 'npm:@base44/sdk';
 import { portalSessionState } from '../../shared/portalLoginGuard.ts';
 import { LIVE_LOCATION_PRIVACY_USER_ID, stripLiveLocation } from './privacy.ts';
 import { isRateLimitError } from './rateLimitRetry.ts';
-const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
-async function __portalLoginIsCurrent(request,sdk,user){
- try{
-  if(!user||user.disabled||user.termination_date||['suspended','denied','terminated'].includes(String(user.account_status||'').toLowerCase())||['suspended','terminated'].includes(String(user.employment_status||'').toLowerCase()))return false;
-  const token=String(request.headers.get('authorization')||request.headers.get('on-behalf-of')||'').replace(/^Bearer\s+/i,'');
-  if(!token)return false;
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))).map(v=>v.toString(16).padStart(2,'0')).join('');
-  const rows=await sdk.asServiceRole.entities.PortalAuthSession.filter({token_hash:hash},'-created_date',1),session=rows[0];
-  return !!session&&session.user_id===user.id&&!session.revoked&&Date.parse(session.started_at)>=Date.parse(__portalReauthAfter)&&Date.now()-Date.parse(session.last_activity_at)<13*60*60*1000;
- }catch{return false;}
-}
 const __limitFullAccess = (user:any) => user && String(user.id)!=='6ae7d733d4b1a647cd3e6f38' ? {...user,additional_roles:(user.additional_roles||[]).filter((role:any)=>String(role).toLowerCase()!=='full_access')} : user;
 
 function roleSet(user: any) {
@@ -70,12 +59,40 @@ async function readWithRetry(loader: () => Promise<any[]>, label: string) {
   throw lastError;
 }
 
+// Cache shared roster inputs briefly across callers, after authorization.
+const rosterReads=new Map<string,{expires:number,rows:any[]}>();
+const rosterPending=new Map<string,Promise<any[]>>();
+async function rosterRead(scope:string, key:string, ttl:number, loader:()=>Promise<any[]>, label:string) {
+  const cacheKey=scope+':'+key;
+  const cached=rosterReads.get(cacheKey);
+  if(cached && cached.expires>Date.now())return cached.rows;
+  const pending=rosterPending.get(cacheKey);
+  if(pending)return pending;
+  const request=readWithRetry(loader,label).then(rows=>{
+    if(rosterReads.size>=24)rosterReads.delete(rosterReads.keys().next().value!);
+    rosterReads.set(cacheKey,{rows,expires:Date.now()+ttl});
+    return rows;
+  }).finally(()=>rosterPending.delete(cacheKey));
+  rosterPending.set(cacheKey,request);
+  return request;
+}
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
     // Pending account identities cannot call operational service-role endpoints.
-    const __portalCaller = await base44.auth.me().then(__portalAppIdentity).then(__limitFullAccess).catch(()=>null);
-    if(__portalCaller&&!__portalCaller.is_service&&(await portalSessionState(req,base44,__portalCaller)).state==='invalid')return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
+    const __portalCaller = await base44.auth.me().then(__portalAppIdentity).then(__limitFullAccess).catch(error=>{
+      if(isRateLimitError(error))throw error;
+      return null;
+    });
+    if(__portalCaller && !__portalCaller.is_service){
+      const session=await portalSessionState(req,base44,__portalCaller);
+      if(session.state==='invalid')return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
+      if(session.state==='unknown'){
+        if(isRateLimitError(session.error))throw session.error;
+        return Response.json({error:'Roster session verification is temporarily unavailable'},{status:503,headers:{'Retry-After':'2'}});
+      }
+    }
     let __portalService=false;
     if(!__portalCaller && req.headers.get('Authorization')){try{await base44.entities.SystemScanRun.list('-created_date',1);__portalService=true;}catch{}}
     if ((!__portalCaller && !__portalService) || (__portalCaller && ((__portalCaller.additional_roles||[]).includes('visitor') || __portalCaller.disabled || __portalCaller.termination_date || String(__portalCaller.employment_status||'').toLowerCase()==='terminated' || (!__portalCaller.is_service && __portalCaller.role!=='admin' && !(__portalCaller.additional_roles||[]).length && !['investigator','reviewer'].includes(__portalCaller.ps_role))))) return Response.json({error:'Approved portal access required'},{status:403});
@@ -91,6 +108,7 @@ Deno.serve(async (req) => {
     if (!allowed) return Response.json({ error: 'Operational access required' }, { status: 403 });
 
     const input = await req.json().catch(() => ({}));
+    const scope = (req.headers.get('Base44-App-Id')||'')+':'+(req.headers.get('X-Data-Env')||'prod');
     if (input?.history_email) {
       if (me.role !== 'admin' && lower(me.role) !== 'supervisor' && me.is_supervisor !== true && !supervisoryRank && !roles.has('full_access') && !roles.has('supervisor')) {
         return Response.json({ error: 'Location history access required' }, { status: 403 });
@@ -143,10 +161,9 @@ Deno.serve(async (req) => {
     if (input?.location_only === true) {
       const adminMap = input?.include_last_known === true;
       if (adminMap && me.role !== 'admin') return Response.json({ error: 'Administrator access required' }, { status: 403 });
-      const activeOfficers = await readWithRetry(
-        () => base44.asServiceRole.entities.ActiveOfficer.list('-last_update', 1000),
-        'active officer sessions',
-      );
+      const sessionRows = await rosterRead(scope,'sessions',8000,
+        () => base44.asServiceRole.entities.ActiveOfficer.list('-last_update',1000),'active officer sessions');
+      const activeOfficers=sessionRows.map(row=>({...row}));
       const sessionHealthyCutoff = Date.now() - 15 * 60 * 1000;
       const sessionRetentionCutoff = Date.now() - 8 * 60 * 60 * 1000;
       markExpiredSessions(activeOfficers, sessionRetentionCutoff);
@@ -318,15 +335,16 @@ Deno.serve(async (req) => {
     }
 
     // Fetch independent roster inputs together; completed shifts are not needed.
-    const [timeEntries, activeOfficers, users, recentAssignments] = await Promise.all([
-      readWithRetry(() => base44.asServiceRole.entities.TimeEntry.filter({
+    const [timeEntries, sessionRows, users, recentAssignments] = await Promise.all([
+      rosterRead(scope,'shifts',12000,() => base44.asServiceRole.entities.TimeEntry.filter({
         archived: { $ne: true }, $or: [{ clock_out: null }, { clock_out: '' }, { clock_out: { $exists: false } }],
       }, '-clock_in', 500), 'open time entries'),
-      readWithRetry(() => base44.asServiceRole.entities.ActiveOfficer.list('-last_update', 500), 'active officer sessions'),
-      readWithRetry(() => base44.asServiceRole.entities.User.list('-updated_date', 500), 'officer directory'),
+      rosterRead(scope,'sessions',8000,()=>base44.asServiceRole.entities.ActiveOfficer.list('-last_update',1000),'active officer sessions'),
+      rosterRead(scope,'directory',15000,()=>base44.asServiceRole.entities.User.list('-updated_date',500),'officer directory'),
       readWithRetry(() => base44.asServiceRole.entities.CallAssignment.list('-assigned_at', 220), 'recent CAD assignments'),
     ]);
 
+    const activeOfficers=sessionRows.map(row=>({...row}));
     const openByEmail = new Map<string, any>();
     for (const entry of timeEntries || []) {
       if (!entry?.officer_email || !entry?.clock_in || entry?.clock_out || entry?.archived === true) continue;
@@ -706,7 +724,9 @@ Deno.serve(async (req) => {
       || /rate limit|too many requests|\b429\b/i.test(String(error?.message || error));
     return Response.json({ error: error?.message || 'Unable to load on-duty units' }, {
       status: throttled ? 429 : 500,
-      headers: throttled ? { 'Retry-After': '30' } : {},
+      headers: throttled ? { 'Retry-After': String(error?.response?.headers?.get?.('retry-after')
+        || error?.response?.headers?.['retry-after']
+        || String(error?.message||'').match(/retry after\s+(\d+(?:\.\d+)?)s/i)?.[1] || '8') } : {},
     });
   }
 });

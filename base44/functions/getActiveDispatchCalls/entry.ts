@@ -1,6 +1,7 @@
 const __portalAppIdentity=(user:any)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 
 import { createClientFromRequest } from 'npm:@base44/sdk';
+import { portalSessionState } from '../../shared/portalLoginGuard.ts';
 
 // Shared by the backend feed and every browser live-call consumer.
 const ACTIVE_WINDOW_MS = 60 * 60 * 1000;
@@ -34,18 +35,6 @@ function isVisibleActiveCall(call:any, now = Date.now()) {
   const retained = call.pathfinder_source_active===true || call.pathfinder_property_alert===true || (Array.isArray(call.pathfinder_assignment_unit_ids)&&call.pathfinder_assignment_unit_ids.length>0) || ['public_helpme','dispatch_manual','field_initiated','CAD clone'].includes(call.source) || (call.agency==='BPS' && call.cad_number_source==='bps_internal' && !call.external_call_id) || (!imported && Array.isArray(call.assigned_units) && call.assigned_units.some((id:unknown)=>String(id||'').trim()));
   return stamp > 0 && stamp <= now + 120000 && (retained || now - stamp <= ACTIVE_WINDOW_MS);
 }
-const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
-async function __portalLoginIsCurrent(request:Request,sdk:ReturnType<typeof createClientFromRequest>,user:any){
- try{
-  if(!user||user.disabled||user.termination_date||['suspended','denied','terminated'].includes(String(user.account_status||'').toLowerCase())||['suspended','terminated'].includes(String(user.employment_status||'').toLowerCase()))return false;
-  const token=String(request.headers.get('authorization')||request.headers.get('on-behalf-of')||'').replace(/^Bearer\s+/i,'');
-  if(!token)return false;
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))).map(v=>v.toString(16).padStart(2,'0')).join('');
-  const rows=await sdk.asServiceRole.entities.PortalAuthSession.filter({token_hash:hash},'-created_date',1),session=rows[0];
-  return !!session&&session.user_id===user.id&&!session.revoked&&Date.parse(session.started_at)>=Date.parse(__portalReauthAfter)&&Date.now()-Date.parse(session.last_activity_at)<13*60*60*1000;
- }catch(error:any){if(Number(error?.status||error?.response?.status)===429||/rate limit|too many requests/i.test(String(error?.message)))throw error;return false;}
-}
-
 // All authorized viewers share bounded server reads within this worker.
 const metadataCache=new Map<string,{at:number,value:any,failed?:boolean,pending?:Promise<any>}>();
 async function cachedMetadata(key:string,ttl:number,load:()=>Promise<any>,warnings:string[],label:string){
@@ -60,7 +49,11 @@ async function cachedMetadata(key:string,ttl:number,load:()=>Promise<any>,warnin
 }
 const retryAfterByKey=new Map<string,number>();
 const throttledError=(error:any)=>Number(error?.status||error?.response?.status)===429||/rate limit|too many requests|\b429\b/i.test(String(error?.message||error));
-const retryDelay=(error:any)=>{const value=Number(error?.response?.headers?.['retry-after']||0);return throttledError(error)?Math.max(15000,Math.min(120000,value*1000||30000)):10000;};
+const retryDelay=(error:any)=>{
+ const headers=error?.response?.headers;
+ const value=Number(headers?.get?.('retry-after')||headers?.['retry-after']||String(error?.message||'').match(/retry after\s+(\d+(?:\.\d+)?)s/i)?.[1]||0);
+ return throttledError(error) ? Math.min(120000,value>0?value*1000:8000) : 10000;
+};
 const readCache = new Map<string, { at:number; rows:any[]; source?:any; warnings?:string[]; stale?:boolean; pending?:Promise<any> }>();
 // Only Base44 record IDs belong in an id query. Legacy CAD numbers and officer aliases are not record IDs.
 const validRecordId=(value:any)=>/^[a-f0-9]{24}$/i.test(String(value||''));
@@ -70,7 +63,14 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     // Pending account identities cannot call operational service-role endpoints.
     const __portalCaller = await base44.auth.me().then(__portalAppIdentity).catch(error=>{if(Number(error?.status||error?.response?.status)===429||/rate limit|too many requests/i.test(String(error?.message)))throw error;return null;});
-    if(__portalCaller&&!__portalCaller.is_service&&!await __portalLoginIsCurrent(req,base44,__portalCaller))return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
+    if(__portalCaller && !__portalCaller.is_service){
+      const session=await portalSessionState(req,base44,__portalCaller);
+      if(session.state==='invalid')return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
+      if(session.state==='unknown'){
+        if(throttledError(session.error))throw session.error;
+        return Response.json({error:'CAD session verification is temporarily unavailable'},{status:503,headers:{'Retry-After':'2'}});
+      }
+    }
     let __portalService=false;
     if(!__portalCaller && req.headers.get('Authorization')){try{await base44.entities.SystemScanRun.list('-created_date',1);__portalService=true;}catch{}}
     if ((!__portalCaller && !__portalService) || (__portalCaller && ((__portalCaller.additional_roles||[]).includes('visitor') || __portalCaller.disabled || __portalCaller.termination_date || String(__portalCaller.employment_status||'').toLowerCase()==='terminated' || (!__portalCaller.is_service && __portalCaller.role!=='admin' && !['dispatch','dispatcher','officer','supervisor'].includes(lower(__portalCaller.role)) && __portalCaller.dispatch_role!==true && !(__portalCaller.additional_roles||[]).length && !['investigator','reviewer'].includes(__portalCaller.ps_role))))) return Response.json({error:'Approved portal access required'},{status:403});
