@@ -6,6 +6,7 @@ let lastMotion = { speed: 0, heading: null };
 let lastGgaFixAt = 0;
 let lastDataNoticeAt = 0;
 let lastDataAt = 0;
+let lastNmeaNoticeAt=0;
 let commandQueue=Promise.resolve();
 
 function coordinate(value, hemisphere, degreeDigits) {
@@ -25,7 +26,7 @@ function checksumValid(sentence) {
   if (!line.startsWith('$') || !line.includes('*')) return true;
   const star = line.lastIndexOf('*');
   const expected = Number.parseInt(line.slice(star + 1, star + 3), 16);
-  if (!Number.isFinite(expected)) return true;
+  if (!/^[0-9a-f]{2}$/i.test(line.slice(star + 1)) || !Number.isFinite(expected)) return false;
   let checksum = 0;
   for (let index = 1; index < star; index += 1) checksum ^= line.charCodeAt(index);
   return checksum === expected;
@@ -41,7 +42,8 @@ function estimatedAccuracy(hdop, fixQuality) {
 
 function handleSentence(sentence) {
   const line = String(sentence || '').trim();
-  if (!line.startsWith('$') || !checksumValid(line)) return;
+  if (!/^\$[A-Z]{2}(GGA|RMC|GSA|GSV|GLL|VTG|ZDA|GNS),/.test(line) || !checksumValid(line)) return;
+  if(!lastNmeaNoticeAt||Date.now()-lastNmeaNoticeAt>3000){lastNmeaNoticeAt=Date.now();self.postMessage({type:'nmea',at:lastNmeaNoticeAt});}
   const fields = line.replace(/\*[0-9A-F]{2}$/i, '').split(',');
   const type = String(fields[0] || '').slice(-3).toUpperCase();
 
@@ -192,7 +194,7 @@ async function readLoop(port, localGeneration) {
   }
 }
 
-async function startPort({ baudRate = 4800, selector = {} } = {}) {
+async function startPort({ baudRate = 9600, selector = {} } = {}) {
   await stopPort();
   // Windows can keep a COM handle busy after cancel/close, especially for
   // USB-to-serial GNSS receivers. Give the driver a real release window.
@@ -206,13 +208,13 @@ async function startPort({ baudRate = 4800, selector = {} } = {}) {
     self.postMessage({ type: 'status', connected: false, portGranted: false, error: 'No approved GPS/COM port is available.' });
     return;
   }
-  const baud = [4800, 9600, 38400, 115200].includes(Number(baudRate)) ? Number(baudRate) : 4800;
+  const baud = [4800, 9600, 38400, 115200].includes(Number(baudRate)) ? Number(baudRate) : 9600;
   let lastError = null;
   for (let attempt = 0; attempt < 6; attempt += 1) {
     try {
       await port.open({ baudRate: baud, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' });
       activePort = port;
-      lastDataAt=Date.now();lastDataNoticeAt=0;
+      lastDataAt=0;lastDataNoticeAt=0;lastNmeaNoticeAt=0;
       const localGeneration = ++generation;
       self.postMessage({ type: 'status', connected: true, portGranted: true, baudRate: baud, error: '', backgroundReader: true });
       void readLoop(port, localGeneration);

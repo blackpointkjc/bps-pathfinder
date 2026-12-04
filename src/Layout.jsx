@@ -35,7 +35,7 @@ import { formatEasternDateTime } from '@/lib/easternTime';
 import { parseCadUtcTime, propertyAlertWasTimely } from '@/lib/propertyAlertFreshness';
 import { cleanIncident } from '@/utils/callUtils';
 import { getLocalReadAnnouncementIds } from '@/lib/announcementReadState';
-import { disconnectExternalGps, getExternalGpsStatus, lockExternalGpsToCurrentAntenna, requestExternalGpsConnection, subscribeExternalGpsStatus, unlockExternalGpsAntenna } from '@/lib/externalGpsService';
+import { detectExternalGpsBaud, disconnectExternalGps, getExternalGpsStatus, lockExternalGpsToCurrentAntenna, requestExternalGpsConnection, subscribeExternalGpsStatus, unlockExternalGpsAntenna } from '@/lib/externalGpsService';
 import OfficerDistressBanner from '@/components/dispatch/OfficerDistressBanner';
 import GlobalMessageBanner, { CadAudioToggle } from '@/components/GlobalMessageBanner';
 import CadVoiceBroadcastMonitor from '@/components/CadVoiceBroadcastMonitor';
@@ -990,7 +990,7 @@ export default function Layout({ children, currentPageName }) {
     }
   };
 
-  const connectExternalAntenna = async (baudRate = externalGps.baudRate || 4800) => {
+  const connectExternalAntenna = async (baudRate = externalGps.baudRate || 9600) => {
     if (gpsChanging) return;
     if (!externalGps.serialApiAvailable) {
       toast.error('Direct external GPS is not available in this browser. Use Pathfinder Desktop or Windows Location Services.');
@@ -1002,7 +1002,7 @@ export default function Layout({ children, currentPageName }) {
     }
     setGpsChanging(true);
     try {
-      await requestExternalGpsConnection({ baudRate: Number(baudRate) || 4800 });
+      await requestExternalGpsConnection({ baudRate: Number(baudRate) || 9600 });
       toast.success('External GPS COM port opened. Waiting for a valid satellite position; check GPS diagnostics before navigating.');
       setGpsMenuOpen(false);
     } catch (error) {
@@ -1685,7 +1685,7 @@ export default function Layout({ children, currentPageName }) {
               <button
                 type="button"
                 onClick={() => externalGps.lockedToAntenna || externalGps.connected || externalGps.portGranted
-                  ? connectExternalAntenna(externalGps.baudRate || 4800)
+                  ? connectExternalAntenna(externalGps.baudRate || 9600)
                   : setGpsMenuOpen(true)}
                 disabled={gpsChanging}
                 className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-[10px] font-black uppercase tracking-wide transition hover:bg-white/10 disabled:opacity-60"
@@ -1715,7 +1715,7 @@ export default function Layout({ children, currentPageName }) {
                     {externalGps.connecting ? 'Connecting to receiver…' : externalGps.connected ? 'External USB / NMEA receiver active' : 'Windows / device location active'}
                   </div>
                   <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-slate-400">
-                    {externalGps.connected && <span>Baud {externalGps.baudRate || 4800}</span>}
+                    {externalGps.connected && <span>Baud {externalGps.baudRate || 9600}</span>}
                     {externalGps.satellites != null && <span>{externalGps.satellites} satellites</span>}
                     {externalGps.backgroundReader && <span className="text-emerald-300">Background reader active</span>}
                     {externalGps.connected && <span className={externalGps.lastFixAt && Date.now() - Date.parse(externalGps.lastFixAt) < 30_000 ? 'text-emerald-300' : 'text-amber-300'}>{externalGps.lastFixAt && Date.now() - Date.parse(externalGps.lastFixAt) < 30_000 ? 'Satellite position current' : 'Connected · acquiring satellite fix'}</span>}
@@ -1739,7 +1739,7 @@ export default function Layout({ children, currentPageName }) {
 
                   <button
                     type="button"
-                    onClick={() => connectExternalAntenna(externalGps.baudRate || 4800)}
+                    onClick={() => connectExternalAntenna(externalGps.baudRate || 9600)}
                     disabled={gpsChanging}
                     className={`w-full rounded-lg border px-3 py-2.5 text-left transition disabled:cursor-not-allowed disabled:opacity-45 ${externalGps.connected ? 'border-cyan-500/60 bg-cyan-950/30' : 'border-blue-700 bg-blue-950/25 hover:border-blue-500'}`}
                   >
@@ -1757,11 +1757,13 @@ export default function Layout({ children, currentPageName }) {
                     <div className="mt-0.5 text-[9px] text-slate-400">{externalGps.lockedToAntenna ? 'Only use this if the old COM device has been unplugged or replaced; the next Connect action can authorize a new receiver.' : 'Pin the receiver so refresh and reconnect do not ask you to select a COM port again.'}</div>
                   </button>
 
+                  <button type="button" disabled={gpsChanging || externalGps.detectingBaud} onClick={()=>detectExternalGpsBaud().catch(error=>toast.error(error.message))} className="w-full rounded-lg border border-cyan-700 px-3 py-2 text-left text-xs font-bold text-white disabled:opacity-50">{externalGps.detectingBaud ? 'Testing receiver baud rates…' : 'Auto-detect GPS baud rate'}</button>
+                  <button type="button" disabled={gpsChanging || externalGps.detectingBaud} onClick={()=>requestExternalGpsConnection({selectNewPort:true}).catch(error=>toast.error(error.message))} className="w-full rounded-lg border border-slate-600 px-3 py-2 text-left text-xs font-bold text-white disabled:opacity-50">Select a different COM receiver</button>
                   <div className="rounded-lg border border-slate-700 bg-[#0b1725] p-2.5">
                     <label htmlFor="pathfinder-gps-baud" className="block text-[9px] font-black uppercase tracking-wider text-slate-400">Receiver baud rate</label>
                     <select
                       id="pathfinder-gps-baud"
-                      value={String(externalGps.baudRate || 4800)}
+                      value={String(externalGps.baudRate || 9600)}
                       onChange={event => changeExternalGpsBaud(event.target.value)}
                       disabled={!externalGps.serialApiAvailable || externalGps.policyAllowed === false || gpsChanging}
                       className="mt-1.5 h-9 w-full rounded-md border border-slate-600 bg-slate-950 px-2 text-[11px] font-bold text-white outline-none focus:border-cyan-500"

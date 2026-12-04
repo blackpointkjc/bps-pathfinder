@@ -45,7 +45,7 @@ import {getCadReadFailure} from '@/lib/cadSourceHealth';
 import { persistOfficerStatus } from '@/lib/officerStatusService';
 import { lookupNavigationDestinations, lookupNavigationPoint } from '@/lib/navigationGeocoding';
 import { withRequestTimeout } from '@/lib/requestTimeout';
-import { getExternalGpsStatus, startExternalGpsAutoReconnect, requestExternalGpsConnection, subscribeExternalGpsStatus } from '@/lib/externalGpsService';
+import { detectExternalGpsBaud, getExternalGpsStatus, startExternalGpsAutoReconnect, requestExternalGpsConnection, subscribeExternalGpsStatus } from '@/lib/externalGpsService';
 import { getCurrentDirectoryUser } from '@/lib/appDirectory';
 
 const TomTomSdkMapPreview = lazy(() => import('@/components/map/TomTomSdkMapPreview'));
@@ -874,9 +874,9 @@ function NavigationWorkspace({embedded=false}={}) {
         try {
             // Explicitly reopen the device chooser on a user click. Merely
             // selecting External GPS previously could keep a silent COM port open.
-            const result = await requestExternalGpsConnection({ baudRate: externalReceiver.baudRate || 4800 });
+            const result = await detectExternalGpsBaud();
             if (!result.connected) throw new Error(result.error || 'Receiver port did not open.');
-            toast.success('Antenna port opened. Waiting for satellite data; verify the status below.');
+            toast.info('Testing the approved GPS receiver for recognizable NMEA messages.');
         } catch (error) {
             toast.error(error?.message || 'Could not reconnect the external GPS antenna.');
         } finally { setGpsRecovering(false); }
@@ -1981,14 +1981,15 @@ function NavigationWorkspace({embedded=false}={}) {
                     )}
                     {!isLiveTracking && (externalReceiver.connected || externalReceiver.portGranted || externalReceiver.connecting) && (
                         <details className="mt-2 rounded-lg border border-amber-600/50 bg-amber-950/40 p-2 text-xs text-amber-100">
-                            <summary className="cursor-pointer font-bold">GPS antenna status · {externalReceiver.connected ? 'Connected' : 'Not connected'} · {externalReceiver.lastFixAt && gpsStatusClock - Date.parse(externalReceiver.lastFixAt) < 30000 ? 'Fix received' : 'No current fix'}</summary>
-                            <div className="mt-1">COM port: {externalReceiver.connected ? 'Open' : externalReceiver.connecting ? 'Connecting' : 'Not connected'} · Baud: {externalReceiver.baudRate || 4800}</div>
+                            <summary className="cursor-pointer font-bold">GPS antenna status · {externalReceiver.connected ? 'Port open' : 'Not connected'} · {externalReceiver.lastFixAt && gpsStatusClock - Date.parse(externalReceiver.lastFixAt) < 30000 ? 'Fix received' : 'No current fix'}</summary>
+                            <div className="mt-1">COM port: {externalReceiver.connected ? 'Open' : externalReceiver.connecting ? 'Connecting' : 'Not connected'} · Baud: {externalReceiver.baudRate || 9600}</div>
                             <div>Serial data: {externalReceiver.lastDataAt && gpsStatusClock - Date.parse(externalReceiver.lastDataAt) < 15000 ? 'Receiving bytes' : 'No recent data received'}</div>
+                            <div>GPS protocol: {externalReceiver.lastNmeaAt && gpsStatusClock - Date.parse(externalReceiver.lastNmeaAt) < 15000 ? 'NMEA detected' : 'No recent NMEA messages'}</div>
                             <div>Satellite fix: {externalReceiver.lastFixAt && gpsStatusClock - Date.parse(externalReceiver.lastFixAt) < 30000 ? 'Received, but not yet usable for navigation' : 'No recent valid position'}</div>
                             {externalReceiver.satellites != null && <div>Satellites: {externalReceiver.satellites}</div>}
                             {externalReceiver.error && <div className="mt-1 font-bold text-amber-200">{externalReceiver.error}</div>}
-                            <div className="mt-1 text-amber-200/80">{!externalReceiver.connected ? 'Pathfinder is retrying the approved receiver automatically. Use Reconnect / Select Antenna if permission or hardware selection is required.' : !externalReceiver.lastDataAt || gpsStatusClock - Date.parse(externalReceiver.lastDataAt) >= 15000 ? 'Port is open but GPS data is silent. Check the selected COM port and baud rate in the GPS menu.' : 'Serial bytes are arriving. If a fix never appears, check satellite reception or the receiver NMEA protocol.'}</div>
-                            <button type="button" onClick={recoverExternalReceiver} disabled={gpsRecovering} className="mt-2 rounded-md border border-cyan-500 bg-cyan-900 px-3 py-2 font-semibold text-white disabled:opacity-50">{gpsRecovering ? 'Connecting…' : 'Reconnect / Select Antenna'}</button>
+                            <div className="mt-1 text-amber-200/80">{!externalReceiver.connected ? 'Pathfinder is retrying the approved receiver automatically. Use Reconnect / Select Antenna if permission or hardware selection is required.' : !externalReceiver.lastDataAt || gpsStatusClock - Date.parse(externalReceiver.lastDataAt) >= 15000 ? 'Port is open but GPS data is silent. Auto-detect the baud rate or select another receiver in GPS settings.' : 'Serial bytes are arriving. If NMEA is not detected, check receiver output; if NMEA is detected but no fix, check satellite reception.'}</div>
+                            <button type="button" onClick={recoverExternalReceiver} disabled={gpsRecovering || externalReceiver.detectingBaud} className="mt-2 rounded-md border border-cyan-500 bg-cyan-900 px-3 py-2 font-semibold text-white disabled:opacity-50">{gpsRecovering || externalReceiver.detectingBaud ? 'Testing GPS…' : 'Auto-detect GPS baud rate'}</button>
                         </details>
                     )}
                     {addressSearchError && (
