@@ -2,7 +2,8 @@ import { leafletUnitBadge } from '@/lib/mapUnitStatus';
 import interceptorFront from './assets/bps-interceptor-front.png?inline';
 import { Fragment } from 'react';
 import { Circle, Marker, Popup } from 'react-leaflet';
-import MarkerClusterGroup from 'react-leaflet-cluster';
+import {groupMapUnits,mapUnitPresentation,mapUnitKey} from '@/lib/mapUnitGrouping';
+import MapUnitGroupDetails from './MapUnitGroupDetails';
 import L from 'leaflet';
 import { Badge } from '@/components/ui/badge';
 import { Car, Radio, Clock } from 'lucide-react';
@@ -46,8 +47,7 @@ const getStatusColor = (status) => {
     }
 };
 
-export default function OtherUnitsLayer({ units, currentUserId, onUnitClick }) {
-    if (!units || units.length === 0) return null;
+export default function OtherUnitsLayer({ units=[], currentUserId, onUnitClick, selfUnit=null, selfIcon=null }) {
     
     // Keep every officer represented, but merge markers that are physically within
     // 25 feet so overlapping icons never hide one another.
@@ -56,7 +56,7 @@ export default function OtherUnitsLayer({ units, currentUserId, onUnitClick }) {
     // Presence is controlled by the live Pathfinder session. Duty status (including
     // Out of Service) changes the marker styling/status text but must not hide an
     // officer who is still online.
-    const unitsToShow = units
+    const unitsToShow = (units||[])
       .filter(unit => unit.id !== currentUserId)
       .filter(unit => unit.live_location_hidden !== true)
       .filter(unit => unit.session_active === true || unit.presence_online === true || unit.map_visible === true)
@@ -94,92 +94,31 @@ export default function OtherUnitsLayer({ units, currentUserId, onUnitClick }) {
         };
     }).filter(Boolean);
 
-    if (unitsToShow.length === 0) return null;
-    
-    const handleClusterClick = (event) => {
-        const cluster = event?.layer;
-        const childMarkers = cluster?.getAllChildMarkers?.() || [];
-        const officerNames = [...new Set(childMarkers
-            .map(marker => marker?.options?.title)
-            .filter(Boolean))]
-            .sort((a, b) => a.localeCompare(b));
-
-        const panel = document.createElement('div');
-        panel.style.minWidth = '220px';
-
-        const heading = document.createElement('div');
-        heading.textContent = `${officerNames.length} officer${officerNames.length === 1 ? '' : 's'} within 25 feet`;
-        heading.style.fontWeight = '800';
-        heading.style.fontSize = '14px';
-        heading.style.marginBottom = '8px';
-        heading.style.color = '#0f172a';
-        panel.appendChild(heading);
-
-        officerNames.forEach((name) => {
-            const row = document.createElement('div');
-            row.textContent = name;
-            row.style.padding = '7px 8px';
-            row.style.marginTop = '4px';
-            row.style.borderRadius = '7px';
-            row.style.background = '#eff6ff';
-            row.style.color = '#1e3a8a';
-            row.style.fontSize = '13px';
-            row.style.fontWeight = '700';
-            panel.appendChild(row);
-        });
-
-        cluster.bindPopup(L.popup({ closeButton: true, autoPan: true }).setContent(panel)).openPopup();
-    };
-
-    return (
-        <MarkerClusterGroup
-            animate={false}
-            chunkedLoading
-            maxClusterRadius={(zoom) => {
-                // Web Mercator ground resolution near central Virginia. This keeps
-                // the cluster threshold at about 25 feet instead of a fixed pixel radius.
-                const metersPerPixel = (156543.03392 * Math.cos(37.54 * Math.PI / 180)) / (2 ** zoom);
-                return Math.max(1, 7.62 / metersPerPixel);
-            }}
-            spiderfyOnMaxZoom={false}
-            showCoverageOnHover={false}
-            zoomToBoundsOnClick={false}
-            onClick={handleClusterClick}
-            onMouseOver={handleClusterClick}
-            iconCreateFunction={(cluster) => {
-                const count = cluster.getChildCount();
-                return L.divIcon({
-                    html: `<div style="
-                        background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
-                        color: white;
-                        border-radius: 50%;
-                        width: 28px;
-                        height: 28px;
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                        font-weight: bold;
-                        font-size: 11px;
-                        border: 2px solid white;
-                        box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-                    ">${count}</div>`,
-                    className: 'custom-cluster-icon',
-                    iconSize: [28, 28]
-                });
-            }}
-        >
-            {unitsToShow.map((unit) => {
+    const groups=groupMapUnits([...unitsToShow,...(selfUnit?[selfUnit]:[])]);
+    const markers=mapUnitPresentation(groups);
+    return <>
+      {markers.map(entry=>{
+        if(entry.kind==='group')return <Marker key={entry.id} position={[entry.latitude,entry.longitude]} title={entry.count+' nearby units'} icon={L.divIcon({
+          className:'custom-marker patrol-vehicle-marker',
+          html:`<div style="position:relative;width:72px;height:58px"><img alt="" src="${interceptorFront}" style="width:72px;height:43px;object-fit:contain;filter:drop-shadow(0 0 2px white)"><span style="position:absolute;right:-4px;top:-5px;background:#1d4ed8;border:2px solid white;border-radius:12px;color:white;padding:2px 6px;font:800 14px Arial">${entry.count}</span><span style="position:absolute;top:42px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#07131c;color:white;border:1px solid #60a5fa;border-radius:4px;padding:1px 5px;font:800 12px Arial">${entry.count} UNITS</span></div>`,iconSize:[72,58],iconAnchor:[36,23],popupAnchor:[0,-40]})}>
+          <Popup autoPan={false}><div className="p-2"><h3 className="mb-2 font-bold text-slate-900">{entry.count} nearby units</h3><MapUnitGroupDetails members={entry.members} onNavigate={onUnitClick}/></div></Popup>
+        </Marker>;
+        const unit=entry.unit;
                 const assignedToCall = Boolean(String(unit.current_call_id || '').trim());
                 const flashAssignedEnroute = String(unit.status || '').trim().toLowerCase() === 'enroute' && assignedToCall;
-                const markerKey = `${unit.id}-${unit.latitude?.toFixed(5)}-${unit.longitude?.toFixed(5)}-${unit.status}-${unit.current_call_id || ''}-${unit.last_updated || ''}`;
+                const markerKey=mapUnitKey(unit);
+                const icon=unit.self&&selfIcon?selfIcon:createOtherUnitIcon(unit.status, unit.heading, flashAssignedEnroute, unit.is_supervisor, unit.unit_number || unit.unitName);
+                // Adjust the icon anchor only, not the underlying GPS position.
+                const displayedIcon=entry.offset?L.divIcon({...icon.options,iconAnchor:[36-entry.offset,23],popupAnchor:[entry.offset,-40]}):icon;
                 return (
                 <Fragment key={markerKey}>
                 {unit.location_state === 'low_accuracy' && unit.display_accuracy && <Circle center={[unit.latitude, unit.longitude]} radius={Math.max(25, unit.display_accuracy)} pathOptions={{ color:'#f59e0b', weight:1.5, fillOpacity:.08, dashArray:'6 6' }} />}
                 <Marker
                     key={markerKey}
-                    position={[unit.latitude, unit.longitude]}
+                    position={[entry.latitude, entry.longitude]}
+                    zIndexOffset={unit.self?1500:0}
                     title={unit.rank && unit.last_name ? `${unit.rank} ${unit.last_name}` : unit.full_name || unit.officer_name || unit.email || 'Officer'}
-                    icon={createOtherUnitIcon(unit.status, unit.heading, flashAssignedEnroute, unit.is_supervisor, unit.unit_number || unit.unitName)}
+                    icon={displayedIcon}
                 >
                         <Popup autoPan={false}>
                             <div className="p-3 min-w-[240px]">
@@ -245,7 +184,7 @@ export default function OtherUnitsLayer({ units, currentUserId, onUnitClick }) {
                                             <span className="text-xs">Session heartbeat: {new Date(unit.last_updated).toLocaleTimeString()}</span>
                                         </div>
                                     )}
-                                    {onUnitClick && (
+                                    {onUnitClick && !unit.self && (
                                         <button onClick={() => onUnitClick(unit)} className="mt-3 w-full rounded bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-600">
                                             Navigate to Unit
                                         </button>
@@ -257,6 +196,6 @@ export default function OtherUnitsLayer({ units, currentUserId, onUnitClick }) {
                         </Fragment>
                         );
                         })}
-                        </MarkerClusterGroup>
+                        </>
                         );
                         }

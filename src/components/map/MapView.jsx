@@ -323,15 +323,6 @@ const MapView = function MapView({ currentLocation, destination, route, trafficS
                 />
             )}
 
-            {currentUserId && safeCurrentLocation && !ownLocationHidden && (
-                <Marker
-                    key="self-location"
-                    zIndexOffset={1500}
-                    position={safeCurrentLocation}
-                    icon={makeCurrentOfficerVehicle(isNavigating ? 0 : heading, flashAssignedEnroute, unitName, isNavigating, unitStatus)}
-                />
-            )}
-            
             {/* Location History Trail */}
             {currentUserId && safeHistory.length > 1 && !ownLocationHidden && (
                 <Polyline
@@ -390,9 +381,10 @@ const MapView = function MapView({ currentLocation, destination, route, trafficS
             )}
 
             {/* Other Units */}
-            {otherUnits && otherUnits.length > 0 && (
-                <OtherUnitsLayer units={otherUnits} currentUserId={currentUserId} onUnitClick={(unit) => onNavigateToJail({ coords: [Number(unit.latitude), Number(unit.longitude)], name: unit.unit_number ? `Unit ${unit.unit_number}` : unit.full_name || 'Officer unit' })} />
-            )}
+            <OtherUnitsLayer units={otherUnits||[]} currentUserId={currentUserId}
+                selfUnit={currentUserId&&safeCurrentLocation&&!ownLocationHidden?{id:currentUserId,self:true,session_active:true,unit_number:unitName,status:unitStatus,heading,latitude:safeCurrentLocation[0],longitude:safeCurrentLocation[1],full_name:'Your unit',location_state:'live'}:null}
+                selfIcon={makeCurrentOfficerVehicle(isNavigating?0:heading,flashAssignedEnroute,unitName,isNavigating,unitStatus)}
+                onUnitClick={(unit)=>onNavigateToJail({coords:[Number(unit.latitude),Number(unit.longitude)],name:unit.unit_number?`Unit ${unit.unit_number}`:unit.full_name||'Officer unit'})}/>
             
             {/* Search / map-picked destination pins */}
             {safeSearchPin && (
