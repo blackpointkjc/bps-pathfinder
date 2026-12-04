@@ -13,7 +13,7 @@ var readSessions = async (db, filter, sort, limit) => {
       const rows = await db.PortalAuthSession.filter(filter, sort, limit);
       return { rows: Array.isArray(rows) ? rows : [] };
     } catch (error) {
-      if (attempt === 1) return { error };
+      if (attempt === 1 || Number(error?.status || error?.response?.status) === 429) return { error };
       await delay(250);
     }
   }
@@ -50,15 +50,23 @@ async function portalSessionState(request, sdk, user) {
 // base44/functions/claimCadAnnouncement/entry.ts
 import { createClientFromRequest } from "npm:@base44/sdk";
 var __portalAppIdentity = (user) => user && String(user.id) === "6a72bbee2842d6338cbae513" && String(user.rank).toLowerCase() === "support staff" ? { ...user, role: "user", additional_roles: ["support"], is_supervisor: false, dispatch_role: "", ps_role: "none" } : user;
-async function __portalLoginIsCurrent(request, sdk, user) {
-  return (await portalSessionState(request, sdk, user)).state === "current";
-}
 var clean = (value) => String(value || "").trim();
+const missingRow = error => {
+  if (Number(error?.status || error?.response?.status) === 404) return null;
+  throw error;
+};
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const __portalCaller = await base44.auth.me().then(__portalAppIdentity).catch(() => null);
-    if (__portalCaller && !__portalCaller.is_service && !await __portalLoginIsCurrent(req, base44, __portalCaller)) return Response.json({ error: "Your Pathfinder session ended. Please sign in again.", code: "SESSION_REAUTH_REQUIRED" }, { status: 401 });
+    const __portalCaller = await base44.auth.me().then(__portalAppIdentity).catch(error => {
+      if ([401,403].includes(Number(error?.status || error?.response?.status))) return null;
+      throw error;
+    });
+    if (__portalCaller && !__portalCaller.is_service) {
+      const session = await portalSessionState(req, base44, __portalCaller);
+      if (session.state === "unknown") return Response.json({ error: "CAD audio session check is temporarily unavailable" }, { status: 503 });
+      if (session.state !== "current") return Response.json({ error: "Your Pathfinder session ended. Please sign in again.", code: "SESSION_REAUTH_REQUIRED" }, { status: 401 });
+    }
     let __portalService = false;
     if (!__portalCaller && req.headers.get("Authorization")) {
       try {
@@ -110,29 +118,33 @@ Deno.serve(async (req) => {
     let propertyAnnouncementText = "";
     let assignmentAnnouncementText = "";
     if (routineTypes.has(clean(body.event_type))) {
-      const event = await base44.asServiceRole.entities.CallStatusLog.get(clean(body.event_id)).catch(() => null);
+      const event = await base44.asServiceRole.entities.CallStatusLog.get(clean(body.event_id)).catch(missingRow);
       if (!event || clean(event.event_key) !== eventKey || !routineTypes.has(clean(event.event_type))) {
         return Response.json({ success: true, claimed: false, not_recipient: true });
       }
-      const call = await base44.asServiceRole.entities.DispatchCall.get(event.call_id).catch(() => null);
-      const assignments = await base44.asServiceRole.entities.CallAssignment.filter({ call_id: event.call_id });
+      let call = null;
+      let assignments = [];
       const autoAssignment = event.triggering_action === "geofenceDispatchAssignment.live" && ["unit_dispatched", "additional_unit"].includes(event.event_type);
       const privateUnitEvent = /* @__PURE__ */ new Set(["unit_reassigned", "unit_cleared", "unit_acknowledged", "unit_enroute", "unit_on_scene", "unit_available", "welfare_requested", "unit_dispatched", "additional_unit"]);
       const ids = /* @__PURE__ */ new Set();
       if (privateUnitEvent.has(String(event.event_type))) {
         if (event.unit_id) ids.add(String(event.unit_id));
       } else {
+        [call, assignments] = await Promise.all([
+          base44.asServiceRole.entities.DispatchCall.get(event.call_id).catch(missingRow),
+          base44.asServiceRole.entities.CallAssignment.filter({ call_id: event.call_id })
+        ]);
         for (const id of call?.assigned_units || []) if (id) ids.add(String(id));
         for (const assignment of assignments || []) if (!["cleared", "cancelled", "canceled"].includes(clean(assignment.status).toLowerCase())) ids.add(String(assignment.unit_id));
       }
       let assigned = ids.has(String(user.id)) || ids.has(userEmail);
       for (const id of assigned ? [] : ids) {
-        const unit = await base44.asServiceRole.entities.Unit.get(String(id)).catch(() => null);
+        const unit = await base44.asServiceRole.entities.Unit.get(String(id)).catch(missingRow);
         if (String(unit?.user_id || "") === String(user.id) || clean(unit?.user_email).toLowerCase() === userEmail) {
           assigned = true;
           break;
         }
-        const session = await base44.asServiceRole.entities.ActiveOfficer.get(String(id)).catch(() => null);
+        const session = await base44.asServiceRole.entities.ActiveOfficer.get(String(id)).catch(missingRow);
         if (clean(session?.officer_email).toLowerCase() === userEmail) {
           assigned = true;
           break;
@@ -208,6 +220,7 @@ Deno.serve(async (req) => {
     return Response.json({ success: true, claimed: true, announcement_text: announcementText, property_announcement_text: propertyAnnouncementText, assignment_announcement_text: assignmentAnnouncementText, receipt });
   } catch (error) {
     console.error("claimCadAnnouncement failed", error);
-    return Response.json({ error: error?.message || "Unable to claim announcement" }, { status: 500 });
+    const limited = Number(error?.status || error?.response?.status) === 429;
+    return Response.json({ error: error?.message || "Unable to claim announcement" }, { status: limited ? 429 : 500 });
   }
 });
