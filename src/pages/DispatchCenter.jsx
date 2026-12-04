@@ -1,3 +1,4 @@
+import {useCadFitScale} from '@/hooks/useCadFitScale';
 import GracFeedIndicator from '@/components/dispatch/cad/GracFeedIndicator';
 import { CAD_MANUAL_RECOVERY } from '@/lib/cadRequestPolicy';
 import usePropertyAssignmentCalls from '@/hooks/usePropertyAssignmentCalls';
@@ -66,7 +67,8 @@ export default function DispatchCenter({embedded=false}) {
 function DispatchWorkspace({embedded=false}) {
     const {user:displayUser}=useAuth();
     const [standaloneScale,setStandaloneScale]=useState(()=>readCadDisplaySettings(displayUser?.id).scale);
-    const zoom=embedded?1:cadScaleValue(standaloneScale);
+    const fitScale=useCadFitScale(standaloneScale,displayUser?.id);
+    const zoom=embedded?1:fitScale;
     useEffect(()=>{const sync=()=>setStandaloneScale(readCadDisplaySettings(displayUser?.id).scale);sync();window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[displayUser?.id]);
     const workstationRef=React.useRef(null);
     const statusBarRef=React.useRef(null);

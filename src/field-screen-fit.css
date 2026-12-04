@@ -85,3 +85,16 @@
 
 /* Optional tool preloading cannot block dispatch controls. */
 .portal-welcome.portal-welcome-nonblocking{pointer-events:none!important;display:none!important}
+
+/* Account-specific high-DPI fit. Preserve a scroll path rather than clipping
+   the lower controls if the available height is unusually small. */
+.cad-app[data-cad-fit-account=true] .pathfinder-header{min-height:36px!important;padding:3px 6px!important;gap:4px!important}
+.cad-app[data-cad-fit-account=true] .pathfinder-header :is(button,a){min-height:28px!important;padding-block:3px!important;font-size:11px!important}
+.cad-app[data-cad-fit-account=true] main[data-page]{overflow-y:auto!important;min-height:0!important}
+.cad-app[data-cad-fit-account=true] :is(.cad-terminal-shell,.tac-command,.dispatch-v3){min-height:0!important;overflow-y:auto!important}
+.cad-app[data-cad-fit-account=true] .cad-terminal-shell>.cad-terminal-screen{min-height:240px!important;flex:1 0 240px!important;overflow-y:auto!important}
+.cad-app[data-cad-fit-account=true] .cc-split-board .cc-panel>header{min-height:34px;padding:4px 7px}
+.cad-app[data-cad-fit-account=true] .cc-split-board .cc-grid{gap:6px;padding:4px}
+.cad-app[data-cad-fit-account=true] .cc-split-board .cc-call-list{gap:4px;padding:4px}
+.cad-app[data-cad-fit-account=true] :is(.cad-terminal-footer,.cad-bottom-status-wrap,.cad-workstation-tools){flex-shrink:0!important}
+body:has(.cad-app[data-cad-fit-account=true]) [role=dialog]{max-height:calc(100dvh - 16px)!important;overflow-y:auto!important;overscroll-behavior:contain}

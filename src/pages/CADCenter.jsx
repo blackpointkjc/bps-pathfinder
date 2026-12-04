@@ -1,3 +1,4 @@
+import {useCadFitScale} from '@/hooks/useCadFitScale';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -103,7 +104,7 @@ function CadShell({ embedded = false }) {
     staleTime: 30 * 60 * 1000,
     retry: false,
   });
-  const scale = cadScaleValue(display.scale);
+  const scale = useCadFitScale(display.scale,user?.id);
   const [viewportHeight,setViewportHeight]=useState(null);
   const shellStyle={'--cad-scale':scale,zoom:scale,width:scale<1?100/scale+'%':undefined,maxWidth:scale<1?'none':undefined,'--cad-scaled-height':viewportHeight?viewportHeight/scale+'px':undefined};
 

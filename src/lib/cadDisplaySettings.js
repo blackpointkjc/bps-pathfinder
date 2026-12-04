@@ -1,8 +1,8 @@
 const STORAGE_KEY = 'bps:cad-display-settings';
 export const COMPACT_CAD_ACCOUNT='6ad8de63574c2fb0c92a7ed3';
 export const isCompactCadAccount=id=>id===COMPACT_CAD_ACCOUNT;
-const storageKey=id=>isCompactCadAccount(id)?STORAGE_KEY+':103:fit-v1':STORAGE_KEY;
-const defaults=id=>({...DEFAULTS,scale:isCompactCadAccount(id)?'fit85':'standard'});
+const storageKey=id=>isCompactCadAccount(id)?STORAGE_KEY+':103:fit-v2':STORAGE_KEY;
+const defaults=id=>({...DEFAULTS,scale:isCompactCadAccount(id)?'autoFit':'standard'});
 
 /**
  * CommandCentral-style display scaling. Dispatchers run Pathfinder on
@@ -10,6 +10,7 @@ const defaults=id=>({...DEFAULTS,scale:isCompactCadAccount(id)?'fit85':'standard
  * workspace scale and layout choices are personal and persisted per browser.
  */
 export const CAD_SCALES = [
+  { id: 'autoFit', label: 'Auto fit', value: 2/3, note: 'Compensates for high DPI on Unit 103' },
   { id: 'fit85', label: 'Fit workstation', value: 0.85, note: 'Extra workspace for short displays' },
   { id: 'compact', label: 'Compact', value: 0.9, note: 'Fits more rows on a small screen' },
   { id: 'standard', label: 'Standard', value: 1, note: 'Default CAD sizing' },
@@ -54,3 +55,12 @@ export function writeCadDisplaySettings(next,userId) {
 
 export const cadScaleValue = id => CAD_SCALES.find(option => option.id === id)?.value ?? 1;
 export function stepCadScale(id,direction){const index=CAD_SCALES.findIndex(x=>x.id===id);return CAD_SCALES[Math.max(0,Math.min(CAD_SCALES.length-1,(index<0?1:index)+Math.sign(direction)))].id;}
+
+export function effectiveCadScale(id,userId,{dpr=1,width=1920,height=1080}={}){
+ const selected=cadScaleValue(id);
+ if(id!=='autoFit')return selected;
+ if(!isCompactCadAccount(userId))return .85;
+ const density=Math.max(1,Number(dpr)||1);
+ // DPR includes browser zoom; do not assume Windows DPI alone.
+ return Math.max(.55,Math.min(.85,1/density,width/1180,height/720));
+}

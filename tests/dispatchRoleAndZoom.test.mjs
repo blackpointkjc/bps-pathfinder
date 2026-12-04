@@ -23,7 +23,7 @@ test('zoom controls step up/down through 200%, reset and persist',()=>{
  let id='standard';for(let i=0;i<10;i++)id=stepCadScale(id,1);
  assert.equal(cadScaleValue(id),2);assert.equal(stepCadScale(id,1),id);
  for(let i=0;i<10;i++)id=stepCadScale(id,-1);
- assert.equal(cadScaleValue(id),.85);assert.equal(stepCadScale(id,-1),id);
+ assert.equal(cadScaleValue(id),2/3);assert.equal(stepCadScale(id,-1),id);
  const mem=new Map();globalThis.window={localStorage:{getItem:k=>mem.get(k),setItem:(k,v)=>mem.set(k,v)}};
  try{writeCadDisplaySettings({scale:'200',monitor:false,showMap:true});assert.equal(readCadDisplaySettings().scale,'200');assert.equal(cadScaleValue(readCadDisplaySettings().scale),2);}finally{delete globalThis.window;}
  assert.ok(CAD_SCALES.every((s,i)=>i===0||s.value>CAD_SCALES[i-1].value));
@@ -62,10 +62,18 @@ test('Unit 103 gets a new compact account-specific setting even with old oversiz
  try{
   const jones='6ad8de63574c2fb0c92a7ed3';
   writeCadDisplaySettings({scale:'200'});
-  assert.equal(cadScaleValue(readCadDisplaySettings(jones).scale),.85);
+  assert.equal(cadScaleValue(readCadDisplaySettings(jones).scale),2/3);
   assert.equal(readCadDisplaySettings().scale,'200');
   writeCadDisplaySettings({scale:'standard'},jones);
   assert.equal(readCadDisplaySettings(jones).scale,'standard');
   assert.equal(readCadDisplaySettings().scale,'200');
  }finally{delete globalThis.window;}
+});
+
+test('Unit 103 auto fit offsets 150 percent display scaling and short viewport',async()=>{
+ const {effectiveCadScale}=await import('../src/lib/cadDisplaySettings.js');
+ const id='6ad8de63574c2fb0c92a7ed3';
+ assert.equal(effectiveCadScale('autoFit',id,{dpr:1.5,width:1280,height:720}),2/3);
+ assert.equal(effectiveCadScale('autoFit',id,{dpr:1.5,width:900,height:420}),420/720);
+ assert.equal(effectiveCadScale('standard','other',{dpr:1.5,width:900,height:420}),1);
 });
