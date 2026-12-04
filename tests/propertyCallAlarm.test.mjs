@@ -85,6 +85,7 @@ globalThis.window = {
   },
 };
 const voiceSource = (await readFile('src/utils/voiceAnnouncer.js', 'utf8'))
+  .replace("import {formatNavigationSpeech} from '@/utils/navigationSpeech';", 'import {formatNavigationSpeech} from '+JSON.stringify(new URL('../src/utils/navigationSpeech.js',import.meta.url).href)+';')
   .replace("import { formatEasternTime, parseServerTimestamp } from '@/lib/easternTime';", 'const formatEasternTime = () => ""; const parseServerTimestamp = value => new Date(value);');
 const voice = await import('data:text/javascript;base64,' + Buffer.from(voiceSource.replace("import { formatCadReferenceForSpeech } from '@/utils/cadSpeechReference';", 'import { formatCadReferenceForSpeech } from '+JSON.stringify(new URL('../src/utils/cadSpeechReference.js',import.meta.url).href)+';')).toString('base64'));
 const flush = () => new Promise(resolve => setImmediate(resolve));
