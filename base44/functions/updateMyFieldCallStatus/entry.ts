@@ -89,6 +89,7 @@ Deno.serve(async (req) => {
     // CallAssignment and officer presence. DispatchCall.status is a *dispatch*
     // lifecycle, not a mirror of whichever officer clicked a button last.
     // Only an actual final-unit clearance can close the shared CAD call.
+    let callClearedAt: string | null = null;
     if (status==='Cleared') {
       const otherActive=(allForCall||[]).some((a:any)=>!aliases.includes(String(a.unit_id))&&!['cleared','cancelled','canceled'].includes(String(a.status||'').toLowerCase()));
       const otherLegacyAssigned=assignedIds.some((id:string)=>!aliases.includes(id));
@@ -98,6 +99,7 @@ Deno.serve(async (req) => {
         if(disposition)patch.disposition=String(disposition).trim().slice(0,1000);
       }
       await base44.asServiceRole.entities.DispatchCall.update(call_id,patch);
+      if (patch.status === 'Cleared') callClearedAt = now;
     }
 
     const cadNumber = call.agency_cad_number || call.bps_reference || call.call_id || call.id;
@@ -201,7 +203,7 @@ Deno.serve(async (req) => {
       if (next&&!preserveCurrent) {
         await base44.asServiceRole.entities.CallNote.create({ call_id:next.call.id, author_id:user.id, author_name:officer, note:`[QUEUE] Previous call cleared. This is now the officer's next active call (${nextCad}).`, note_type:'update' }).catch(()=>null);
       }
-      return Response.json({ success:true, status, next_call_id:next?.call?.id || '', next_call_number:nextCad || '' });
+      return Response.json({ success:true, status, call_cleared_at:callClearedAt, next_call_id:next?.call?.id || '', next_call_number:nextCad || '' });
     }
 
     return Response.json({ success: true, status });

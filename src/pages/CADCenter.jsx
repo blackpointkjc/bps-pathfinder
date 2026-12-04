@@ -5,6 +5,7 @@ import useRecentPropertyIncidents from '@/hooks/useRecentPropertyIncidents';
 import { CadHeaderTarget } from '@/components/dispatch/cad/CadHeaderActions';
 import CadMyStatus from '@/components/dispatch/cad/CadMyStatus';
 import usePropertyAssignmentCalls from '@/hooks/usePropertyAssignmentCalls';
+import { withoutClosedPropertyCalls } from '@/lib/cadWorkspaceModel';
 import {useAuth} from '@/lib/AuthContext';
 import {canAccessDispatchCenter,canAccessCadAdminPages} from '@/lib/dispatchPermissions';
 import useCadMonitorSelection from '@/hooks/useCadMonitorSelection';
@@ -64,8 +65,7 @@ function CadShell({ embedded = false }) {
   const location = useLocation();
   const navigate = useNavigate();
   const hostRef = useRef(null);
-  const { calls, loading, rateLimited, manualRefresh } = useDashboardData();
-  const {ids:propertyIds}=usePropertyAssignmentCalls(calls);
+  const { calls: liveCalls, loading, rateLimited, manualRefresh } = useDashboardData();
   const { rows, loading: rosterLoading, error: rosterError, directoryError, lastVerifiedAt, refresh: refreshRoster } = useCadRoster();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [headerTarget, setHeaderTarget] = useState(null);
@@ -93,6 +93,8 @@ function CadShell({ embedded = false }) {
   const Component = active.component;
   useEffect(() => setPageToolsOpen(false), [active.id]);
   const propertyLog = useRecentPropertyIncidents(user?.id, active.id === 'overview');
+  const calls = useMemo(() => withoutClosedPropertyCalls(liveCalls, propertyLog.rows), [liveCalls, propertyLog.rows]);
+  const {ids:propertyIds}=usePropertyAssignmentCalls(calls);
   const tenantId = user?.tenant_id;
   const { data: branding } = useQuery({
     queryKey: ['cadTenantBranding', tenantId],

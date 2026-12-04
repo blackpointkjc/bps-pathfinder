@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {needsPropertyAssignment,splitCadIncidents,isOperationalPropertyAlert} from '../src/lib/cadWorkspaceModel.js';
+import {needsPropertyAssignment,splitCadIncidents,isOperationalPropertyAlert,withoutClosedPropertyCalls} from '../src/lib/cadWorkspaceModel.js';
 import {canAccessCadAdminPages} from '../src/lib/dispatchPermissions.js';
 import {propertyAlertWasTimely,propertyAlertUpstreamDelayMs} from '../src/lib/propertyAlertFreshness.js';
 test('only verified active property alerts without BPS assignment are waiting; other agency and personal queue are distinct',()=>{
@@ -31,4 +31,15 @@ test('assignment and property notifications deep-link to the correct authorized 
  assert.ok(banner.includes("page: 'OfficerDispatchQueue', kind: 'assignment'"));assert.ok(banner.includes("page: 'CommandDashboard',"));
  assert.ok(banner.includes('cadDestination(page,new URLSearchParams(banner.callId?{call_id:banner.callId}:{}))'));
  assert.ok(queue.includes('setSelectedId(linkedCallId)'));
+});
+
+test('a confirmed property closure wins over a stale live row without closing an unrelated incident', () => {
+ const stale = {id:'cleared',status:'On Scene',pathfinder_property_alert:true};
+ const waiting = {id:'waiting',status:'On Scene',pathfinder_property_alert:true};
+ const log = [{id:'cleared',status:'Cleared',property_closed:true}];
+ const live = withoutClosedPropertyCalls([stale,waiting],log);
+ assert.deepEqual(live.filter(call => needsPropertyAssignment(call)).map(call => call.id), ['waiting']);
+ assert.equal(needsPropertyAssignment({...stale,property_closed:true}),false);
+ assert.equal(isOperationalPropertyAlert({callId:'cleared',propertyId:'site',callStatus:'Cleared'}),false);
+ assert.deepEqual(withoutClosedPropertyCalls([waiting],[{id:'waiting',property_read_only:true,status:'On Scene'}]),[waiting]);
 });

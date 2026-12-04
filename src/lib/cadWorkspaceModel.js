@@ -1,7 +1,12 @@
 // Pure CAD presentation helpers; never change the underlying call records.
 export const isFieldInitiated = call => /officer|field|mdt|helpm|self|patrol/i.test([call?.source,call?.source_channel].filter(Boolean).join(' '));
-export const isOpenIncident = call => !!call&&!call.manual_dismissed&&!call.time_cleared&&!call.time_closed&&!['cleared','cancelled','canceled','closed','completed','resolved'].includes(String(call?.status||'').trim().toLowerCase());
-export const isOperationalPropertyAlert=alert=>!!alert?.callId&&!!alert.propertyId&&alert.propertyId!=='public-helpme'&&alert.is_test!==true&&!['resolved','false_alarm','test','inactive','closed'].includes(String(alert.lifecycle_status||'').toLowerCase());
+export const isOpenIncident = call => !!call&&call.property_closed!==true&&!call.manual_dismissed&&!call.time_cleared&&!call.time_closed&&!['cleared','cancelled','canceled','closed','completed','resolved'].includes(String(call?.status||'').trim().toLowerCase());
+// A confirmed closure in the property log can arrive before the live CAD cache refreshes.
+export function withoutClosedPropertyCalls(calls=[], propertyRows=[]) {
+ const closedIds = new Set(propertyRows.filter(row => row?.id && !isOpenIncident(row)).map(row => String(row.id)));
+ return closedIds.size ? calls.filter(call => !closedIds.has(String(call?.id))) : calls;
+}
+export const isOperationalPropertyAlert=alert=>!!alert?.callId&&!!alert.propertyId&&alert.propertyId!=='public-helpme'&&alert.is_test!==true&&isOpenIncident({status:alert.callStatus})&&!['resolved','false_alarm','test','inactive','closed'].includes(String(alert.lifecycle_status||'').toLowerCase());
 export const assignedCadUnitIds=call=>[...new Set([...(Array.isArray(call?.assigned_units)?call.assigned_units:[]),...(Array.isArray(call?.pathfinder_assignment_unit_ids)?call.pathfinder_assignment_unit_ids:[])].filter(Boolean).map(String))];
 export const isVerifiedPropertyCall=(call,propertyIds=new Set())=>call?.pathfinder_property_alert===true||propertyIds.has(String(call?.id));
 export const needsPropertyAssignment=(call,propertyIds=new Set(),assignmentIds=new Set())=>isOpenIncident(call)&&isVerifiedPropertyCall(call,propertyIds)&&assignedCadUnitIds(call).length===0&&!assignmentIds.has(String(call.id));

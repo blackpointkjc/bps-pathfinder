@@ -1,3 +1,4 @@
+import { applyConfirmedCallClearance } from '@/lib/dispatchCallRealtime';
 import {incidentPriority,priorityCode} from '@/lib/incidentPriority';
 import {useLocation} from 'react-router-dom';
 import '@/components/dispatch/cad-center-terminal.css';
@@ -132,6 +133,7 @@ export default function OfficerDispatchQueue() {
       const data = response?.data || response || {};
       if (!data.success || data.error) throw new Error(data.error || 'Call status was not saved');
       const savedStatus = data.status || status;
+      applyConfirmedCallClearance(callId, data.call_cleared_at);
       const assignmentStatus = {Acknowledged:'accepted',Enroute:'enroute','On Scene':'on_scene',Cleared:'cleared'}[savedStatus];
       await queryClient.cancelQueries({queryKey:['myDispatchQueue']});
       queryClient.setQueryData(['myDispatchQueue'], old => {

@@ -1,5 +1,6 @@
 import useRecentPropertyIncidents from '@/hooks/useRecentPropertyIncidents';
 import usePropertyAssignmentCalls from '@/hooks/usePropertyAssignmentCalls';
+import { withoutClosedPropertyCalls } from '@/lib/cadWorkspaceModel';
 import {cadScaleValue,readCadDisplaySettings,writeCadDisplaySettings} from '@/lib/cadDisplaySettings';
 import useCadMonitorSelection from '@/hooks/useCadMonitorSelection';
 import CadIncidentMonitor from '@/components/dispatch/cad/CadIncidentMonitor';
@@ -53,10 +54,11 @@ function CommandDashboardInner({embedded=false}) {
     const toggleMonitor=()=>setMonitor(previous=>writeCadDisplaySettings({...readCadDisplaySettings(),monitor:!previous}).monitor);
     const [localScale,setLocalScale]=useState(()=>readCadDisplaySettings().scale);
     const location=useLocation();
-    const { calls, loading, lastRefresh, rateLimited, manualRefresh } = useDashboardData();
+    const { calls: liveCalls, loading, lastRefresh, rateLimited, manualRefresh } = useDashboardData();
     const { user: authenticatedUser } = useAuth();
-    const {ids:propertyIds,error:propertyError}=usePropertyAssignmentCalls(calls);
     const propertyLog=useRecentPropertyIncidents(authenticatedUser?.id);
+    const calls = useMemo(() => withoutClosedPropertyCalls(liveCalls, propertyLog.rows), [liveCalls, propertyLog.rows]);
+    const {ids:propertyIds,error:propertyError}=usePropertyAssignmentCalls(calls);
     const {ids:monitoredIds,toggle:togglePin}=useCadMonitorSelection(authenticatedUser?.id||authenticatedUser?.email);
     useEffect(()=>{const sync=()=>{const next=readCadDisplaySettings();setLocalScale(next.scale);setMonitor(next.monitor);};window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[]);
 

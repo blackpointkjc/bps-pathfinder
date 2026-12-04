@@ -9,16 +9,22 @@ let reconnectTimer = null;
 const HIDDEN = new Set(['cleared', 'cancelled', 'canceled', 'closed', 'completed', 'resolved']);
 const statusOf = call => String(call?.status || '').trim().toLowerCase();
 
+function publishCallEvent(event) {
+  recordCadRealtimeEvent(event);
+  for (const listener of [...listeners]) {
+    try { listener(event); } catch (error) { console.warn('[CAD realtime] listener failed', error); }
+  }
+}
+
+export function applyConfirmedCallClearance(id, clearedAt) {
+  if (!id || !clearedAt) return;
+  publishCallEvent({type: 'update', id, data: {id, status: 'Cleared', time_cleared: clearedAt}});
+}
+
 function startEntitySubscription() {
   if (entityUnsubscribe || connectError) return;
   try {
-    const unsubscribe = base44.entities.DispatchCall.subscribe(event => {
-      recordCadRealtimeEvent(event);
-
-      for (const listener of [...listeners]) {
-        try { listener(event); } catch (error) { console.warn('[CAD realtime] listener failed', error); }
-      }
-    });
+    const unsubscribe = base44.entities.DispatchCall.subscribe(event => publishCallEvent(event));
     entityUnsubscribe = typeof unsubscribe === 'function' ? unsubscribe : () => {};
     connectError = null;
     if (reconnectTimer) {

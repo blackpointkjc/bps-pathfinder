@@ -446,8 +446,6 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
           }
           if(!map.getSource('pathfinder-self')){
             map.addSource('pathfinder-self',{type:'geojson',data:featureCollection([])});
-            map.addLayer({id:'pathfinder-self-halo',type:'circle',source:'pathfinder-self',
-              paint:{'circle-radius':24,'circle-color':'#142f4c','circle-opacity':0.7,'circle-stroke-width':2,'circle-stroke-color':'#c8f8ff','circle-pitch-alignment':'viewport'}});
             map.addLayer({id:'pathfinder-self-dot',type:'symbol',source:'pathfinder-self',
               layout:{'icon-image':['coalesce',['image',['get','vehicle']],['image','bps-self-shield']],'icon-size':1.25,'icon-pitch-alignment':'viewport','icon-rotation-alignment':'viewport','icon-allow-overlap':true,'icon-ignore-placement':true}});
           }
@@ -502,7 +500,7 @@ export default function TomTomSdkMapPreview({onClose,currentLocation,activeCalls
             map.addLayer({id:'pathfinder-distress-pin',type:'circle',source:'pathfinder-distress',paint:{'circle-radius':13,'circle-color':'#b91c1c','circle-stroke-color':'#fff','circle-stroke-width':3}});
             map.addLayer({id:'pathfinder-distress-label',type:'symbol',source:'pathfinder-distress',layout:{'text-field':['get','label'],'text-size':13,'text-offset':[0,-2],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#fff','text-halo-color':'#991b1b','text-halo-width':3}});
           }
-          for(const id of ['pathfinder-units-dot','pathfinder-units-gps-pings','pathfinder-units-label','pathfinder-self-halo','pathfinder-self-dot','pathfinder-distress-halo','pathfinder-distress-pin','pathfinder-distress-label']){
+          for(const id of ['pathfinder-units-dot','pathfinder-units-gps-pings','pathfinder-units-label','pathfinder-self-dot','pathfinder-distress-halo','pathfinder-distress-pin','pathfinder-distress-label']){
             if(map.getLayer(id)) map.moveLayer(id);
           }
           syncCadData(map);
