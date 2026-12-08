@@ -13,7 +13,7 @@
     "test": "node --test --test-concurrency=3 tests/*.test.mjs tests/*.test.cjs"
   },
   "dependencies": {
-    "@base44/sdk": "^0.8.64",
+    "@base44/sdk": "^0.8.65",
     "@base44/vite-plugin": "^1.0.56",
     "@capacitor/android": "^8.5.2",
     "@capacitor/cli": "^7.6.9",
