@@ -127,6 +127,25 @@ function propertyMatch(call, location) {
 }
 
 const PROPERTY_WINDOW_MS=12*60*60*1000;
+// Degraded read-only recovery: actual persisted alerts, never inferred clearance or assignment.
+async function propertyAlertSnapshot(db:any,now=Date.now()){
+ const rows=new Map<string,any>();
+ const range={$gte:new Date(now-PROPERTY_WINDOW_MS-60000).toISOString().slice(0,19),$lte:new Date(now+60000).toISOString().slice(0,19)};
+ for(let skip=0;skip<2000;skip+=200){
+  const page=await db.PropertyAlert.filter({callTime:range},'-callTime',200,skip);
+  if(!Array.isArray(page))throw Error('Invalid property alert response');
+  for(const a of page){
+   if(!a.callId||!a.propertyId||a.propertyId==='public-helpme'||a.is_test===true||lower(a.lifecycle_status)==='test')continue;
+   const raw=String(a.callTime||'').trim();const at=Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)?raw:raw+'Z');
+   if(!Number.isFinite(at)||at<now-PROPERTY_WINDOW_MS||at>now)continue;
+   const id=String(a.callId), prior=rows.get(id);
+   if(prior){prior.property_names=[...new Set([...prior.property_names,a.propertyName].filter(Boolean))];continue;}
+   rows.set(id,{id,incident:a.callIncident||'Call for service',location:a.callLocation||'',call_id:cadRef(a),time_received:new Date(at).toISOString(),priority:a.callPriority||'medium',status:'Status unavailable',property_names:[a.propertyName].filter(Boolean),property_log:true,property_read_only:true,property_record_available:false,assigned_units:[],property_assignments:[]});
+  }
+  if(page.length<200)return [...rows.values()].sort((a,b)=>Date.parse(b.time_received)-Date.parse(a.time_received));
+ }
+ throw Error('Property alert snapshot exceeded retrieval limit');
+}
 const propertyHistoryCache=new Map<string,{at:number,rows:any[],pending?:Promise<any[]>}>();
 const terminalPropertyStatus=(status:any)=>['cleared','cancelled','canceled','closed','completed','resolved'].includes(lower(status));
 async function recentPropertyIncidents(db:any,now=Date.now()){
@@ -255,7 +274,7 @@ Deno.serve(async (req) => {
       if(!entry||Date.now()-entry.at>=(input.refresh===true?3000:15000)){
         if(!entry?.pending){entry={at:entry?.at||0,rows:entry?.rows||[],pending:recentPropertyIncidents(base44.asServiceRole.entities)};propertyHistoryCache.set(cacheKey,entry);}
         try{const rows=await entry.pending!;entry.rows=rows;entry.at=Date.now();entry.pending=undefined;}
-        catch(error){entry.pending=undefined;if(!entry.at)throw error;return Response.json({success:true,calls:entry.rows,window_hours:12,fetched_at:new Date(entry.at).toISOString(),warning:'Historical property log delayed; showing last confirmed records'});}
+        catch(error){entry.pending=undefined;if(!entry.at){const rows=await propertyAlertSnapshot(base44.asServiceRole.entities);if(!rows.length)throw error;return Response.json({success:true,calls:rows,window_hours:12,fetched_at:new Date().toISOString(),warning:'Property alerts loaded; live status and assignments temporarily unavailable'});}return Response.json({success:true,calls:entry.rows,window_hours:12,fetched_at:new Date(entry.at).toISOString(),warning:'Historical property log delayed; showing last confirmed records'});}
       }
       return Response.json({success:true,calls:entry.rows,window_hours:12,fetched_at:new Date(entry.at).toISOString()});}
     if(user.role!=='admin'&&input.action!=='call_details')return Response.json({error:'Administrator access required for full CAD history'},{status:403});

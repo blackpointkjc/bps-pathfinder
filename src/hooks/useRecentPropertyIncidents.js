@@ -10,7 +10,7 @@ export default function useRecentPropertyIncidents(userId,enabled=true){
    const payload=response?.data||response;
    if(!payload?.success||!Array.isArray(payload.calls))throw Error(payload?.error||'Property incident log unavailable');
    return {rows:payload.calls,warning:payload.warning||"",fetchedAt:payload.fetched_at||null};
- },staleTime:30000,refetchInterval:60000,refetchIntervalInBackground:false,refetchOnWindowFocus:false,retry:false});
+ },staleTime:30000,refetchInterval:60000,refetchIntervalInBackground:false,refetchOnWindowFocus:false,retry:1,retryDelay:15000});
  const refresh=async()=>{
    if(!userId||query.isFetching)return;
    manual.current=true;
@@ -26,5 +26,5 @@ export default function useRecentPropertyIncidents(userId,enabled=true){
    window.addEventListener('bps-operational-resume',schedule);
    return()=>{clearTimeout(timer);unsubscribe?.();window.removeEventListener('bps-operational-resume',schedule);};
  },[userId,enabled,refetch]);
- return {rows:query.data?.rows||[],loading:query.isPending,refreshing:query.isFetching,fetchedAt:query.data?.fetchedAt,error:query.isError?'Property incident log delayed. Last available records shown.':query.data?.warning||'',refresh};
+ return {rows:query.data?.rows||[],loading:query.isPending,refreshing:query.isFetching,fetchedAt:query.data?.fetchedAt,error:query.isError?(query.data?.rows?.length?'Property incident log delayed. Last available records shown.':'Property incident log unavailable. Refresh to retry.'):query.data?.warning||'',refresh};
 }
