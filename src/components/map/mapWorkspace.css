@@ -394,6 +394,54 @@
 }
 .pf-driving-then { background: #084b50; }
 .pf-driving-then span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Street-name signs. The road name is its own green blade, so it reads at a
+   glance like a real street sign instead of being buried in the sentence. */
+.pf-street-blade {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 10px;
+  border: 2px solid #ffffff;
+  border-radius: 6px;
+  background: #0a6b3d;
+  color: #ffffff !important;
+  font-weight: 800;
+  font-size: 12px;
+  line-height: 1.25;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.pf-street-blade-lg {
+  padding: 6px 16px;
+  border-radius: 8px;
+  font-size: clamp(15px, 3vw, 21px);
+  letter-spacing: 0.05em;
+}
+.pf-street-blade-sm {
+  flex: none;
+  max-width: 45%;
+  padding: 2px 8px;
+  border-width: 1.5px;
+  border-radius: 5px;
+  font-size: 11px;
+}
+.pf-driving-street {
+  display: flex;
+  align-items: center;
+  padding: 7px 10px;
+  border-top: 1px solid #ffffff36;
+  background: #07555a;
+}
+.pf-speed-signs .pf-street-blade { align-self: stretch; padding: 2px 6px; font-size: 9px; border-width: 1.5px; }
+.pf-driving-speed .pf-speed-signs .pf-street-blade { flex-basis: 100%; font-size: 10px; }
 .pf-driving-notice { background: #402d12; color: #ffe5ae; }
 .pf-driving-trip {
   bottom: max(12px, env(safe-area-inset-bottom));

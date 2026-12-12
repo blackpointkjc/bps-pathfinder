@@ -1651,6 +1651,10 @@ function NavigationWorkspace({embedded=false}={}) {
     const drivingView = Boolean(isNavigating && navDestination);
     const mapToolbarTop = unifiedHeader && !mapFullscreen ? 0 : toolbarHeight;
     const nextNavStep = navSteps[navStepIndex + 1] || null;
+    // The street being entered, shown as its own sign so the name stays legible
+    // at a glance instead of being buried in the sentence.
+    const navStreetName = String(activeNavStep?.name || activeNavStep?.ref || '').trim();
+    const navNextStreetName = String(nextNavStep?.name || nextNavStep?.ref || '').trim();
     const navDistanceLabel = navTurnDistanceFeet < 1000
         ? `${Math.max(0, Math.round(navTurnDistanceFeet / 50) * 50)} ft`
         : `${(navTurnDistanceFeet / 5280).toFixed(navTurnDistanceFeet >= 5280 ? 1 : 2)} mi`;
@@ -1879,10 +1883,18 @@ function NavigationWorkspace({embedded=false}={}) {
                                 <strong>{formatInstruction(activeNavStep)}</strong>
                             </div>
                         </div>
+                        {navStreetName && (
+                            <div className="pf-driving-street">
+                                <span className="pf-street-blade pf-street-blade-lg" title={navStreetName}>{navStreetName}</span>
+                            </div>
+                        )}
                         {nextNavStep && (
                             <div className="pf-driving-then">
                                 <ManeuverIcon step={nextNavStep} className="h-5 w-5 shrink-0" />
                                 <span>Then {formatInstruction(nextNavStep)}</span>
+                                {navNextStreetName && navNextStreetName !== navStreetName && (
+                                    <span className="pf-street-blade pf-street-blade-sm" title={navNextStreetName}>{navNextStreetName}</span>
+                                )}
                             </div>
                         )}
                         {(routing || navOffRoute || routePreviewOnly || !isLiveTracking) && (

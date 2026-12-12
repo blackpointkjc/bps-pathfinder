@@ -26,7 +26,9 @@ export default function PatrolSpeedSigns({
         <div className="pf-regulatory-sign-number">{limitValid?Math.round(Number(limit)):'—'}</div>
         {estimated && limitValid && <div className="pf-regulatory-sign-estimated">ESTIMATED</div>}
       </div>
-      <div className="pf-regulatory-road" title={source||status}>{road||status||'Road data unavailable'}</div>
+      {road
+        ? <div className="pf-street-blade" title={source||road}>{road}</div>
+        : <div className="pf-regulatory-road" title={source||status}>{status||'Road data unavailable'}</div>}
     </div>
   );
 }
