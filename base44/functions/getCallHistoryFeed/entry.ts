@@ -274,7 +274,16 @@ Deno.serve(async (req) => {
       if(!entry||Date.now()-entry.at>=(input.refresh===true?3000:15000)){
         if(!entry?.pending){entry={at:entry?.at||0,rows:entry?.rows||[],pending:recentPropertyIncidents(base44.asServiceRole.entities)};propertyHistoryCache.set(cacheKey,entry);}
         try{const rows=await entry.pending!;entry.rows=rows;entry.at=Date.now();entry.pending=undefined;}
-        catch(error){entry.pending=undefined;if(!entry.at){const rows=await propertyAlertSnapshot(base44.asServiceRole.entities);if(!rows.length)throw error;return Response.json({success:true,calls:rows,window_hours:12,fetched_at:new Date().toISOString(),warning:'Property alerts loaded; live status and assignments temporarily unavailable'});}return Response.json({success:true,calls:entry.rows,window_hours:12,fetched_at:new Date(entry.at).toISOString(),warning:'Historical property log delayed; showing last confirmed records'});}
+        catch(error){entry.pending=undefined;if(!entry.at){
+          // A transient failure in the enriched path must not present an empty
+          // but healthy property log as a hard error. The persisted alerts are
+          // authoritative for the window, so an empty result is still a valid
+          // answer and the next scheduled refresh retries the enrichment.
+          let rows:any[]=[];
+          try{rows=await propertyAlertSnapshot(base44.asServiceRole.entities);}
+          catch(snapshotError){console.warn('Property alert snapshot failed',snapshotError);return Response.json({error:'Property incident log unavailable'},{status:503});}
+          return Response.json({success:true,calls:rows,window_hours:12,fetched_at:new Date().toISOString(),warning:'Property alerts loaded; live status and assignments temporarily unavailable'});
+        }return Response.json({success:true,calls:entry.rows,window_hours:12,fetched_at:new Date(entry.at).toISOString(),warning:'Historical property log delayed; showing last confirmed records'});}
       }
       return Response.json({success:true,calls:entry.rows,window_hours:12,fetched_at:new Date(entry.at).toISOString()});}
     if(user.role!=='admin'&&input.action!=='call_details')return Response.json({error:'Administrator access required for full CAD history'},{status:403});

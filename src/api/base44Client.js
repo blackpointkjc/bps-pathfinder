@@ -189,9 +189,16 @@ const readPriority = meta => {
 const readTimeoutMs = meta => {
   if(meta?.kind==='function'&&meta?.name==='manageParkingRecords'&&meta?.action==='search_all')return 60_000;
   if(meta?.kind==='function'&&meta?.name==='searchCompanyRecords')return 60_000;
-  if (meta?.kind === 'function' && meta?.name === 'routeNavigation') return 10_000;
+  // Route start compares a toll-free and a fastest route in parallel, and the
+  // primary key can fail over to the backup. Allow that work to finish.
+  if (meta?.kind === 'function' && meta?.name === 'routeNavigation') return 16_000;
   if (meta?.kind === "function" && ["getAddressCallHistory", "getCallOutShifts", "getNavigationLocations", "getOfflineStreetArea"].includes(meta?.name)) return 30_000;
   if (meta?.kind === 'function' && meta?.name === 'getDispatchCallLinkFeed') return 60_000;
+  // The property incident log resolves persisted alerts, live and archived call
+  // records, assignments and officer names. That paginated snapshot regularly
+  // needs more than the default 12-second ceiling; abandoning it mid-read left
+  // the CAD property queue stuck on an error instead of refreshing.
+  if (meta?.kind === 'function' && meta?.name === 'getCallHistoryFeed') return 30_000;
   if(meta?.kind==='function'&&meta.name==='professionalStandards')return 30_000;
   if (meta?.kind === 'function' && meta?.name === 'getCompanyPerformanceData') return 60_000;
   if (meta?.kind === 'function' && meta?.name === 'manageLiveLocationPrivacy') return 30_000;
@@ -426,7 +433,7 @@ function queuedRead(key, task, meta = {}) {
     // leaving the officer staring at an apparently infinite spinner for two
     // minutes. Background/administrative reads retain their full allowance.
     const foregroundTimeout = meta?.kind === 'function' && ['getActiveDispatchCalls', 'getOnDutyUnits', 'getRoadSpeedLimit', 'routeNavigation', 'getMyDispatchQueue'].includes(meta?.name)
-      ? (meta?.name === 'routeNavigation' ? 10_000 : ['getActiveDispatchCalls','getMyDispatchQueue'].includes(meta?.name)?15_000:35_000) : READ_QUEUE_TIMEOUT_MS;
+      ? (meta?.name === 'routeNavigation' ? 16_000 : ['getActiveDispatchCalls','getMyDispatchQueue'].includes(meta?.name)?15_000:35_000) : READ_QUEUE_TIMEOUT_MS;
     const queueDeadline = Math.max(readRecoveryUntil, sharedCriticalRetryAt());
     job.totalQueueTimeoutMs = cadQueueTimeout(foregroundTimeout, Date.now(), queueDeadline, isCriticalCadRead(meta));
     armQueueTimeout(job.totalQueueTimeoutMs);

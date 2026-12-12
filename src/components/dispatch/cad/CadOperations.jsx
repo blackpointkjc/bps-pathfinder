@@ -58,7 +58,7 @@ export default function CadOperations({ calls, units, propertyIds, loading, prop
             </button>
           </div>;
         })}
-        {!queue.length && <p role="status">{loading || (scope === 'property' && propertyLog?.loading) ? 'Loading calls…' : scope === 'property' ? 'No property calls in the last 12 hours.' : 'No active government agency calls.'}</p>}
+        {!queue.length && <p role="status">{loading || (scope === 'property' && propertyLog?.loading) ? 'Loading calls…' : scope === 'property' ? (propertyLog?.error ? 'Reconnecting to the property log…' : 'No property calls in the last 12 hours.') : 'No active government agency calls.'}</p>}
       </div>
     </section>
     <section className="cad-operations-map" aria-label="Operations map">

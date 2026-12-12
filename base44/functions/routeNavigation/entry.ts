@@ -5,7 +5,7 @@ import {tomtomManeuver} from './tomtomManeuver.ts';
 const valid = (value: unknown) => Number.isFinite(Number(value));
 // Every TomTom operation stays server-side. A key that is disabled or
 // exhausted can fail over to the secondary secret; OSRM remains available.
-async function fetchTomTomRoute(lat:number,lng:number,destLat:number,destLng:number,heading:number) {
+async function fetchTomTomRoute(lat:number,lng:number,destLat:number,destLng:number,heading:number,avoidTolls=false) {
   const keys = [...new Set([Deno.env.get('TOMTOM_API_KEY'), Deno.env.get('TOMTOM_API_KEY_BACKUP')].filter(Boolean))];
   if (!keys.length) return null;
   const params = new URLSearchParams({
@@ -14,6 +14,7 @@ async function fetchTomTomRoute(lat:number,lng:number,destLat:number,destLng:num
     sectionType: 'speedLimit',
   });
   params.append('sectionType', 'traffic');
+  if (avoidTolls) params.set('avoid', 'tollRoads');
   if (Number.isFinite(heading)) params.set('vehicleHeading', String(Math.round(((heading%360)+360)%360)));
   const path = `/routing/1/calculateRoute/${lat},${lng}:${destLat},${destLng}/json`;
   for (const key of keys) {
@@ -214,8 +215,35 @@ Deno.serve(async req => {
       ? Number.NaN
       : Number(body.origin_accuracy);
     const moving = Number(body.origin_speed_mph) >= 5;
-    const tomtom = await fetchTomTomRoute(lat, lng, destLat, destLng, moving ? originHeading : NaN);
-    if (tomtom) return Response.json({ success: true, route: tomtom, heading_constrained: moving && Number.isFinite(originHeading), provider: 'TomTom' });
+    const heading = moving ? originHeading : NaN;
+    // Toll-free routing is the default. A toll route is only used when avoiding
+    // tolls would add more than fifteen minutes of drive time, so a patrol unit
+    // is never started onto a toll road for a marginal saving.
+    const TOLL_PENALTY_SECONDS = 15 * 60;
+    const [tollFree, fastest] = await Promise.all([
+      fetchTomTomRoute(lat, lng, destLat, destLng, heading, true),
+      fetchTomTomRoute(lat, lng, destLat, destLng, heading, false),
+    ]);
+    // The avoid=tollRoads route is guaranteed toll-free, so it wins unless
+    // taking it would cost more than fifteen minutes against the fastest route.
+    let tomtom: any = null;
+    let tollAvoided = false;
+    if (tollFree && (!fastest || tollFree.duration - fastest.duration <= TOLL_PENALTY_SECONDS)) {
+      tomtom = tollFree;
+      tollAvoided = true;
+    } else {
+      tomtom = fastest || tollFree;
+    }
+    if (tomtom) {
+      const extraSeconds = tollAvoided && fastest ? Math.max(0, Math.round(tollFree.duration - fastest.duration)) : 0;
+      return Response.json({
+        success: true, route: tomtom,
+        heading_constrained: moving && Number.isFinite(originHeading),
+        provider: 'TomTom',
+        toll_avoided: tollAvoided,
+        toll_savings_seconds: extraSeconds,
+      });
+    }
     const query = new URLSearchParams({ overview: 'full', geometries: 'geojson', steps: 'true' });
     // On divided highways/interchanges, coordinate-only matching can snap to the
     // wrong carriageway or a nearby ramp. Constrain the origin by travel heading

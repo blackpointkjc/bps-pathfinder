@@ -984,7 +984,7 @@ function NavigationWorkspace({embedded=false}={}) {
                     origin_lat: lat, origin_lng: lng, dest_lat: destLat, dest_lng: destLng,
                     origin_heading: originHeading, origin_accuracy: originAccuracy,
                     origin_speed_mph: originSpeed,
-                }), 8500, 'Navigation route');
+                }), 12000, 'Navigation route');
                 const payload = routed?.data || routed || {};
                 if (!payload.route?.geometry?.coordinates?.length || payload.route.geometry.coordinates.length < 2) throw new Error('Server route unavailable');
                 return { route: payload.route, provider: payload.provider === 'TomTom' ? 'TomTom' : 'Fallback routing' };
@@ -1002,7 +1002,9 @@ function NavigationWorkspace({embedded=false}={}) {
                 catch(error){if(routePath===plainRoutePath)throw error;return Promise.any(hosts.map(host=>request(host+plainRoutePath)));}
             };
             try {
-                const winner = await preferTomTomRoute(serverRoute(), browserRoute());
+                // The server route is toll-aware, so give it a real window before
+                // settling for the toll-blind browser fallback.
+                const winner = await preferTomTomRoute(serverRoute(), browserRoute(), 4000);
                 route = winner.route;
                 routeProvider = winner.provider;
             } catch (routingError) {
