@@ -179,11 +179,42 @@ Deno.serve(async (req) => {
       if (updated) retired += 1;
     }
 
+    // A punch left open beyond a full day is a forgotten clock-out. It must not
+    // hold an offline officer on duty, so their presence and stored status are
+    // retired here; CAD, the unit board and the personnel directory then agree.
+    const MAX_LIVE_SHIFT_MS = 24 * 60 * 60 * 1000;
+    const openEntries = await base44.asServiceRole.entities.TimeEntry.filter({
+      archived: { $ne: true },
+      $or: [{ clock_out: null }, { clock_out: '' }, { clock_out: { $exists: false } }],
+    }, '-clock_in', 500).catch(() => []);
+    const abandoned = (openEntries || []).filter((entry: any) => {
+      const startedAt = Date.parse(String(entry?.clock_in || ''));
+      return Number.isFinite(startedAt) && startedAt <= Date.now() - MAX_LIVE_SHIFT_MS;
+    });
+    const abandonedOutOfService: string[] = [];
+    if (abandoned.length) {
+      const emails = [...new Set(abandoned.map((entry: any) => lower(entry.officer_email)).filter(Boolean))];
+      const signedIn = new Set((activeSessions || []).filter((session: any) => {
+        if (session?.session_active === false) return false;
+        const stamp = new Date(session?.last_update || session?.updated_date || session?.created_date || 0).getTime();
+        return Number.isFinite(stamp) && stamp > staleCutoff;
+      }).map((session: any) => lower(session.officer_email)));
+      const officers = await base44.asServiceRole.entities.User.filter({ email: { $in: emails } }).catch(() => []);
+      for (const officer of officers || []) {
+        const email = lower(officer.email);
+        if (!email || signedIn.has(email) || lower(officer.status) === 'out of service') continue;
+        await retireLiveOfficer(base44, email, 'Out of Service');
+        await setOutOfService(base44, officer, 'shift was left open beyond 24 hours while offline.', false);
+        abandonedOutOfService.push(email);
+      }
+    }
+
     return Response.json({
       success: true,
       checked: (activeSessions || []).length,
       forced_out_of_service: [],
       stale_sessions_retired: retired,
+      abandoned_shifts_cleared: abandonedOutOfService,
       closed_pointers_repaired:closedPointersRepaired,
       absence,
     });

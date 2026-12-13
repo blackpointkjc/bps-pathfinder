@@ -297,7 +297,11 @@ export default function WelcomeBriefing({ user }) {
         const shift = relevantUserSchedules.find(item => !item.is_open) || null;
         const vehicle = (vehicleAssignments || []).find(item => normalized(item.primary_officer_email) === normalized(user.email) || normalized(item.partner_officer_email) === normalized(user.email)) || null;
         const override = overrides?.[0] || null;
-        const activeTimeEntries = (timeEntries || []).filter(entry => entry.clock_in && !entry.clock_out && entry.archived !== true);
+        // A punch left open beyond a full day is a forgotten clock-out, not a live
+        // clock-in; the roster and duty sweep treat it the same way.
+        const liveShiftCutoff = Date.now() - 24 * 60 * 60 * 1000;
+        const activeTimeEntries = (timeEntries || []).filter(entry => entry.clock_in && !entry.clock_out && entry.archived !== true
+          && Date.parse(entry.clock_in) > liveShiftCutoff);
         setBrief(previous => {
           const failed = (...labels) => labels.some(label => sourceErrors.includes(label));
           return {

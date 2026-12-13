@@ -18,6 +18,16 @@ const normalizedSpeedMph = (value: unknown) => {
   return speed >= 5 ? speed : 0;
 };
 const MAX_USABLE_GPS_ACCURACY_METERS = 2000;
+// A punch left open for more than a full day is a forgotten clock-out, not live
+// duty. Without this guard an offline officer stays "Available" on the CAD
+// status bar and unit board forever because the open TimeEntry is treated as
+// authoritative duty state.
+const MAX_LIVE_SHIFT_MS = 24 * 60 * 60 * 1000;
+const isLiveShift = (entry: any) => {
+  if (!entry) return false;
+  const startedAt = Date.parse(String(entry.clock_in || ''));
+  return !Number.isFinite(startedAt) || startedAt > Date.now() - MAX_LIVE_SHIFT_MS;
+};
 const usableGpsAccuracy = (value: unknown) => Number.isFinite(Number(value)) && Number(value) <= MAX_USABLE_GPS_ACCURACY_METERS;
 const hasCoordinateValue = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== '' && Number.isFinite(Number(value));
 const hasValidCoordinates = (latitude: unknown, longitude: unknown) => hasCoordinateValue(latitude)
@@ -570,7 +580,7 @@ Deno.serve(async (req) => {
         const activeTs = new Date(active?.last_update || active?.updated_date || active?.created_date || 0).getTime();
         const signedInRetained = Boolean(active && active.session_active !== false && Number.isFinite(activeTs) && activeTs >= sessionRetentionCutoff);
         const connectionStale = signedInRetained && activeTs < sessionHealthyCutoff;
-        const clockedIn = Boolean(openEntry);
+        const clockedIn = isLiveShift(openEntry);
         // ActiveOfficer represents connectivity only. Open TimeEntry represents
         // duty. A clocked-in officer can be offline/stale without becoming OOS.
         const operationallySignedIn = signedInRetained;
@@ -587,7 +597,11 @@ Deno.serve(async (req) => {
           : pendingStatus==='enroute'||pendingStatus==='en_route'||(actionAfterAssignment&&verifiedAction.event_type==='unit_enroute')?'Enroute'
           :'Dispatched';
         const duty = resolveDutyStatus(user,active,confirmedDispatch?.assignment,assignmentStatus,actionAfterAssignment?verifiedAction:null,isOutOfOffice(user));
-        const resolvedStatus=duty.status;
+        // A stored status must never outlive the duty record behind it. With no
+        // live shift, no signed-in session and no confirmed call the officer is
+        // not on duty, so the CAD bar, unit board and dispatch lists agree.
+        const staleDuty = !clockedIn && !signedInRetained && !confirmedDispatch;
+        const resolvedStatus = staleDuty ? 'Out of Service' : duty.status;
         const confirmedCallId = confirmedDispatch?.call?.id || '';
         const confirmedCallInfo = confirmedDispatch?.call ? [confirmedDispatch.call.incident||'Call for service',confirmedDispatch.call.location].filter(Boolean).join(' · ').slice(0,500) : '';
         const gpsTs = new Date(active?.gps_updated_at || 0).getTime();
@@ -651,7 +665,7 @@ Deno.serve(async (req) => {
           profile_photo_url: user.profile_photo_url || '',
           unit_number: user.unit_number || active?.unit_number || '',
           status: resolvedStatus,
-          status_source: duty.source,
+          status_source: staleDuty ? 'abandoned_shift' : duty.source,
           status_since: duty.at || (Date.parse(user.last_updated||'')>Date.parse(user.status_since||'')?user.last_updated:user.status_since||user.last_updated||''),
           additional_roles: user.additional_roles || [],
           dispatch_hold_new_calls:user.dispatch_hold_new_calls===true,
