@@ -108,5 +108,26 @@ export default defineConfig({
       legacySDKImports: process.env.BASE44_LEGACY_SDK_IMPORTS === 'true'
     }),
     react(),
-  ]
+  ],
+  build: {
+    // Pathfinder ships hundreds of lazy pages plus heavy mapping, PDF and export
+    // libraries. The production build previously died at the V8 heap limit while
+    // bundling everything at once, so cap concurrent file reads and keep the
+    // largest libraries in their own chunks to lower the peak.
+    rollupOptions: {
+      maxParallelFileOps: 12,
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('@tomtom-org') || id.includes('maplibre-gl') || id.includes('leaflet')) return 'maps';
+          if (id.includes('three')) return 'three';
+          if (id.includes('exceljs')) return 'exceljs';
+          if (id.includes('jspdf') || id.includes('html2canvas')) return 'pdf-tools';
+          if (id.includes('recharts') || id.includes('/d3-')) return 'charts';
+          if (id.includes('@huggingface') || id.includes('onnxruntime')) return 'on-device-ai';
+          return undefined;
+        },
+      },
+    },
+  },
 });

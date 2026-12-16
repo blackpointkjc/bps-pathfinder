@@ -6,7 +6,7 @@ import './GPSAuditReport.css';
 function AuditTable({ headings, children, label }) {
   return <div className="gps-table-wrap" tabIndex={0} role="region" aria-label={label}><table className="gps-table"><thead><tr>{headings.map(title=><th key={title} scope="col">{title}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
 }
-export default function GPSAuditReport({ data, officerName, onBack }) {
+export default function GPSAuditReport({ data, officerName, vehicleLabel = '', officerLabel = '', onBack }) {
   const reportRef=useRef(null);
   const [printError,setPrintError]=useState('');
   const [tileError,setTileError]=useState(false);
@@ -19,6 +19,7 @@ export default function GPSAuditReport({ data, officerName, onBack }) {
   const firstEntry=entries[0],lastEntry=entries[entries.length-1];
   const hasOpenEntry=entries.some(entry=>!entry.clock_out);
   const dateLabel=data.date ? new Date(data.date+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric'}) : '';
+  const windowText=data.window_label&&data.window_label!=='Full day'?data.window_label:'Full day';
   const printReport=()=>{
     setPrintError('');
     const popup=window.open('', '_blank');
@@ -47,13 +48,13 @@ export default function GPSAuditReport({ data, officerName, onBack }) {
     });
   };
   return <section aria-label="GPS audit report">
-    <div className="gps-audit-toolbar">{onBack && <button type="button" className="gps-audit-print" onClick={onBack}>← Back to locations</button>}<div><strong>GPS tracking report</strong><div style={{fontSize:12}}>Full report for {dateLabel} · Eastern Time</div></div><button className="gps-audit-print" onClick={printReport}>Print / Save PDF</button></div>
+    <div className="gps-audit-toolbar">{onBack && <button type="button" className="gps-audit-print" onClick={onBack}>← Back to locations</button>}<div><strong>GPS tracking report</strong><div style={{fontSize:12}}>Full report for {dateLabel} · {windowText} · Eastern Time</div></div><button className="gps-audit-print" onClick={printReport}>Print / Save PDF</button></div>
     {printError && <p role="alert" className="gps-audit-error">{printError}</p>}
     {(data.warnings || []).map(warning=><p key={warning} role="alert" className="gps-audit-error">{warning}</p>)}
     <article className="gps-audit" ref={reportRef}>
-      <header className="gps-banner"><div className="gps-brand">GPS tracking report</div><div className="gps-banner-meta"><strong>GPS AUDIT TRAIL</strong>{dateLabel} · Generated {auditTime(data.generatedAt)} ET</div></header>
+      <header className="gps-banner"><div className="gps-brand">GPS tracking report</div><div className="gps-banner-meta"><strong>GPS AUDIT TRAIL</strong>{dateLabel} · {windowText} · Generated {auditTime(data.generatedAt)} ET</div></header>
       <div className="gps-body">
-        <div className="gps-identity"><div><div className="gps-name">{officerName}</div><div className="gps-subtitle">{dateLabel} · All recorded sessions</div></div><div><strong>{hasOpenEntry?'Open time entry':'Historical record'}</strong><div className="gps-subtitle">All times shown in Eastern Time</div></div></div>
+        <div className="gps-identity"><div><div className="gps-name">{officerName}</div><div className="gps-subtitle">{vehicleLabel?`${vehicleLabel} · `:''}{dateLabel} · {windowText}{officerLabel?` · Assigned to ${officerLabel}`:''}</div></div><div><strong>{hasOpenEntry?'Open time entry':'Historical record'}</strong><div className="gps-subtitle">All times shown in Eastern Time</div></div></div>
         <section className="gps-report-card"><h2>Report Summary</h2><div className="gps-summary">
           <div className="gps-stat"><strong>{firstEntry?auditTime(firstEntry.clock_in):'Not recorded'}</strong><span>CLOCK IN{entries.length>1?' · FIRST SHIFT':''}</span></div>
           <div className="gps-stat"><strong>{hasOpenEntry?'Open entry':lastEntry?auditTime(lastEntry.clock_out):'Not recorded'}</strong><span>CLOCK OUT{entries.length>1?' · LAST SHIFT':''}</span></div>

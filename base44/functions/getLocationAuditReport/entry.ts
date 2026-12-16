@@ -155,7 +155,42 @@ Deno.serve(async req => {
       .map(({ id, clock_in, clock_out, location }: any) => ({ id, clock_in, clock_out, location }))
       .sort((a:any,b:any) => stamp(a.clock_in) - stamp(b.clock_in));
     if (hasWindow) warnings.push('Shift entries overlapping the selected window are shown with their actual clock-in/out times; GPS counts and route include only pings inside the window.');
-    return Response.json({ history, geofenceAlerts, entries, warnings, date, officer_email: officer?.email || email, matched_email_aliases: officerEmails, legacy_gps_available:canIncludeLegacy, legacy_gps_included:includeLegacy, legacy_gps_email:canIncludeLegacy?legacyEmail:null, window_label: windowLabel, timeZone: 'America/New_York', generatedAt: new Date().toISOString() });
+    // Historical movement is reported against the vehicle the officer was assigned
+    // for this date, identified by VIN, so a car can be traced through the dates it
+    // was driven. A shift reservation wins over the officer's standing vehicle.
+    let vehicle: any = null;
+    try {
+      const lower = (value: unknown) => String(value || '').trim().toLowerCase();
+      const [vehicleRows, assignmentRows] = await Promise.all([
+        readAll(entities.Vehicle, {}, 'vehicle_id', 2000),
+        readAll(entities.VehicleAssignment, { assignment_date: { $gte: date, $lte: nextDate } }, 'assignment_date', 2000),
+      ]);
+      const officerSet = new Set(officerEmails);
+      const reserved = assignmentRows.filter((row: any) => String(row.status || '') !== 'cancelled'
+        && [row.primary_officer_email, row.partner_officer_email].some((value: unknown) => officerSet.has(lower(value))));
+      const shiftAssignment = reserved.find((row: any) => row.assignment_date === date && row.status === 'active')
+        || reserved.find((row: any) => row.assignment_date === date)
+        || reserved.find((row: any) => row.assignment_date === nextDate)
+        || reserved[0]
+        || null;
+      const standing = officer ? vehicleRows.find((row: any) => String(row.assigned_to || '') === String(officer.id)) || null : null;
+      const record = shiftAssignment
+        ? vehicleRows.find((row: any) => String(row.id) === String(shiftAssignment.vehicle_id)) || null
+        : standing;
+      const label = shiftAssignment?.vehicle_label || record?.vehicle_id || '';
+      if (record || label) vehicle = {
+        vin: String(record?.vin || '').trim() || null,
+        label: String(label || '').trim() || null,
+        make: record?.make || null,
+        model: record?.model || null,
+        year: record?.year || null,
+        assignment_date: shiftAssignment?.assignment_date || null,
+        source: shiftAssignment ? 'shift_assignment' : 'officer_default',
+      };
+    } catch (error) {
+      warnings.push('The assigned vehicle could not be loaded. This report identifies the movement by officer only.');
+    }
+    return Response.json({ history, geofenceAlerts, entries, warnings, vehicle, date, officer_email: officer?.email || email, matched_email_aliases: officerEmails, legacy_gps_available:canIncludeLegacy, legacy_gps_included:includeLegacy, legacy_gps_email:canIncludeLegacy?legacyEmail:null, window_label: windowLabel, timeZone: 'America/New_York', generatedAt: new Date().toISOString() });
   } catch (error) {
     console.error('Location audit report failed', error);
     return Response.json({ error: 'Unable to load the complete GPS audit report. Please retry.' }, { status: 500 });

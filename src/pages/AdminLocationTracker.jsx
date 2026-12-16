@@ -411,6 +411,12 @@ export default function AdminLocationTracker({ embedded = false }) {
     return officer?.full_name || newestLocationByEmail.get(String(email || '').toLowerCase())?.officer_name || email || 'Officer';
   };
 
+  // Historical movement is identified by the assigned vehicle's VIN so a car can be
+  // traced through the dates it was driven. The officer name is only a fallback when
+  // no vehicle is assigned for the selected date.
+  const reportVehicle = auditData?.vehicle || null;
+  const reportIdentity = reportVehicle?.vin || reportVehicle?.label || getOfficerName(selectedOfficerEmail);
+
   const performLocationCheck = async () => {
     try {
       setCheckingLocations(true);
@@ -1031,7 +1037,7 @@ export default function AdminLocationTracker({ embedded = false }) {
             <p>Unable to load officer history: {auditError.message}</p>
             <Button onClick={() => retryAudit()} className="mt-3">Retry report</Button>
           </div>
-          : auditData ? <><HistoricalOfficerMap data={auditData} officerName={getOfficerName(selectedOfficerEmail)} theme={mapTheme} /><GPSAuditReport onBack={backToLocations} key={selectedOfficerEmail + selectedDate} data={auditData} officerName={getOfficerName(selectedOfficerEmail)} /></>
+          : auditData ? <><HistoricalOfficerMap data={auditData} officerName={reportIdentity} theme={mapTheme} /><GPSAuditReport onBack={backToLocations} key={[selectedOfficerEmail, selectedDate, windowStart, windowEnd].join('|')} data={auditData} officerName={reportIdentity} vehicleLabel={reportVehicle?.label || ''} officerLabel={getOfficerName(selectedOfficerEmail)} /></>
           : null
         )}
 
