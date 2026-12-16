@@ -21,7 +21,7 @@ import PathfinderTileLayer, { MapThemeToggle, usePathfinderMapTheme } from '@/co
 import TomTomSdkMapPreview from '@/components/map/LazyTomTomMap';
 
 import GPSAuditReport from '@/components/GPSAuditReport';
-import { auditDay, auditTime, buildAuditModel } from '@/lib/locationAudit';
+import { auditDay, auditStamp, buildAuditModel } from '@/lib/locationAudit';
 
 
 // Use one app-wide live-location window. A signed-in officer stays visible for up to
@@ -133,20 +133,21 @@ function HistoricalOfficerMap({ data, officerName, theme }) {
     return points.filter((_,index)=>index%stride===0||index===points.length-1)
       .map(point=>[Number(point.latitude),Number(point.longitude)]);
   },[model.points]);
-  const windowLabel = data.window_label && data.window_label !== 'Full day' ? ` · ${data.window_label}` : '';
-  if (!model.points.length) return <p className="rounded-lg border border-slate-600 p-4">No usable GPS positions recorded for {officerName} on {data.date}{windowLabel}. Any other recorded pings remain in the report below. Try widening or clearing the time window.</p>;
+  const reportRange = data.range_label || data.date || '';
+  const windowLabel = data.window_label && !/^Full /.test(data.window_label) ? ` · ${data.window_label}` : '';
+  if (!model.points.length) return <p className="rounded-lg border border-slate-600 p-4">No usable GPS positions recorded for {officerName} on {reportRange}{windowLabel}. Any other recorded pings remain in the report below. Try widening or clearing the time window.</p>;
   return <Card className="my-4 overflow-hidden">
-    <CardHeader><CardTitle>{officerName} · Historical Movement</CardTitle><p className="text-sm text-slate-500">{data.date}{windowLabel} · {model.points.length} mapped pings · Eastern Time. The detailed GPS view retains individual ping timestamps, speeds and accuracy.</p><button type="button" className="mt-2 rounded-lg border border-cyan-700 px-3 py-2 text-xs text-cyan-200" onClick={()=>setUseTomTomHistory(value=>!value)}>{useTomTomHistory?'Open detailed GPS points':'Show TomTom historical route'}</button></CardHeader>
+    <CardHeader><CardTitle>{officerName} · Historical Movement</CardTitle><p className="text-sm text-slate-500">{reportRange}{windowLabel} · {model.points.length} mapped pings · Eastern Time. The detailed GPS view retains the date and time of every ping, with speeds and accuracy.</p><button type="button" className="mt-2 rounded-lg border border-cyan-700 px-3 py-2 text-xs text-cyan-200" onClick={()=>setUseTomTomHistory(value=>!value)}>{useTomTomHistory?'Open detailed GPS points':'Show TomTom historical route'}</button></CardHeader>
     <CardContent className="p-0"><div className="relative h-[420px] w-full sm:h-[540px]">
       {useTomTomHistory && navigator.onLine ? <TomTomSdkMapPreview embedded allowBlankMapFallback mapTheme={theme} route={trail} initialCenter={trail[0]||null}
         showPoliceStations={false} showFireStations={false} showJails={false}
         searchPins={[{id:'trail-start',name:'First GPS ping',coords:trail[0]},{id:'trail-end',name:'Last GPS ping',coords:trail[trail.length-1]}].filter(point=>point.coords)}
-        onMapUnavailable={()=>setUseTomTomHistory(false)}/> : <MapContainer key={data.date + (data.window_label || '') + officerName} center={[Number(model.points[0].latitude), Number(model.points[0].longitude)]} zoom={14} style={{height:'100%',width:'100%'}}>
+        onMapUnavailable={()=>setUseTomTomHistory(false)}/> : <MapContainer key={(data.date_from || data.date || '') + (data.date_to || '') + (data.window_label || '') + officerName} center={[Number(model.points[0].latitude), Number(model.points[0].longitude)]} zoom={14} style={{height:'100%',width:'100%'}}>
         <MapReadyHandler /><PathfinderTileLayer theme={theme} /><MapUpdater officers={[]} historicalPath={model.points} />
         {model.segments.filter(segment=>segment.length>1).map((segment,index)=><Polyline key={index} positions={segment.map(point=>[Number(point.latitude),Number(point.longitude)])} pathOptions={{color:'#4f46e5',weight:4}} />)}
         {model.points.map((point,index)=><CircleMarker key={point.id || index} center={[Number(point.latitude),Number(point.longitude)]} radius={index===0 || index===model.points.length-1 ? 8 : 4} pathOptions={{color:'white',weight:1,fillColor:index===0?'#16a34a':index===model.points.length-1?'#dc2626':'#4f46e5',fillOpacity:.9}}>
-          <Tooltip>{officerName} · {auditTime(point.timestamp)} ET · {Number.isFinite(Number(point.speed)) ? `${Math.round(Number(point.speed))} MPH` : 'Speed n/a'}</Tooltip>
-          <Popup><strong>{officerName}</strong><p>{index===0?'Start · ':index===model.points.length-1?'End · ':''}{auditTime(point.timestamp)} ET</p><p>{point.location || 'Address not recorded'}</p><p>{Number(point.latitude).toFixed(6)}, {Number(point.longitude).toFixed(6)}</p><p>Speed: {Number.isFinite(Number(point.speed)) ? `${Math.round(Number(point.speed))} MPH` : 'Not recorded'}</p><p>Heading: {Number.isFinite(Number(point.heading)) ? `${Math.round(Number(point.heading))}°` : 'Not recorded'}</p><p>Accuracy: {point.accuracy == null ? 'Not recorded' : `±${Math.round(Number(point.accuracy))}m`}</p></Popup>
+          <Tooltip>{officerName} · {auditStamp(point.timestamp)} ET · {Number.isFinite(Number(point.speed)) ? `${Math.round(Number(point.speed))} MPH` : 'Speed n/a'}</Tooltip>
+          <Popup><strong>{officerName}</strong><p>{index===0?'Start · ':index===model.points.length-1?'End · ':''}{auditStamp(point.timestamp)} ET</p><p>{point.location || 'Address not recorded'}</p><p>{Number(point.latitude).toFixed(6)}, {Number(point.longitude).toFixed(6)}</p><p>Speed: {Number.isFinite(Number(point.speed)) ? `${Math.round(Number(point.speed))} MPH` : 'Not recorded'}</p><p>Heading: {Number.isFinite(Number(point.heading)) ? `${Math.round(Number(point.heading))}°` : 'Not recorded'}</p><p>Accuracy: {point.accuracy == null ? 'Not recorded' : `±${Math.round(Number(point.accuracy))}m`}</p></Popup>
         </CircleMarker>)}
       </MapContainer>}
     </div></CardContent>
@@ -214,6 +215,7 @@ export default function AdminLocationTracker({ embedded = false }) {
   const [selectedOfficerEmail, setSelectedOfficerEmail] = useState('');
   const [includeLegacyGps,setIncludeLegacyGps]=useState(false);
   const [selectedDate, setSelectedDate] = useState(() => auditDay());
+  const [endDate, setEndDate] = useState(() => auditDay());
   // Optional Eastern-time window so a night shift (for example 18:00-06:00) can
   // be reviewed without merging into the next day's daytime activity.
   const [windowStart, setWindowStart] = useState('');
@@ -352,12 +354,13 @@ export default function AdminLocationTracker({ embedded = false }) {
   );
 
   const { data: auditData, isLoading: auditLoading, error: auditError, refetch: retryAudit } = useQuery({
-    queryKey: ['locationAuditReport', selectedOfficerEmail, selectedDate, windowStart, windowEnd, includeLegacyGps],
+    queryKey: ['locationAuditReport', selectedOfficerEmail, selectedDate, endDate, windowStart, windowEnd, includeLegacyGps],
     queryFn: async () => {
       const response = await base44.functions.invoke('getLocationAuditReport', {
         officer_email: selectedOfficerEmail,
         include_legacy_gps: includeLegacyGps,
-        date: selectedDate,
+        start_date: selectedDate,
+        end_date: endDate,
         start_time: windowStart || undefined,
         end_time: windowEnd || undefined,
       });
@@ -370,7 +373,7 @@ export default function AdminLocationTracker({ embedded = false }) {
     staleTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
-    refetchInterval: selectedDate === auditDay() ? 60000 : false,
+    refetchInterval: endDate === auditDay() ? 60000 : false,
   });
 
   useEffect(() => {
@@ -753,7 +756,7 @@ export default function AdminLocationTracker({ embedded = false }) {
           </div>
 
             {viewMode === 'history' && (
-              <div className="grid flex-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+              <div className="grid flex-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
                 <div className="space-y-2">
                   <Label htmlFor="officer_select">Select User</Label>
                   <Select value={selectedOfficerEmail} onValueChange={email=>{setSelectedOfficerEmail(email);setIncludeLegacyGps(false);}}>
@@ -773,12 +776,26 @@ export default function AdminLocationTracker({ embedded = false }) {
                 </div>
                 {selectedOfficerEmail.toLowerCase()==='kshiers@blackpointkjc.com' && <label className="flex items-start gap-2 rounded-lg border border-amber-600/60 bg-amber-950/25 p-3 text-xs text-amber-100 md:col-span-2 xl:col-span-4"><input type="checkbox" className="mt-0.5" checked={includeLegacyGps} onChange={event=>setIncludeLegacyGps(event.target.checked)}/><span><strong>Include GPS recorded under the separate historical Support Staff account</strong> (kavonhiers@team-hsg.com). Its source will be explicitly identified in the audit trail. This does not merge accounts or personnel records.</span></label>}
                 <div className="space-y-2">
-                  <Label htmlFor="date_select">Select Date</Label>
+                  <Label htmlFor="start_date_select">Start Date</Label>
                   <Input
-                    id="date_select"
+                    id="start_date_select"
                     type="date"
                     value={selectedDate}
-                    onChange={(e) => setSelectedDate(e.target.value)}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setSelectedDate(value);
+                      if (value && endDate && endDate < value) setEndDate(value);
+                    }}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="end_date_select">End Date</Label>
+                  <Input
+                    id="end_date_select"
+                    type="date"
+                    min={selectedDate || undefined}
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
                   />
                 </div>
                 <div className="space-y-2">
@@ -1037,7 +1054,7 @@ export default function AdminLocationTracker({ embedded = false }) {
             <p>Unable to load officer history: {auditError.message}</p>
             <Button onClick={() => retryAudit()} className="mt-3">Retry report</Button>
           </div>
-          : auditData ? <><HistoricalOfficerMap data={auditData} officerName={reportIdentity} theme={mapTheme} /><GPSAuditReport onBack={backToLocations} key={[selectedOfficerEmail, selectedDate, windowStart, windowEnd].join('|')} data={auditData} officerName={reportIdentity} vehicleLabel={reportVehicle?.label || ''} officerLabel={getOfficerName(selectedOfficerEmail)} /></>
+          : auditData ? <><HistoricalOfficerMap data={auditData} officerName={reportIdentity} theme={mapTheme} /><GPSAuditReport onBack={backToLocations} key={[selectedOfficerEmail, selectedDate, endDate, windowStart, windowEnd].join('|')} data={auditData} officerName={reportIdentity} vehicleLabel={reportVehicle?.vin || ''} officerLabel={getOfficerName(selectedOfficerEmail)} /></>
           : null
         )}
 
@@ -1049,7 +1066,7 @@ export default function AdminLocationTracker({ embedded = false }) {
             <strong>Check All Locations Now:</strong> Checks all recent signed-in session records and separates users with current GPS, users signed in with GPS unavailable, and recently stale sessions.
           </p>
           <p className="text-sm text-blue-900 mt-2">
-            <strong>Historical Tracking:</strong> Select a user and Eastern Time date to view the complete GPS audit trail, route map, time entries, geofence alerts, estimated stops, and ping log. Use Print / Save PDF to print the same report.
+            <strong>Historical Tracking:</strong> Select a user with a start date and end date (plus optional start and end times) to view the complete GPS audit trail, route map, time entries, geofence alerts, estimated stops, and ping log. Every ping is listed with its own date and time, and movement is identified by the assigned vehicle's VIN. Use Print / Save PDF to print the same report.
           </p>
           <p className="text-sm text-blue-900 mt-2">
             <strong>Tracking Scope:</strong> Location tracking is active for every authenticated internal app session and ends when the app session is no longer active. Live position and historical pings are saved about every 30 seconds with an external GPS receiver or while moving, and every minute while idle on browser GPS. Fresh device fixes are required; GPS outages are shown as gaps.

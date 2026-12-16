@@ -8,6 +8,12 @@ export function auditTime(value) {
   const time = auditTimestamp(value);
   return Number.isFinite(time) ? new Intl.DateTimeFormat('en-US', {timeZone:AUDIT_TIME_ZONE,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(time) : 'Not recorded';
 }
+// Date and time of a single GPS ping, so every logged point carries its own
+// calendar day when a report spans more than one day.
+export function auditStamp(value) {
+  const time = auditTimestamp(value);
+  return Number.isFinite(time) ? new Intl.DateTimeFormat('en-US',{timeZone:AUDIT_TIME_ZONE,month:'short',day:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(time) : 'Not recorded';
+}
 export function auditDay(value = new Date()) {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return 'Not recorded';

@@ -75,30 +75,50 @@ Deno.serve(async req => {
     if (user.role !== 'admin') return Response.json({ error: 'Administrator access required' }, { status: 403 });
     const input = await req.json();
     const email = String(input.officer_email || '').trim().toLowerCase();
-    const date = String(input.date || '');
-    const start = new Date(date + 'T00:00:00Z');
-    if (!email || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(start.getTime()) || start.toISOString().slice(0,10) !== date) {
-      return Response.json({ error: 'Choose a valid officer and date' }, { status: 400 });
+    // A single day or an explicit start/end date range, so several days of
+    // movement (for example a week of night shifts) can be reviewed in one report.
+    const startDate = String(input.start_date || input.date || '');
+    const endDate = String(input.end_date || input.start_date || input.date || '');
+    const start = new Date(startDate + 'T00:00:00Z');
+    const finish = new Date(endDate + 'T00:00:00Z');
+    const isValidDay = (value: string, parsed: Date) => /^\d{4}-\d{2}-\d{2}$/.test(value)
+      && Number.isFinite(parsed.getTime())
+      && parsed.toISOString().slice(0,10) === value;
+    if (!email || !isValidDay(startDate, start) || !isValidDay(endDate, finish) || finish < start) {
+      return Response.json({ error: 'Choose a valid officer and a start and end date' }, { status: 400 });
+    }
+    if ((finish.getTime() - start.getTime()) / 86400000 > 31) {
+      return Response.json({ error: 'Select a date range of 31 days or less' }, { status: 400 });
     }
     // A 48-hour UTC envelope contains the entire selected Eastern day, including DST changes.
-    const end = new Date(start.getTime() + 48 * 3600000).toISOString();
+    const end = new Date(finish.getTime() + 48 * 3600000).toISOString();
     // Optional Eastern-time window (HH:MM). An overnight window such as 18:00-06:00
     // is anchored on the selected date's evening, so a night shift can be reviewed
     // without merging into the next day's daytime activity.
     const startTime = parseClock(input.start_time);
     const endTime = parseClock(input.end_time);
     const hasWindow = startTime !== null && endTime !== null;
-    const nextDate = new Date(start.getTime() + 24 * 3600000).toISOString().slice(0, 10);
+    const addDays = (day: string, count: number) => new Date(Date.parse(day + 'T12:00:00Z') + count * 86400000).toISOString().slice(0, 10);
+    const nextDate = addDays(endDate, 1);
+    const rangeDays: string[] = [];
+    for (let day = startDate; day <= endDate; day = addDays(day, 1)) rangeDays.push(day);
     const inWindow = (value: unknown) => {
-      if (!hasWindow) return dayKey(value) === date;
       const clock = easternClock(value);
       if (!clock) return false;
-      if (startTime <= endTime) return clock.day === date && clock.minutes >= startTime && clock.minutes <= endTime;
-      return (clock.day === date && clock.minutes >= startTime) || (clock.day === nextDate && clock.minutes <= endTime);
+      const inRange = clock.day >= startDate && clock.day <= endDate;
+      if (!hasWindow) return inRange;
+      if (startTime <= endTime) return inRange && clock.minutes >= startTime && clock.minutes <= endTime;
+      // Overnight window: from the start time on any selected day through the end
+      // time on the following morning.
+      return (inRange && clock.minutes >= startTime)
+        || (clock.minutes <= endTime && clock.day > startDate && clock.day <= nextDate);
     };
+    const dayLabel = (day: string) => new Date(day + 'T12:00:00Z')
+      .toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' });
+    const rangeLabel = startDate === endDate ? dayLabel(startDate) : `${dayLabel(startDate)} – ${dayLabel(endDate)}`;
     const windowLabel = hasWindow
       ? `${clockLabel(startTime)}-${clockLabel(endTime)} ET${startTime > endTime ? ' (overnight)' : ''}`
-      : 'Full day';
+      : rangeDays.length > 1 ? 'Full range' : 'Full day';
     const entities = base44.asServiceRole.entities;
     const directory = await readAll(entities.User, {}, '-updated_date', 1500);
     const aliasesFor = (person: any) => [
@@ -139,12 +159,11 @@ Deno.serve(async req => {
     const geofenceAlerts = alertRows.filter(row => inWindow(row.created_date));
     // Apply the same selected Eastern window to shift entries as GPS/alerts.
     // Include overlapping shifts, but never label an entire unrelated shift as part of a six-hour report.
-    const selectedDays = hasWindow && startTime > endTime ? [date, nextDate] : [date];
     const entryOverlapsWindow = (row:any) => {
       const entryStart = stamp(row.clock_in);
       const entryEnd = row.clock_out ? stamp(row.clock_out) : Date.now();
       if (!Number.isFinite(entryStart) || !Number.isFinite(entryEnd) || entryEnd < entryStart) return false;
-      if (!hasWindow) return selectedDays.some(day => dayKey(row.clock_in) <= day && (!row.clock_out || dayKey(row.clock_out) >= day));
+      if (!hasWindow) return rangeDays.some(day => dayKey(row.clock_in) <= day && (!row.clock_out || dayKey(row.clock_out) >= day));
       // A bounded scan accounts for DST transitions without treating ET as fixed UTC-5.
       const scanStart = Math.max(entryStart, stamp(start.toISOString()) - 24*3600000);
       const scanEnd = Math.min(entryEnd, stamp(end) + 24*3600000);
@@ -163,14 +182,14 @@ Deno.serve(async req => {
       const lower = (value: unknown) => String(value || '').trim().toLowerCase();
       const [vehicleRows, assignmentRows] = await Promise.all([
         readAll(entities.Vehicle, {}, 'vehicle_id', 2000),
-        readAll(entities.VehicleAssignment, { assignment_date: { $gte: date, $lte: nextDate } }, 'assignment_date', 2000),
+        readAll(entities.VehicleAssignment, { assignment_date: { $gte: startDate, $lte: nextDate } }, 'assignment_date', 2000),
       ]);
       const officerSet = new Set(officerEmails);
       const reserved = assignmentRows.filter((row: any) => String(row.status || '') !== 'cancelled'
         && [row.primary_officer_email, row.partner_officer_email].some((value: unknown) => officerSet.has(lower(value))));
-      const shiftAssignment = reserved.find((row: any) => row.assignment_date === date && row.status === 'active')
-        || reserved.find((row: any) => row.assignment_date === date)
-        || reserved.find((row: any) => row.assignment_date === nextDate)
+      const shiftAssignment = reserved.find((row: any) => row.assignment_date === startDate && row.status === 'active')
+        || reserved.find((row: any) => row.assignment_date === startDate)
+        || reserved.find((row: any) => row.assignment_date === endDate)
         || reserved[0]
         || null;
       const standing = officer ? vehicleRows.find((row: any) => String(row.assigned_to || '') === String(officer.id)) || null : null;
@@ -190,7 +209,7 @@ Deno.serve(async req => {
     } catch (error) {
       warnings.push('The assigned vehicle could not be loaded. This report identifies the movement by officer only.');
     }
-    return Response.json({ history, geofenceAlerts, entries, warnings, vehicle, date, officer_email: officer?.email || email, matched_email_aliases: officerEmails, legacy_gps_available:canIncludeLegacy, legacy_gps_included:includeLegacy, legacy_gps_email:canIncludeLegacy?legacyEmail:null, window_label: windowLabel, timeZone: 'America/New_York', generatedAt: new Date().toISOString() });
+    return Response.json({ history, geofenceAlerts, entries, warnings, vehicle, date: startDate, date_from: startDate, date_to: endDate, range_label: rangeLabel, officer_email: officer?.email || email, matched_email_aliases: officerEmails, legacy_gps_available:canIncludeLegacy, legacy_gps_included:includeLegacy, legacy_gps_email:canIncludeLegacy?legacyEmail:null, window_label: windowLabel, timeZone: 'America/New_York', generatedAt: new Date().toISOString() });
   } catch (error) {
     console.error('Location audit report failed', error);
     return Response.json({ error: 'Unable to load the complete GPS audit report. Please retry.' }, { status: 500 });

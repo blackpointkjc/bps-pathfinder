@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { buildAuditModel, buildRouteMap, auditTimestamp, auditTime, auditDay, durationLabel, signalQuality, validAuditPoint } from '@/lib/locationAudit';
+import { buildAuditModel, buildRouteMap, auditTimestamp, auditTime, auditStamp, auditDay, durationLabel, signalQuality, validAuditPoint } from '@/lib/locationAudit';
 import auditStyles from './GPSAuditReport.css?inline';
 import './GPSAuditReport.css';
 
@@ -18,8 +18,13 @@ export default function GPSAuditReport({ data, officerName, vehicleLabel = '', o
   const timeline = [...model.pings.map((ping,index)=>({kind:'ping',record:ping,index,time:auditTimestamp(ping.timestamp)})), ...alerts.map(alert=>({kind:'alert',record:alert,time:auditTimestamp(alert.created_date)}))].sort((a,b)=>a.time-b.time);
   const firstEntry=entries[0],lastEntry=entries[entries.length-1];
   const hasOpenEntry=entries.some(entry=>!entry.clock_out);
-  const dateLabel=data.date ? new Date(data.date+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric'}) : '';
-  const windowText=data.window_label&&data.window_label!=='Full day'?data.window_label:'Full day';
+  const dateLabel=data.range_label||(data.date ? new Date(data.date+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric'}) : '');
+  const windowText=data.window_label||'Full day';
+  // The unit number is replaced by the assigned vehicle's VIN. It is only printed
+  // separately when it is not already the report's identity line.
+  const vehicleText=vehicleLabel&&vehicleLabel!==officerName?vehicleLabel:'';
+  const firstPingText=model.pings.length?auditStamp(model.pings[0].timestamp):'Not recorded';
+  const lastPingText=model.pings.length?auditStamp(model.pings[model.pings.length-1].timestamp):'Not recorded';
   const printReport=()=>{
     setPrintError('');
     const popup=window.open('', '_blank');
@@ -54,22 +59,23 @@ export default function GPSAuditReport({ data, officerName, vehicleLabel = '', o
     <article className="gps-audit" ref={reportRef}>
       <header className="gps-banner"><div className="gps-brand">GPS tracking report</div><div className="gps-banner-meta"><strong>GPS AUDIT TRAIL</strong>{dateLabel} · {windowText} · Generated {auditTime(data.generatedAt)} ET</div></header>
       <div className="gps-body">
-        <div className="gps-identity"><div><div className="gps-name">{officerName}</div><div className="gps-subtitle">{vehicleLabel?`${vehicleLabel} · `:''}{dateLabel} · {windowText}{officerLabel?` · Assigned to ${officerLabel}`:''}</div></div><div><strong>{hasOpenEntry?'Open time entry':'Historical record'}</strong><div className="gps-subtitle">All times shown in Eastern Time</div></div></div>
+        <div className="gps-identity"><div><div className="gps-name">{officerName}</div><div className="gps-subtitle">{vehicleText?`${vehicleText} · `:''}{dateLabel} · {windowText}{officerLabel?` · Assigned to ${officerLabel}`:''}</div></div><div><strong>{hasOpenEntry?'Open time entry':'Historical record'}</strong><div className="gps-subtitle">All times shown in Eastern Time</div></div></div>
         <section className="gps-report-card"><h2>Report Summary</h2><div className="gps-summary">
-          <div className="gps-stat"><strong>{firstEntry?auditTime(firstEntry.clock_in):'Not recorded'}</strong><span>CLOCK IN{entries.length>1?' · FIRST SHIFT':''}</span></div>
-          <div className="gps-stat"><strong>{hasOpenEntry?'Open entry':lastEntry?auditTime(lastEntry.clock_out):'Not recorded'}</strong><span>CLOCK OUT{entries.length>1?' · LAST SHIFT':''}</span></div>
+          <div className="gps-stat"><strong>{firstEntry?auditStamp(firstEntry.clock_in):'Not recorded'}</strong><span>CLOCK IN{entries.length>1?' · FIRST SHIFT':''}</span></div>
+          <div className="gps-stat"><strong>{hasOpenEntry?'Open entry':lastEntry?auditStamp(lastEntry.clock_out):'Not recorded'}</strong><span>CLOCK OUT{entries.length>1?' · LAST SHIFT':''}</span></div>
           <div className="gps-stat"><strong>{model.pings.length}</strong><span>GPS PINGS</span></div>
           <div className="gps-stat"><strong>{model.distanceMiles.toFixed(2)} mi</strong><span>ESTIMATED DISTANCE</span></div>
         </div>
         {data.legacy_gps_included&&<p className="gps-note gps-warning"><strong>Historical account source included:</strong> GPS saved under a separate Support Staff login ({data.legacy_gps_email}). Source accounts remain separate and the route must not be treated as proof of the Colonel account’s own GPS activity.</p>}
-        <p className="gps-note">First ping: {auditTime(model.pings[0]?.timestamp)} · Last ping: {auditTime(model.pings[model.pings.length-1]?.timestamp)}. Clock times come from time entries, not GPS pings.</p>
+        <p className="gps-note"><strong>Report window:</strong> {dateLabel} · {windowText} (Eastern Time).</p>
+        <p className="gps-note">First ping: {firstPingText} ET · Last ping: {lastPingText} ET. Every ping below carries its own date and time. Clock times come from time entries, not GPS pings.</p>
         </section><section className="gps-report-card"><h2>Route Map</h2>
         <div className="gps-legend"><span>🟢 Start</span><span>● Recorded pings</span><span>🔴 End</span><span>{model.points.length} mapped points</span></div>
         {route && <div className="gps-map-controls">
           <button type="button" onClick={()=>{setMapZoom(value=>Math.min(8,value+1));setTileError(false);}} aria-label="Zoom in on report map">+ Zoom in</button>
           <button type="button" onClick={()=>{setMapZoom(value=>Math.max(-4,value-1));setTileError(false);}} aria-label="Zoom out on report map">− Zoom out</button>
           <button type="button" onClick={()=>{setMapZoom(0);setFocusedPing('');setTileError(false);}}>Fit entire route</button>
-          <label>Focus location <select value={focusedPing} onChange={event=>{setFocusedPing(event.target.value);setMapZoom(0);setTileError(false);}}><option value="">Entire route</option>{model.points.map((point,index)=><option key={point.id||index} value={index}>Ping {index+1} · {auditTime(point.timestamp)} ET</option>)}</select></label>
+          <label>Focus location <select value={focusedPing} onChange={event=>{setFocusedPing(event.target.value);setMapZoom(0);setTileError(false);}}><option value="">Entire route</option>{model.points.map((point,index)=><option key={point.id||index} value={index}>Ping {index+1} · {auditStamp(point.timestamp)} ET</option>)}</select></label>
         </div>}
         {route && <p className="gps-note">{focusedPing !== '' || mapZoom > 0 ? 'Map detail view — some pings may be outside this view. The full log below retains every ping.' : 'Entire recorded route.'} Printing uses the map view shown here.</p>}
         {route?<div className="gps-map" aria-label="Recorded GPS route map">
@@ -80,22 +86,22 @@ export default function GPSAuditReport({ data, officerName, vehicleLabel = '', o
             <circle cx={route.points[0][0]} cy={route.points[0][1]} r="7" fill="#16a34a" stroke="white" strokeWidth="2"/>
             {route.points.length>1&&<circle cx={route.points.at(-1)[0]} cy={route.points.at(-1)[1]} r="7" fill="#dc2626" stroke="white" strokeWidth="2"/>}
           </svg><span className="gps-attribution">© OpenStreetMap © CARTO</span>
-        </div>:<p className="gps-note">No usable GPS coordinates were recorded for this date.</p>}
+        </div>:<p className="gps-note">No usable GPS coordinates were recorded in this report window.</p>}
         {tileError&&<p className="gps-note gps-warning">The street background could not fully load. The recorded route and GPS log are still available.</p>}
         <p className="gps-note">Distance is a GPS estimate, not road mileage. Session changes and gaps over five minutes are not joined. {model.excluded} invalid or low-quality points excluded from the map remain in the full log.</p>
         </section><section className="gps-report-card"><h2>Geofence Zone Alerts ({alerts.length})</h2>
-        {alerts.length?<AuditTable label="Geofence zone alerts" headings={['Type','Zone','Time (ET)','Status']}>{alerts.map((alert,i)=><tr key={alert.id||i}><td>{{entered:'Entered',exited:'Exited',outside_zone:'Outside zone'}[alert.alert_type]||alert.alert_type}</td><td>{alert.location||'Not recorded'}</td><td className="gps-time">{auditTime(alert.created_date)}</td><td>{alert.acknowledged?'Acknowledged':'Not acknowledged'}</td></tr>)}</AuditTable>:<p className="gps-note">No geofence alerts recorded for this user on this date.</p>}
+        {alerts.length?<AuditTable label="Geofence zone alerts" headings={['Type','Zone','Date / Time (ET)','Status']}>{alerts.map((alert,i)=><tr key={alert.id||i}><td>{{entered:'Entered',exited:'Exited',outside_zone:'Outside zone'}[alert.alert_type]||alert.alert_type}</td><td>{alert.location||'Not recorded'}</td><td className="gps-time">{auditStamp(alert.created_date)}</td><td>{alert.acknowledged?'Acknowledged':'Not acknowledged'}</td></tr>)}</AuditTable>:<p className="gps-note">No geofence alerts recorded for this user in this report window.</p>}
         </section><section className="gps-report-card"><h2>Stop Summary ({model.stops.length})</h2>
-        {model.stops.length?<AuditTable label="Estimated stop events" headings={['#','Location','Arrived (ET)','Last observed (ET)','Duration']}>{model.stops.map((stop,i)=><tr key={i}><td>{i+1}</td><td>{stop.location}</td><td className="gps-time">{auditTime(stop.first.timestamp)}</td><td className="gps-time">{auditTime(stop.last.timestamp)}</td><td className="gps-time">{durationLabel(stop.duration)}</td></tr>)}</AuditTable>:<p className="gps-note">No qualifying stops detected.</p>}
+        {model.stops.length?<AuditTable label="Estimated stop events" headings={['#','Location','Arrived (ET)','Last observed (ET)','Duration']}>{model.stops.map((stop,i)=><tr key={i}><td>{i+1}</td><td>{stop.location}</td><td className="gps-time">{auditStamp(stop.first.timestamp)}</td><td className="gps-time">{auditStamp(stop.last.timestamp)}</td><td className="gps-time">{durationLabel(stop.duration)}</td></tr>)}</AuditTable>:<p className="gps-note">No qualifying stops detected.</p>}
         <p className="gps-note">Stops are estimates: at least five minutes within 50m, with accuracy of 50m or better and no gap over five minutes. Last observed is not a verified departure time.</p>
         </section>{entries.length>0&&<section className="gps-report-card"><h2>TIME ENTRIES ({entries.length})</h2><AuditTable label="Recorded time entries" headings={['Entry','Clock in (ET)','Clock out (ET)','Location']}>{entries.map(entry=><tr key={entry.id}><td>{entry.id}</td><td>{auditDay(entry.clock_in)} {auditTime(entry.clock_in)}</td><td>{entry.clock_out?`${auditDay(entry.clock_out)} ${auditTime(entry.clock_out)}`:'Open entry'}</td><td>{entry.location||'Not recorded'}</td></tr>)}</AuditTable></section>}
         <section className="gps-report-card"><h2>GPS Timeline ({model.pings.length} pings)</h2>
-        {timeline.length?<AuditTable label="Full GPS timeline, scroll horizontally on small screens" headings={['#','Time (ET)','Event / Location','Coordinates','Speed','Heading','Accuracy','Signal']}>{timeline.map(event=>{
-          if(event.kind==='alert') { const alert=event.record; return <tr className="gps-event" key={'alert-'+alert.id}><td>!</td><td className="gps-time">{auditTime(alert.created_date)}</td><td colSpan={6}><strong>{{entered:'Entered zone',exited:'Exited zone',outside_zone:'Outside zone'}[alert.alert_type]||alert.alert_type||'Geofence event'}</strong> · {alert.location||'Zone not recorded'} · {alert.acknowledged?'Acknowledged':'Not acknowledged'}</td></tr>; }
+        {timeline.length?<AuditTable label="Full GPS timeline, scroll horizontally on small screens" headings={['#','Date / Time (ET)','Event / Location','Coordinates','Speed','Heading','Accuracy','Signal']}>{timeline.map(event=>{
+          if(event.kind==='alert') { const alert=event.record; return <tr className="gps-event" key={'alert-'+alert.id}><td>!</td><td className="gps-time">{auditStamp(alert.created_date)}</td><td colSpan={6}><strong>{{entered:'Entered zone',exited:'Exited zone',outside_zone:'Outside zone'}[alert.alert_type]||alert.alert_type||'Geofence event'}</strong> · {alert.location||'Zone not recorded'} · {alert.acknowledged?'Acknowledged':'Not acknowledged'}</td></tr>; }
           const ping=event.record,i=event.index;
           const signal=signalQuality(ping.accuracy);
-          return <tr key={ping.id||i}><td>{i+1}</td><td className="gps-time">{auditTime(ping.timestamp)}</td><td>{ping.location||'Address not recorded'}{ping.gps_account_type==='separate_legacy_support_account'&&<div><strong>Historical Support Staff account:</strong> {ping.gps_recorded_account}</div>}</td><td className="gps-coordinates">{validAuditPoint(ping)?<>{Number(ping.latitude).toFixed(5)},<br/>{Number(ping.longitude).toFixed(5)}</>:'Invalid / missing'}</td><td className="gps-time">{Number.isFinite(Number(ping.speed)) ? `${Math.round(Number(ping.speed))} MPH` : 'Not recorded'}</td><td className="gps-time">{Number.isFinite(Number(ping.heading)) ? `${Math.round(Number(ping.heading))}°` : '—'}</td><td>{signal.accuracy}</td><td><span className={'gps-signal gps-'+signal.tone}><i className="gps-dot"/>{signal.label}</span></td></tr>;
-        })}</AuditTable>:<p className="gps-note">No GPS pings recorded for this date.</p>}
+          return <tr key={ping.id||i}><td>{i+1}</td><td className="gps-time">{auditStamp(ping.timestamp)}</td><td>{ping.location||'Address not recorded'}{ping.gps_account_type==='separate_legacy_support_account'&&<div><strong>Historical Support Staff account:</strong> {ping.gps_recorded_account}</div>}</td><td className="gps-coordinates">{validAuditPoint(ping)?<>{Number(ping.latitude).toFixed(5)},<br/>{Number(ping.longitude).toFixed(5)}</>:'Invalid / missing'}</td><td className="gps-time">{Number.isFinite(Number(ping.speed)) ? `${Math.round(Number(ping.speed))} MPH` : 'Not recorded'}</td><td className="gps-time">{Number.isFinite(Number(ping.heading)) ? `${Math.round(Number(ping.heading))}°` : '—'}</td><td>{signal.accuracy}</td><td><span className={'gps-signal gps-'+signal.tone}><i className="gps-dot"/>{signal.label}</span></td></tr>;
+        })}</AuditTable>:<p className="gps-note">No GPS pings recorded in this report window.</p>}
         <p className="gps-note">Signal: Good ≤25m · Medium ≤50m · Poor &gt;50m · Unknown when accuracy was not recorded. Locations are shown as saved; a street address is not inferred.</p></section>
       </div>
       <footer className="gps-footer"><span>GPS Audit Record</span><span>{dateLabel} · {model.pings.length} pings</span><span>Confidential · Official use only</span></footer>
