@@ -414,11 +414,13 @@ export default function AdminLocationTracker({ embedded = false }) {
     return officer?.full_name || newestLocationByEmail.get(String(email || '').toLowerCase())?.officer_name || email || 'Officer';
   };
 
-  // Historical movement is identified by the assigned vehicle's VIN so a car can be
-  // traced through the dates it was driven. The officer name is only a fallback when
-  // no vehicle is assigned for the selected date.
+  // Historical movement is identified by the assigned company asset's VIN so a car
+  // can be traced through the dates it was driven. The unit number is never used as
+  // the identity; the year, make and model describe the asset beneath the VIN.
   const reportVehicle = auditData?.vehicle || null;
-  const reportIdentity = reportVehicle?.vin || reportVehicle?.label || getOfficerName(selectedOfficerEmail);
+  const reportVin = String(reportVehicle?.vin || '').trim();
+  const reportAsset = [reportVehicle?.year, reportVehicle?.make, reportVehicle?.model].filter(Boolean).join(' ');
+  const reportIdentity = reportVin || 'VIN not recorded';
 
   const performLocationCheck = async () => {
     try {
@@ -1054,7 +1056,7 @@ export default function AdminLocationTracker({ embedded = false }) {
             <p>Unable to load officer history: {auditError.message}</p>
             <Button onClick={() => retryAudit()} className="mt-3">Retry report</Button>
           </div>
-          : auditData ? <><HistoricalOfficerMap data={auditData} officerName={reportIdentity} theme={mapTheme} /><GPSAuditReport onBack={backToLocations} key={[selectedOfficerEmail, selectedDate, endDate, windowStart, windowEnd].join('|')} data={auditData} officerName={reportIdentity} vehicleLabel={reportVehicle?.vin || ''} officerLabel={getOfficerName(selectedOfficerEmail)} /></>
+          : auditData ? <><HistoricalOfficerMap data={auditData} officerName={reportIdentity} theme={mapTheme} /><GPSAuditReport onBack={backToLocations} key={[selectedOfficerEmail, selectedDate, endDate, windowStart, windowEnd].join('|')} data={auditData} officerName={reportIdentity} vehicleDescription={reportAsset} officerLabel={getOfficerName(selectedOfficerEmail)} /></>
           : null
         )}
 

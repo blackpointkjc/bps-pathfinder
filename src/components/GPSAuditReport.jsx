@@ -6,7 +6,7 @@ import './GPSAuditReport.css';
 function AuditTable({ headings, children, label }) {
   return <div className="gps-table-wrap" tabIndex={0} role="region" aria-label={label}><table className="gps-table"><thead><tr>{headings.map(title=><th key={title} scope="col">{title}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
 }
-export default function GPSAuditReport({ data, officerName, vehicleLabel = '', officerLabel = '', onBack }) {
+export default function GPSAuditReport({ data, officerName, vehicleDescription = '', officerLabel = '', onBack }) {
   const reportRef=useRef(null);
   const [printError,setPrintError]=useState('');
   const [tileError,setTileError]=useState(false);
@@ -20,9 +20,9 @@ export default function GPSAuditReport({ data, officerName, vehicleLabel = '', o
   const hasOpenEntry=entries.some(entry=>!entry.clock_out);
   const dateLabel=data.range_label||(data.date ? new Date(data.date+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric'}) : '');
   const windowText=data.window_label||'Full day';
-  // The unit number is replaced by the assigned vehicle's VIN. It is only printed
-  // separately when it is not already the report's identity line.
-  const vehicleText=vehicleLabel&&vehicleLabel!==officerName?vehicleLabel:'';
+  // Movement is identified by the assigned company asset's VIN; the year, make and
+  // model describe that asset. The unit number is never printed as the identity.
+  const vehicleText=String(vehicleDescription||'').trim();
   const firstPingText=model.pings.length?auditStamp(model.pings[0].timestamp):'Not recorded';
   const lastPingText=model.pings.length?auditStamp(model.pings[model.pings.length-1].timestamp):'Not recorded';
   const printReport=()=>{
@@ -59,7 +59,7 @@ export default function GPSAuditReport({ data, officerName, vehicleLabel = '', o
     <article className="gps-audit" ref={reportRef}>
       <header className="gps-banner"><div className="gps-brand">GPS tracking report</div><div className="gps-banner-meta"><strong>GPS AUDIT TRAIL</strong>{dateLabel} · {windowText} · Generated {auditTime(data.generatedAt)} ET</div></header>
       <div className="gps-body">
-        <div className="gps-identity"><div><div className="gps-name">{officerName}</div><div className="gps-subtitle">{vehicleText?`${vehicleText} · `:''}{dateLabel} · {windowText}{officerLabel?` · Assigned to ${officerLabel}`:''}</div></div><div><strong>{hasOpenEntry?'Open time entry':'Historical record'}</strong><div className="gps-subtitle">All times shown in Eastern Time</div></div></div>
+        <div className="gps-identity"><div><div className="gps-subtitle">Assigned company asset · VIN</div><div className="gps-name">{officerName}</div><div className="gps-subtitle">{vehicleText?`${vehicleText} · `:''}{dateLabel} · {windowText}{officerLabel?` · Assigned to ${officerLabel}`:''}</div></div><div><strong>{hasOpenEntry?'Open time entry':'Historical record'}</strong><div className="gps-subtitle">All times shown in Eastern Time</div></div></div>
         <section className="gps-report-card"><h2>Report Summary</h2><div className="gps-summary">
           <div className="gps-stat"><strong>{firstEntry?auditStamp(firstEntry.clock_in):'Not recorded'}</strong><span>CLOCK IN{entries.length>1?' · FIRST SHIFT':''}</span></div>
           <div className="gps-stat"><strong>{hasOpenEntry?'Open entry':lastEntry?auditStamp(lastEntry.clock_out):'Not recorded'}</strong><span>CLOCK OUT{entries.length>1?' · LAST SHIFT':''}</span></div>

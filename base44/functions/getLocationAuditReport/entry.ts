@@ -192,19 +192,41 @@ Deno.serve(async req => {
         || reserved.find((row: any) => row.assignment_date === endDate)
         || reserved[0]
         || null;
-      const standing = officer ? vehicleRows.find((row: any) => String(row.assigned_to || '') === String(officer.id)) || null : null;
-      const record = shiftAssignment
-        ? vehicleRows.find((row: any) => String(row.id) === String(shiftAssignment.vehicle_id)) || null
-        : standing;
-      const label = shiftAssignment?.vehicle_label || record?.vehicle_id || '';
-      if (record || label) vehicle = {
-        vin: String(record?.vin || '').trim() || null,
-        label: String(label || '').trim() || null,
-        make: record?.make || null,
-        model: record?.model || null,
-        year: record?.year || null,
+      // The officer's standing asset may be filed under any of their known
+      // directory identities, so match every alias instead of one user id.
+      const officerIds = new Set((directory || [])
+        .filter((person: any) => aliasesFor(person).some((value: string) => officerEmails.includes(value)))
+        .map((person: any) => String(person.id)));
+      const standing = vehicleRows.find((row: any) => officerIds.has(String(row.assigned_to || ''))) || null;
+      // A shift reservation may store the asset's record id, its unit label, or
+      // its VIN. Resolve all three so the company asset record (VIN, year, make,
+      // model) is always used instead of the bare unit number.
+      const assignedKey = lower(shiftAssignment?.vehicle_id || shiftAssignment?.vehicle_label || shiftAssignment?.vin);
+      const reservedRecord = shiftAssignment
+        ? vehicleRows.find((row: any) => String(row.id) === String(shiftAssignment.vehicle_id))
+          || vehicleRows.find((row: any) => [row.vehicle_id, row.vin, row.label]
+            .filter(Boolean)
+            .some((value: unknown) => lower(value) === assignedKey))
+          || null
+        : null;
+      const record = reservedRecord || standing;
+      if (record) vehicle = {
+        vin: String(record.vin || '').trim() || null,
+        label: String(record.vehicle_id || '').trim() || null,
+        make: record.make || null,
+        model: record.model || null,
+        year: record.year || null,
         assignment_date: shiftAssignment?.assignment_date || null,
-        source: shiftAssignment ? 'shift_assignment' : 'officer_default',
+        source: reservedRecord ? 'shift_assignment' : 'officer_default',
+      };
+      else if (shiftAssignment?.vehicle_label) vehicle = {
+        vin: null,
+        label: String(shiftAssignment.vehicle_label).trim() || null,
+        make: null,
+        model: null,
+        year: null,
+        assignment_date: shiftAssignment.assignment_date || null,
+        source: 'shift_assignment',
       };
     } catch (error) {
       warnings.push('The assigned vehicle could not be loaded. This report identifies the movement by officer only.');
