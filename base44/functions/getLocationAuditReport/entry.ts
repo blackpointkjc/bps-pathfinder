@@ -211,7 +211,7 @@ Deno.serve(async req => {
         : null;
       const record = reservedRecord || standing;
       if (record) vehicle = {
-        vin: String(record.vin || '').trim() || null,
+        vin: String(record.vin || '').trim().toUpperCase() || null,
         label: String(record.vehicle_id || '').trim() || null,
         make: record.make || null,
         model: record.model || null,

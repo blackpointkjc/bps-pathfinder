@@ -418,7 +418,7 @@ export default function AdminLocationTracker({ embedded = false }) {
   // can be traced through the dates it was driven. The unit number is never used as
   // the identity; the year, make and model describe the asset beneath the VIN.
   const reportVehicle = auditData?.vehicle || null;
-  const reportVin = String(reportVehicle?.vin || '').trim();
+  const reportVin = String(reportVehicle?.vin || '').trim().toUpperCase();
   const reportAsset = [reportVehicle?.year, reportVehicle?.make, reportVehicle?.model].filter(Boolean).join(' ');
   const reportIdentity = reportVin || 'VIN not recorded';
 
