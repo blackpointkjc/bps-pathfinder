@@ -193,10 +193,12 @@ export async function loadActiveDispatchCallRows(limit = 100) {
       primaryError = error;
       noteCadReadFailure(error);
       const serverWait = Number(error?.response?.data?.retry_after_ms || error?.data?.retry_after_ms);
-      if (Number.isFinite(serverWait) && serverWait > 0) requestBackoffUntil = Date.now() + Math.min(120000, serverWait);
+      // Live calls resume quickly after a throttle; a long server pause must not
+      // leave the queue frozen on its last snapshot for minutes.
+      if (Number.isFinite(serverWait) && serverWait > 0) requestBackoffUntil = Date.now() + Math.min(20000, serverWait);
       if (Number(error?.status || error?.response?.status) === 429 || /429|rate limit|too many requests/i.test(String(error?.message || error?.response?.data?.error || ''))) {
         const retrySeconds=Number(String(error?.message||error?.response?.data?.error||'').match(/retry after\s+(\d+(?:\.\d+)?)\s*s/i)?.[1]);
-        requestBackoffUntil=Date.now()+Math.min(60000,Math.max(2000,Number(error?.retry_after_ms)||(Number.isFinite(retrySeconds)?retrySeconds*1000:8000)));
+        requestBackoffUntil=Date.now()+Math.min(20000,Math.max(2000,Number(error?.retry_after_ms)||(Number.isFinite(retrySeconds)?retrySeconds*1000:8000)));
         if (Array.isArray(lastGoodRows)) return filterVisibleActiveCalls(lastGoodRows);
         const cached = readLastGoodCalls();
         if (cached.length) return cached;

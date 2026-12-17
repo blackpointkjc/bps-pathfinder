@@ -59,7 +59,7 @@ export default function GPSAuditReport({ data, officerName, vehicleDescription =
     <article className="gps-audit" ref={reportRef}>
       <header className="gps-banner"><div className="gps-brand">GPS tracking report</div><div className="gps-banner-meta"><strong>GPS AUDIT TRAIL</strong>{dateLabel} · {windowText} · Generated {auditTime(data.generatedAt)} ET</div></header>
       <div className="gps-body">
-        <div className="gps-identity"><div><div className="gps-subtitle">Assigned company asset · VIN</div><div className="gps-name">{officerName}</div><div className="gps-subtitle">{vehicleText?`${vehicleText} · `:''}{dateLabel} · {windowText}{officerLabel?` · Assigned to ${officerLabel}`:''}</div></div><div><strong>{hasOpenEntry?'Open time entry':'Historical record'}</strong><div className="gps-subtitle">All times shown in Eastern Time</div></div></div>
+        <div className="gps-identity"><div><div className="gps-subtitle">Assigned company asset · VIN</div><div className="gps-name">{officerName}</div><div className="gps-subtitle">{vehicleText?`${vehicleText} · `:''}{dateLabel} · {windowText}</div></div><div><strong>{hasOpenEntry?'Open time entry':'Historical record'}</strong><div className="gps-subtitle">All times shown in Eastern Time</div></div></div>
         <section className="gps-report-card"><h2>Report Summary</h2><div className="gps-summary">
           <div className="gps-stat"><strong>{firstEntry?auditStamp(firstEntry.clock_in):'Not recorded'}</strong><span>CLOCK IN{entries.length>1?' · FIRST SHIFT':''}</span></div>
           <div className="gps-stat"><strong>{hasOpenEntry?'Open entry':lastEntry?auditStamp(lastEntry.clock_out):'Not recorded'}</strong><span>CLOCK OUT{entries.length>1?' · LAST SHIFT':''}</span></div>

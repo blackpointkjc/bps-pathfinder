@@ -74,6 +74,11 @@ const readCacheTtl = meta => {
 };
 const RATE_LIMIT_COOLDOWN_MS = 60_000;
 const CRITICAL_RATE_LIMIT_RECOVERY_MS = 8_000;
+// A provider Retry-After can ask for minutes. Honouring it verbatim froze every
+// screen behind one "syncing" state (live calls included) until it expired, which
+// is exactly how an officer experiences a dead app. Bound the wait and retry.
+const MAX_CRITICAL_COOLDOWN_MS = 20_000;
+const MAX_BACKGROUND_COOLDOWN_MS = 45_000;
 const READ_QUEUE_TIMEOUT_MS = 120_000;
 const RATE_LIMIT_KEY = 'bps:base44-rate-limit-until';
 const CRITICAL_RATE_LIMIT_KEY='bps:base44-critical-retry-v2';
@@ -224,17 +229,18 @@ const sharedRateLimitUntil = () => {
   try {
     const until = Number(localStorage.getItem(RATE_LIMIT_KEY) || 0);
     // Ignore malformed/future state left behind by an older browser session.
-    return Number.isFinite(until) && until <= Date.now() + 24 * 60 * 60_000 ? until : 0;
+    if (!Number.isFinite(until) || until > Date.now() + 24 * 60 * 60_000) return 0;
+    return Math.min(until, Date.now() + MAX_BACKGROUND_COOLDOWN_MS);
   } catch { return 0; }
 };
-const sharedCriticalRetryAt=()=>{try{const value=Number(localStorage.getItem(CRITICAL_RATE_LIMIT_KEY)||0);return Number.isFinite(value)&&value<=Date.now()+24*3600000?value:0;}catch{return 0;}};
+const sharedCriticalRetryAt=()=>{try{const value=Number(localStorage.getItem(CRITICAL_RATE_LIMIT_KEY)||0);if(!Number.isFinite(value)||value>Date.now()+24*3600000)return 0;return Math.min(value,Date.now()+MAX_CRITICAL_COOLDOWN_MS);}catch{return 0;}};
 const noteRateLimit = error => {
   if (!isRateLimit(error)) return;
   recentRateLimitAt=Date.now();
   const headers=error?.response?.headers;
   const header=headers?.get?.('retry-after')??headers?.['retry-after'];
-  const retryAt=retryDeadline(recentRateLimitAt,header,errorText(error),CRITICAL_RATE_LIMIT_RECOVERY_MS);
-  readRecoveryUntil=Math.max(readRecoveryUntil,retryAt,sharedCriticalRetryAt());
+  const retryAt=Math.min(retryDeadline(recentRateLimitAt,header,errorText(error),CRITICAL_RATE_LIMIT_RECOVERY_MS),recentRateLimitAt+MAX_CRITICAL_COOLDOWN_MS);
+  readRecoveryUntil=Math.max(readRecoveryUntil,retryAt);
   // Share the actual provider retry deadline separately from the longer
   // background cooldown. Don't infer a fake retry time from a 60s banner.
   try{
@@ -259,7 +265,10 @@ function pumpReads() {
   const criticalRecovery = Math.max(0,readRecoveryUntil-Date.now(),sharedCriticalRetryAt()-Date.now());
   const waitFor = job => Math.max(0, (job.readyAt || 0) - Date.now(),
     job.meta?.kind === 'entity' && ['list','filter'].includes(job.meta?.method) ? entityListWaitMs() : 0,
-    job.meta?.kind === 'auth' ? 0 : criticalRecovery,
+    // Live CAD (active calls, officer queue, on-duty units) is never held behind a
+    // provider cooldown: it is the one read an officer cannot work without, it is
+    // bounded by its own queue deadline, and the backend serializes its own work.
+    job.meta?.kind === 'auth' || isCriticalCadRead(job.meta) ? 0 : criticalRecovery,
     // Routine panels must not restart during provider throttling. Keep the
     // scarce recovery allowance for authenticated CAD, property alerts and
     // whichever foreground operation the officer is actively performing.
