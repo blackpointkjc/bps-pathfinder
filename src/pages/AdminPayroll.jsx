@@ -25,7 +25,7 @@ import { listDirectoryLocations, listDirectoryUsers } from '@/lib/appDirectory';
 // stored at exact UTC midnight instead of shifting them to the prior evening.
 const getEntryWorkDate = (value) => {
   const raw = String(value || '');
-  if (/^\\d{4}-\\d{2}-\\d{2}T00:00:00(?:\\.000)?Z$/.test(raw)) return raw.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}T00:00:00(?:\.000)?Z$/.test(raw)) return raw.slice(0, 10);
   const date = new Date(raw);
   if (!Number.isFinite(date.getTime())) return '';
   return new Intl.DateTimeFormat('en-CA', {
