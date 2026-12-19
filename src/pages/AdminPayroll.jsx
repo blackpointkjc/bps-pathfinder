@@ -21,19 +21,15 @@ import { createPageUrl } from "@/utils";
 import { calculatePayrollHours } from "@/lib/payrollCalculations";
 import { listDirectoryLocations, listDirectoryUsers } from '@/lib/appDirectory';
 
-// Payroll dates are work dates in Eastern Time. Preserve date-only punches
-// stored at exact UTC midnight instead of shifting them to the prior evening.
+// A time entry belongs to the calendar date shown for its clock-in in the
+// user's local time zone. The clock-out date never determines report inclusion.
 const getEntryWorkDate = (value) => {
-  const raw = String(value || '');
-  if (/^\d{4}-\d{2}-\d{2}T00:00:00(?:\.000)?Z$/.test(raw)) return raw.slice(0, 10);
-  const date = new Date(raw);
-  if (!Number.isFinite(date.getTime())) return '';
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/New_York',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
+  if (!value) return '';
+  try {
+    return format(parseISO(String(value)), 'yyyy-MM-dd');
+  } catch {
+    return '';
+  }
 };
 
 const formatEntryWorkDate = (value, pattern = 'MMM d, yyyy') => {
