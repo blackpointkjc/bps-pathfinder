@@ -13,7 +13,9 @@ export async function recoverPropertyHistory({entities,search='',since,until,age
   const rows=[],seen=new Set();
   // Bounded pages; advance every raw row consumed, not only matches.
   for(let batch=0;batch<4&&!done&&rows.length<pageSize;batch++){
-    const raw=await entities.PropertyAlert.filter({callTime:dateRange},'-callTime',100,offset);
+    // Older PropertyAlert rows may predate callTime. Include the legacy
+    // timestamps as well so fallback history does not silently omit valid calls.
+    const raw=await entities.PropertyAlert.filter({$or:[{callTime:dateRange},{time_received:dateRange},{created_date:dateRange}]},'-created_date',100,offset);
     if(!Array.isArray(raw))throw Error('Property alert directory returned an invalid response');
     let used=0;
     for(const a of raw){
