@@ -21,6 +21,26 @@ import { createPageUrl } from "@/utils";
 import { calculatePayrollHours } from "@/lib/payrollCalculations";
 import { listDirectoryLocations, listDirectoryUsers } from '@/lib/appDirectory';
 
+// Payroll dates are work dates in Eastern Time. Preserve date-only punches
+// stored at exact UTC midnight instead of shifting them to the prior evening.
+const getEntryWorkDate = (value) => {
+  const raw = String(value || '');
+  if (/^\\d{4}-\\d{2}-\\d{2}T00:00:00(?:\\.000)?Z$/.test(raw)) return raw.slice(0, 10);
+  const date = new Date(raw);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/New_York',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+};
+
+const formatEntryWorkDate = (value, pattern = 'MMM d, yyyy') => {
+  const day = getEntryWorkDate(value);
+  return day ? format(parseISO(`${day}T12:00:00`), pattern) : 'N/A';
+};
+
 export default function AdminPayroll() {
   const [reportMode, setReportMode] = useState("payroll"); // "payroll" or "client"
   const [selectedLocation, setSelectedLocation] = useState("");
@@ -121,7 +141,7 @@ export default function AdminPayroll() {
         if (!entry.clock_out || !entry.clock_in) return false;
         
         try {
-          const clockInDate = format(parseISO(entry.clock_in), 'yyyy-MM-dd');
+          const clockInDate = getEntryWorkDate(entry.clock_in);
           const dateMatch = clockInDate >= startDate && clockInDate <= endDate;
           const officerMatch = selectedOfficer === 'all' || entry.officer_email === selectedOfficer;
           
@@ -556,7 +576,7 @@ export default function AdminPayroll() {
                 <tbody>
                   ${data.entries.map(entry => `
                     <tr>
-                      <td>${format(parseISO(entry.clock_in), 'MMM d, yyyy')}</td>
+                      <td>${formatEntryWorkDate(entry.clock_in)}</td>
                       <td>${format(parseISO(entry.clock_in), 'h:mm a')}</td>
                       <td>${format(parseISO(entry.clock_out), 'h:mm a')}</td>
                       <td>${entry.location ? entry.location.split(' - ')[0] : 'N/A'}</td>
@@ -990,7 +1010,7 @@ export default function AdminPayroll() {
                         <tbody>
                           {data.entries.map((entry) => (
                             <tr key={entry.id} className="border-b border-slate-100">
-                              <td className="p-2">{format(parseISO(entry.clock_in), 'MMM d, yyyy')}</td>
+                              <td className="p-2">{formatEntryWorkDate(entry.clock_in)}</td>
                               <td className="p-2">{entry.location ? entry.location.split(' - ')[0] : 'N/A'}</td>
                               <td className="p-2">{entry.clock_in ? format(parseISO(entry.clock_in), 'h:mm a') : 'N/A'}</td>
                               <td className="p-2">{entry.clock_out ? format(parseISO(entry.clock_out), 'h:mm a') : 'N/A'}</td>
