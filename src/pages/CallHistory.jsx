@@ -202,8 +202,18 @@ function AdminCallHistory() {
     const applyRealtimePropertyAlertEvent = event => {
         const type=String(event?.type||'').toLowerCase();
         const alert=event?.data||event?.record||null;
-        if(!alert?.id||filtersRef.current.call_class!=='PROPERTY')return;
+        if(!alert?.id)return;
         const referenceId=String(alert.id);
+        const propertyMode=filtersRef.current.call_class==='PROPERTY';
+        if(!propertyMode){
+            // In the combined history view, enrich the matching CAD row without
+            // replacing its authoritative agency, status, assignment or timing.
+            setRows(current=>current.map(row=>String(row.original_call_id||row.id)===String(alert.callId||'')
+                ? (type==='delete'?{...row,_propertyCall:false,_propertyAlert:null,_propertyName:'',_propertyId:''}:{...row,_propertyCall:true,_propertyAlert:alert,_propertyName:alert.propertyName||row._propertyName||'',_propertyId:alert.propertyId||row._propertyId||'',_propertyLifecycle:alert.lifecycle_status||row._propertyLifecycle||''})
+                : row));
+            setLastRefresh(new Date());
+            return;
+        }
         if(type==='delete'){
             setRows(current=>current.filter(row=>String(row._referenceId||row._propertyAlert?.id||'')!==referenceId));
             setLastRefresh(new Date());
