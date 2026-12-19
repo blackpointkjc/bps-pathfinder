@@ -21,6 +21,18 @@ import { isOperationalOfficer } from '@/lib/directoryUtils';
 import { calculatePaidHours } from '@/lib/payrollCalculations';
 import { createPageUrl } from '@/utils';
 
+// Date-range membership is based only on the clock-in calendar date as shown
+// in the user's local time zone. An overnight clock-out must not pull a shift
+// into the following day's report range.
+const getClockInCalendarDate = (clockIn) => {
+  if (!clockIn) return '';
+  try {
+    return format(parseISO(String(clockIn)), 'yyyy-MM-dd');
+  } catch {
+    return '';
+  }
+};
+
 export default function ManageTimeEntries() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -134,7 +146,7 @@ export default function ManageTimeEntries() {
   });
   const allTimeEntries = hrTimeSnapshot.entries || [];
   const timeEntries = allTimeEntries.filter(entry=>{
-    const day=String(entry.clock_in||'').slice(0,10);
+    const day = getClockInCalendarDate(entry.clock_in);
     const officer=allUsers.find(person=>person.email===entry.officer_email);
     return (selectedOfficer==='all'||entry.officer_email===selectedOfficer)
       &&(!entryStart||day>=entryStart)&&(!entryEnd||day<=entryEnd)
