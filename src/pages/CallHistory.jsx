@@ -138,8 +138,13 @@ function AdminCallHistory() {
     const filtersMountedRef = useRef(false);
     useEffect(() => {
       if (!filtersMountedRef.current) { filtersMountedRef.current = true; return; }
+      // Keep the last confirmed rows visible while the new filter is loading.
+      // Clearing the table here looked like a full page refresh and caused the
+      // property history to flash empty during otherwise harmless filter changes.
       setRefreshing(true);
-      setRows([]);setNextCursor(null);
+      cursorRef.current=null;
+      pagesLoadedRef.current=0;
+      setNextCursor(null);
       void loadAll(true);
     }, [agencyFilter, statusFilter, propertyFilter]);
 
@@ -194,48 +199,87 @@ function AdminCallHistory() {
         setLastRefresh(new Date());
     };
 
+    const applyRealtimePropertyAlertEvent = event => {
+        const type=String(event?.type||'').toLowerCase();
+        const alert=event?.data||event?.record||null;
+        if(!alert?.id||filtersRef.current.call_class!=='PROPERTY')return;
+        const referenceId=String(alert.id);
+        if(type==='delete'){
+            setRows(current=>current.filter(row=>String(row._referenceId||row._propertyAlert?.id||'')!==referenceId));
+            setLastRefresh(new Date());
+            return;
+        }
+        if(!alert.callId||!alert.propertyId||alert.is_test===true||String(alert.lifecycle_status||'').toLowerCase()==='test')return;
+        const stamp=parseServerDate(alert.callTime||alert.time_received||alert.created_date)?.getTime()||0;
+        if(!stamp||stamp<Date.now()-90*86400000||stamp>Date.now()+120000)return;
+        if(fromDateRef.current&&stamp<new Date(fromDateRef.current+'T00:00:00').getTime())return;
+        if(throughDateRef.current&&stamp>new Date(throughDateRef.current+'T23:59:59.999').getTime())return;
+        const liveRow={
+            id:`property-alert:${referenceId}`,original_call_id:String(alert.callId),call_id:alert.cadNumber||'',
+            bps_reference:/^BPS-/i.test(String(alert.cadNumber||''))?alert.cadNumber:'',
+            incident:alert.callIncident||'Property alert',location:alert.callLocation||'',agency:'BPS',
+            status:alert.callStatus||alert.lifecycle_status||'Recorded',priority:alert.callPriority||'medium',
+            time_received:alert.callTime||alert.time_received||alert.created_date,description:alert.description||'',
+            _source:'property',_propertyCall:true,_propertyAlert:alert,_propertyName:alert.propertyName||'',
+            _propertyId:alert.propertyId||'',_propertyLifecycle:alert.lifecycle_status||'',
+            _referenceEntity:'PropertyAlert',_referenceId:referenceId,
+        };
+        if(filtersRef.current.agency!=='ALL'&&filtersRef.current.agency!==liveRow.agency)return;
+        if(filtersRef.current.status!=='ALL'&&filtersRef.current.status!==liveRow.status)return;
+        if(searchRef.current&&!['call_id','bps_reference','incident','location','_propertyName','description'].some(field=>String(liveRow[field]||'').toLowerCase().includes(searchRef.current.toLowerCase())))return;
+        setRows(current=>{
+            const index=current.findIndex(row=>String(row._referenceId||row._propertyAlert?.id||'')===referenceId||String(row.original_call_id||'')===String(liveRow.original_call_id));
+            if(index<0)return [liveRow,...current];
+            const next=[...current];
+            const prior=next[index];
+            next[index]={...prior,...liveRow,_propertyName:[...new Set([prior._propertyName,liveRow._propertyName].filter(Boolean))].join(' / ')};
+            return next;
+        });
+        setLastRefresh(new Date());
+    };
+
     useEffect(() => {
         init();
-        intervalRef.current = setInterval(() => {
-            if (document.visibilityState === 'visible') loadAll();
-        }, 120000);
-
         const subscriptions = [];
-        const scheduleRealtimeRefresh = (entity, delay = 900) => {
-            // Realtime tells us the underlying data changed. Clear only the CAD
-            // history caches affected by that event so reconciliation cannot return
-            // stale PropertyAlert/history data.
+        const scheduleRealtimeRefresh = (entity, delay = 1200) => {
+            // Reconcile only when an archive/link/location change cannot be
+            // represented safely by the incoming realtime payload. Routine
+            // timers and tab-focus events no longer reload the entire history.
             clearBase44ReadCacheMatching(`entity:${entity}:`);
             clearBase44ReadCacheMatching('function:getCallHistoryFeed:');
-            if (entity === 'PropertyAlert') clearBase44ReadCacheMatching('entity:PropertyAlert:');
-            if(realtimeTimerRef.current)return;
+            if(realtimeTimerRef.current)window.clearTimeout(realtimeTimerRef.current);
             realtimeTimerRef.current = window.setTimeout(() => {
                 realtimeTimerRef.current=null;
-                if (document.visibilityState === 'visible') loadAll();
-            },Math.max(delay,90000-(Date.now()-lastServerReadRef.current)));
+                if(document.visibilityState==='visible')void loadAll(true);
+            },delay);
         };
         try {
             const unsubscribe = base44.entities.DispatchCall.subscribe(event => {
-                // Paint the CAD call immediately from the realtime payload. The
-                // backend history fetch below is reconciliation only.
                 applyRealtimeDispatchEvent(event);
-                scheduleRealtimeRefresh('DispatchCall', 1500);
             });
             if (typeof unsubscribe === 'function') subscriptions.push(unsubscribe);
         } catch {}
-        for (const entity of ['CallHistory', 'PropertyAlert', 'PropertyCallLink', 'Location']) {
+        try {
+            const unsubscribe=base44.entities.PropertyAlert.subscribe(event=>{
+                applyRealtimePropertyAlertEvent(event);
+                if(String(event?.type||'').toLowerCase()==='delete')scheduleRealtimeRefresh('PropertyAlert',1500);
+            });
+            if(typeof unsubscribe==='function')subscriptions.push(unsubscribe);
+        } catch {}
+        for (const entity of ['CallHistory', 'PropertyCallLink', 'Location']) {
             try {
-                const unsubscribe = base44.entities[entity].subscribe(() => scheduleRealtimeRefresh(entity, 900));
+                const unsubscribe = base44.entities[entity].subscribe(() => scheduleRealtimeRefresh(entity));
                 if (typeof unsubscribe === 'function') subscriptions.push(unsubscribe);
             } catch {}
         }
-        const onVisible = () => { if (document.visibilityState === 'visible') loadAll(); };
-        document.addEventListener('visibilitychange', onVisible);
+        // A reconnect gets one reconciliation read; simply switching tabs does not.
+        const onOnline=()=>{if(document.visibilityState==='visible')scheduleRealtimeRefresh('reconnect',500);};
+        window.addEventListener('online',onOnline);
         return () => {
-            clearInterval(intervalRef.current);
+            window.clearInterval(intervalRef.current);
             window.clearTimeout(realtimeTimerRef.current);
             subscriptions.forEach(unsubscribe => unsubscribe());
-            document.removeEventListener('visibilitychange', onVisible);
+            window.removeEventListener('online',onOnline);
         };
     }, []);
 
