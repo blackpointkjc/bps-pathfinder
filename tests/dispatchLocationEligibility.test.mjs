@@ -50,6 +50,55 @@ propertyReset();tables.User[0].unit_number='102';tables.ActiveOfficer[0].unit_nu
 r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','Unit 102 outside the one-mile live-GPS radius is excluded');
 console.log('PASS: management units 101/102 site-group and one-mile GPS restrictions');
 
+// Full independent matrix: each management unit is tested from each of the
+// four actual clock-in sites against every destination site.
+const managementSites=[
+ {name:'Creighton',address:'10 Creighton Road',group:'north'},
+ {name:'Armstrong',address:'100 Test Street',group:'north'},
+ {name:'Oliver Crossing',address:'20 Oliver Road',group:'oliver'},
+ {name:'Chippenham',address:'30 Chippenham Road',group:'chippenham'},
+];
+for(const unit of ['101','102']){
+ for(const clockSite of managementSites){
+  for(const targetSite of managementSites){
+   propertyReset();
+   tables.User[0].unit_number=unit;
+   tables.ActiveOfficer[0].unit_number=unit;
+   tables.TimeEntry[0].location=`${clockSite.name} - ${clockSite.address}`;
+   tables.Location[0].id=targetSite.name.toLowerCase().replace(/\\s+/g,'-');
+   tables.Location[0].site_name=targetSite.name;
+   tables.Location[0].address=targetSite.address;
+   tables.PropertyAlert[0].propertyId=tables.Location[0].id;
+   r=await call();
+   const shouldBeEligible=clockSite.group===targetSite.group;
+   const assignedManagement=tables.CallAssignment.some(a=>a.call_id==='public-call'&&a.unit_id==='eligible');
+   assert.equal(assignedManagement,shouldBeEligible,
+    `Unit ${unit}: clocked in at ${clockSite.name}, call at ${targetSite.name}; expected ${shouldBeEligible?'eligible':'excluded'}`);
+  }
+ }
+}
+// A session's current_location is never a substitute for a real open TimeEntry.
+for(const unit of ['101','102']){
+ propertyReset();
+ tables.User[0].unit_number=unit;
+ tables.ActiveOfficer[0].unit_number=unit;
+ tables.ActiveOfficer[0].current_location='Armstrong - 100 Test Street';
+ tables.TimeEntry=[];
+ r=await call();
+ assert.equal(tables.CallAssignment[0].unit_id,'closer',`Unit ${unit} without an open clock-in cannot borrow session.current_location`);
+}
+// A closed or invalid punch also cannot establish the management site.
+for(const unit of ['101','102']){
+ propertyReset();
+ tables.User[0].unit_number=unit;
+ tables.ActiveOfficer[0].unit_number=unit;
+ tables.TimeEntry[0].clock_out=current;
+ tables.ActiveOfficer[0].current_location='Armstrong - 100 Test Street';
+ r=await call();
+ assert.equal(tables.CallAssignment[0].unit_id,'closer',`Unit ${unit} with a closed punch cannot borrow session.current_location`);
+}
+console.log('PASS: 32 management site matrix cases plus no-clock-in and closed-clock-in fallback rejection');
+
 propertyReset();
 tables.CallAssignment=[{id:'interrupted',call_id:'public-call',unit_id:'eligible',role:'primary',status:'pending',description:'Automatically assigned from verified property alert alert-property'}];
 r=await call();
