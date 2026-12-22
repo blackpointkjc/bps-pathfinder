@@ -55,6 +55,14 @@ function managementSiteGroup(value:any){
  if(/chippenham/.test(text))return 'chippenham';
  return '';
 }
+function resolveManagementClockInGroup(entry:any){
+ if(!entry?.clock_in||entry.clock_out||entry.archived===true)return '';
+ const at=Date.parse(entry.clock_in);
+ if(!Number.isFinite(at)||at>Date.now())return '';
+ // Management assignment geography must come from the actual open TimeEntry.
+ // Never infer the clock-in site from a CAD/GPS session's reported location.
+ return managementSiteGroup([entry.location,entry.location_name,entry.site_name,entry.location_id,entry.site_id,entry.property_id].filter(Boolean).join(' '));
+}
 
 // TimeClock stores "Site name - address"; use exact ID/name/address or the
 // exact site-name portion, not a substring or a division-wide match.
@@ -307,7 +315,7 @@ Deno.serve(async (req) => {
       const onSiteClockIn=clockedAtProperty(openEntry,property);
       const unitNumber=String(session?.unit_number||officer.unit_number||'').trim().replace(/^unit\s*/i,'');
       const isManagementUnit=['101','102'].includes(unitNumber);
-      const managementClockInGroup=managementSiteGroup(openEntry?.location||session?.current_location);
+      const managementClockInGroup=resolveManagementClockInGroup(openEntry);
       const propertySiteGroup=managementSiteGroup(property.site_name||property.address);
       const sessionAt = new Date(session?.last_update || session?.updated_date || session?.created_date || 0).getTime();
       const liveSessionFresh = Boolean(session && session.session_active !== false
