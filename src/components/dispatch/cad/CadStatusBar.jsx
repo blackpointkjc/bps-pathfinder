@@ -36,7 +36,6 @@ export default function CadStatusBar({
     { key: 'active', label: 'Active', value: telemetry.active, tone: 'normal', target: { tool: 'command', params: { cad_focus: 'all' } } },
     { key: 'unassigned', label: 'Property unassigned', value: calls.filter(call => needsPropertyAssignment(call, propertyIds)).length, tone: 'warning' },
     { key: 'urgent', label: 'P1 / P2', value: telemetry.urgent, tone: 'danger', target: { tool: 'command', params: { cad_focus: 'urgent' } } },
-    { key: 'overdue', label: 'Over SLA', value: telemetry.overdue, tone: telemetry.overdue ? 'danger' : 'normal', target: { tool: 'command', params: { cad_focus: 'overdue' } } },
     { key: 'onDuty', label: 'On duty', value: lastRosterVerifiedAt ? telemetry.onDuty : '—', tone: 'normal', target: { tool: 'units' } },
     { key: 'available', label: 'Available', description: 'Available duty status. Auto-dispatch also checks live presence, location and site eligibility.', value: lastRosterVerifiedAt ? telemetry.available : '—', tone: 'ready', target: { tool: 'units', params: { cad_status: 'Available' } } },
     { key: 'distress', label: 'Distress', value: lastRosterVerifiedAt ? telemetry.distress : '—', tone: telemetry.distress ? 'danger' : 'normal', target: { tool: 'units', params: { cad_status: 'Distress' } } },
