@@ -33,7 +33,7 @@ export default function CadIncidentMonitor({ calls = [], loading = false, onOpen
         </button>
       </div>
       <div className="cad-monitor-track">
-        {rows.map(({ call, level, pending: awaiting }) => (
+        {rows.map(({ call, pending: awaiting }) => (
           <div key={call.id} className="cad-monitor-entry"><button
             type="button"
             className="cad-monitor-chip"
