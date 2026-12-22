@@ -49,7 +49,7 @@ export default function CadOperations({ calls, units, propertyIds, loading, prop
               setSelectedId(call.id);
               setPanel('map');
             }}>
-              <span className="cad-operations-priority">{CAD_SLA[priority].code}</span>
+              <span className="cad-operations-priority">{String(priority).toUpperCase()}</span>
               <span><b>{call.incident || 'Call for service'}</b><small>{call.location || 'Location pending'}</small>
                 <small>{cadReferenceValue(call)} · {isOpenIncident(call) ? call.status || 'Reported' : 'Closed'}{unitCount ? ' · ' + unitCount + (unitCount === 1 ? ' unit' : ' units') : ''}</small></span>
             </button>
