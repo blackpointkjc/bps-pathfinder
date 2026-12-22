@@ -57,8 +57,6 @@
 .cad-resource-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:4px;flex:1 1 0;min-height:0}
 .cad-resource-call{display:flex;flex-direction:column;gap:2px;width:100%;padding:8px 10px;border:0;border-bottom:1px solid #2c3d4f;border-left:3px solid #3d5468;border-radius:0;background:#111a24;text-align:left;color:#dde9f3}
 .cad-resource-call:hover{background:#1c2f42}
-.cad-resource-call[data-state=watch]{border-left-color:#e0a94a}
-.cad-resource-call[data-state=overdue]{border-left-color:#ef6b6b;background:#221518}
 .cad-resource-call>div{display:flex;align-items:center;gap:8px;font:11px ui-monospace,Consolas,monospace;color:#a9bfd1}
 .cad-resource-call b{color:#c7e8f7}
 .cad-resource-call time{margin-left:auto;color:#e7c98c;font-variant-numeric:tabular-nums}
