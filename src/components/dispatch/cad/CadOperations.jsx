@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { ArrowUpRight, List, Map as MapIcon, Users } from 'lucide-react';
-import { CAD_SLA, cadPriority, cadReferenceValue } from '@/lib/cadOperationalStatus';
+import { cadPriority, cadReferenceValue } from '@/lib/cadOperationalStatus';
 import { assignedCadUnitIds, isOpenIncident, isVerifiedPropertyCall, recentPropertyRows } from '@/lib/cadWorkspaceModel';
 import { signedInCommandUnits, unitDutyLabel, unitPresence } from '@/lib/cadUnitPresentation';
 
