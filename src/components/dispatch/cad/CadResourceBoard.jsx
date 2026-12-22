@@ -33,7 +33,6 @@ export default function CadResourceBoard({
 }) {
   const [status, setStatus] = useState(initialStatus || 'All');
   const [query, setQuery] = useState(initialUnitSearch || '');
-  const [now] = useState(() => Date.now());
   const [selectedId,setSelectedId]=useState(null);
   const [platoon,setPlatoon]=useState('All');
 
