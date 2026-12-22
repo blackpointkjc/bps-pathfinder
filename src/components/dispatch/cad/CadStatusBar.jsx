@@ -7,8 +7,8 @@ import './cad-command.css';
 /**
  * CommandCentral-style persistent status bar. Feed health and resource counts
  * stay on screen across every CAD workstation, so a dispatcher can see active,
- * unassigned, priority and unit availability at a glance without SLA indicators.
- * workload. Connection monitoring is explicit: a delayed roster or an aging
+ * unassigned, priority and unit availability at a glance. Connection monitoring
+ * is explicit: a delayed roster or an aging
  * feed is named here instead of silently showing old data.
  */
 export default function CadStatusBar({
