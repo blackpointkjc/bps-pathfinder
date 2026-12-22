@@ -1,9 +1,10 @@
 export const AWAY_IDLE_MS=6*60*1000;
 export const ON_SCENE_IDLE_MS=2*60*1000;
-// Lock applies to every operational duty status except an explicit Active state.
+// Only these statuses may trigger the officer lock screen.
+// Available, Dispatch/Dispatched, Enroute, and Active must never lock.
 export function isAwayStatus(status){
  const normalized=String(status||'').trim().toLowerCase().replace(/[_-]+/g,' ');
- return Boolean(normalized)&&normalized!=='active';
+ return ['busy','out of service','on scene'].includes(normalized);
 }
 export function awayIdleLimit(status){
  return String(status||'').trim().toLowerCase().replace(/[_-]+/g,' ')==='on scene'
