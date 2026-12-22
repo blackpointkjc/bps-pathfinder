@@ -48,7 +48,7 @@ propertyReset();tables.User[0].unit_number='101';tables.ActiveOfficer[0].unit_nu
 r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','Unit 101 clocked in at Armstrong cannot receive a Chippenham alert');
 propertyReset();tables.User[0].unit_number='102';tables.ActiveOfficer[0].unit_number='102';tables.ActiveOfficer[0].latitude=37.56;
 r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','Unit 102 outside the one-mile live-GPS radius is excluded');
-propertyReset();tables.User[0].unit_number='101';tables.ActiveOfficer[0].unit_number='101';tables.ActiveOfficer[0].latitude=37.53;
+propertyReset();tables.User[0].unit_number='101';tables.ActiveOfficer[0].unit_number='101';tables.ActiveOfficer[0].latitude=37.53;tables.TimeEntry[0].clock_in_latitude=37.55;
 r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','Unit 101 must remain within one mile of the actual clock-in GPS position, not just the call');
 propertyReset();tables.User[0].unit_number='102';tables.ActiveOfficer[0].unit_number='102';delete tables.TimeEntry[0].clock_in_latitude;delete tables.TimeEntry[0].clock_in_longitude;
 r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','Unit 102 with no GPS captured at clock-in is excluded');
