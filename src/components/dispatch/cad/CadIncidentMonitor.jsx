@@ -17,7 +17,6 @@ export default function CadIncidentMonitor({ calls = [], loading = false, onOpen
   const missing=selectedIds.filter(id=>!rows.some(row=>String(row.call.id)===id));
 
   const pending = rows.filter(row => row.pending).length;
-  const overdue = rows.filter(row => row.level.state === 'overdue').length;
 
   return (
     <section className="cad-monitor" aria-label="Incident monitor">
