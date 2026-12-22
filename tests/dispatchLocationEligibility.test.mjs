@@ -64,6 +64,7 @@ for(const unit of ['101','102']){
    propertyReset();
    tables.User[0].unit_number=unit;
    tables.ActiveOfficer[0].unit_number=unit;
+   tables.ActiveOfficer.find(o=>o.officer_email==='closer@example.test').latitude=37.56;
    tables.TimeEntry[0].location=`${clockSite.name} - ${clockSite.address}`;
    tables.Location[0].id=targetSite.name.toLowerCase().replace(/\\s+/g,'-');
    tables.Location[0].site_name=targetSite.name;
@@ -73,7 +74,7 @@ for(const unit of ['101','102']){
    const shouldBeEligible=clockSite.group===targetSite.group;
    const assignedManagement=tables.CallAssignment.some(a=>a.call_id==='public-call'&&a.unit_id==='eligible');
    assert.equal(assignedManagement,shouldBeEligible,
-    `Unit ${unit}: clocked in at ${clockSite.name}, call at ${targetSite.name}; expected ${shouldBeEligible?'eligible':'excluded'}; response=${JSON.stringify(r)}; assignments=${JSON.stringify(tables.CallAssignment)}`);
+    `Unit ${unit}: clocked in at ${clockSite.name}, call at ${targetSite.name}; expected ${shouldBeEligible?'eligible':'excluded'}`);
   }
  }
 }
