@@ -6,7 +6,7 @@ import {getLiveLocation,subscribeLiveLocation} from '@/lib/liveLocationService';
 import {isOperationalOfficer} from '@/lib/directoryUtils';
 export default function OfficerAwayMode({user,alertActive=false}){
  const enabled=isOperationalOfficer(user);
- const currentGps=()=>awayGpsActivity(getLiveLocation(AWAY_IDLE_MS),Date.now());
+ const currentGps=()=>awayGpsActivity(getLiveLocation(AWAY_IDLE_MS),Date.now(),user?.status);
  const [navigationActive,setNavigationActive]=useState(false);
  useEffect(()=>{const sync=()=>setNavigationActive(!!document.querySelector('[data-driving="true"]'));sync();const observer=new MutationObserver(sync);observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-driving']});return()=>observer.disconnect();},[]);
  const [state,setState]=useState(()=>awayTransition({},user?.status,Date.now(),currentGps()));
@@ -18,13 +18,13 @@ export default function OfficerAwayMode({user,alertActive=false}){
  useEffect(()=>{
    if(!enabled)return;
    const accept=fix=>{
-     const at=awayGpsActivity(fix);
+     const at=awayGpsActivity(fix,Date.now(),user?.status);
      if(!at||at<=lastGps.current)return;
      lastGps.current=at;
      setState(s=>s.locked?{...s,locked:false}:s);
    };
    return subscribeLiveLocation(accept);
- },[enabled,user?.id]);
+ },[enabled,user?.id,user?.status]);
  useEffect(()=>{
    if(!enabled||!state.eligible||state.locked||navigationActive||alertActive)return;
    last.current=Date.now();
@@ -34,7 +34,7 @@ export default function OfficerAwayMode({user,alertActive=false}){
    const check=()=>{
      const now=Date.now();
      lastGps.current=Math.max(lastGps.current,currentGps());
-     if(awayIdleExpired(last.current,lastGps.current,now))setState(s=>s.eligible&&!s.locked?{...s,locked:true}:s);
+     if(awayIdleExpired(last.current,lastGps.current,now,state.status))setState(s=>s.eligible&&!s.locked?{...s,locked:true}:s);
    };
    const timer=setInterval(check,1000);
    document.addEventListener('visibilitychange',check);
