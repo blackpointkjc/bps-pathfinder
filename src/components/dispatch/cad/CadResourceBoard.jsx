@@ -38,9 +38,7 @@ export default function CadResourceBoard({
 
   const backlog = useMemo(() => calls
     .filter(cadNeedsDispatch)
-    .map(call => ({ call, level: cadServiceLevel(call, now) }))
-    .sort((a, b) => Number(b.level.state === 'overdue') - Number(a.level.state === 'overdue')
-      || (b.level.minutes ?? 0) - (a.level.minutes ?? 0)), [calls, now]);
+    .sort((a, b) => ['critical','high','medium','low'].indexOf(cadPriority(a)) - ['critical','high','medium','low'].indexOf(cadPriority(b))), [calls]);
 
   const statuses = useMemo(
     () => ['All', ...new Set(units.map(unit => String(unit.status || 'Unknown')))],
