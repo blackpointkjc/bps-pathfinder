@@ -7,7 +7,6 @@ const COUNTERS = [
   { key: 'active', label: 'Active', tone: 'normal' },
   { key: 'unassigned', label: 'Unassigned', tone: 'warn' },
   { key: 'urgent', label: 'P1 / P2', tone: 'danger' },
-  { key: 'overdue', label: 'Over SLA', tone: 'danger' },
 ];
 
 /**
