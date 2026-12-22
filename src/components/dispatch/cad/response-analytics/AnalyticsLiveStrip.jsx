@@ -64,10 +64,7 @@ export default function AnalyticsLiveStrip({ calls = [], monitorIds = [], onOpen
                     <span className="ra-live-chip-ref">{cadReferenceValue(call)}</span>
                     <strong>{call.incident || 'Incident'}</strong>
                     <small>{call.location || 'Location pending'}</small>
-                    <span className="ra-live-chip-meta">
-                      <em>{cadAgeLabel(level.minutes)}</em>
-                      <i>{level.code}</i>
-                    </span>
+
                   </button>
                   {onTogglePin && (
                     <button
