@@ -59,7 +59,7 @@ export default function AnalyticsLiveStrip({ calls = [], monitorIds = [], onOpen
           {monitored.length ? (
             <ul className="ra-live-drawer">
               {monitored.map(call => (
-                <li key={call.id} className="ra-live-chip" data-state={level.state}>
+                <li key={call.id} className="ra-live-chip">
                   <button type="button" className="ra-live-chip-open" onClick={() => onOpenCall?.(call)}>
                     <span className="ra-live-chip-ref">{cadReferenceValue(call)}</span>
                     <strong>{call.incident || 'Incident'}</strong>
