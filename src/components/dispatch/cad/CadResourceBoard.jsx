@@ -83,7 +83,7 @@ export default function CadResourceBoard({
           <div className="cad-terminal-scroll">
             {backlog.map(call => (
               <button key={call.id} type="button" className="cad-resource-call" data-priority={cadPriority(call)} onClick={() => onOpenCall?.(call)}>
-                <div><b>{cadReferenceValue(call)}</b><span>{level.code}</span><time>{cadAgeLabel(level.minutes)}</time></div>
+                <div><b>{cadReferenceValue(call)}</b><span>{String(cadPriority(call)).toUpperCase()}</span><time>{call.status || 'Unassigned'}</time></div>
                 <strong>{call.incident || 'Incident'}</strong>
                 <small>{call.location || 'Location pending'}{call.agency ? ` · ${call.agency}` : ''}</small>
                 <em>Assign unit <ArrowRight size={13} /></em>
