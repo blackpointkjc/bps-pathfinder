@@ -127,7 +127,8 @@ function propertyMatch(call, location) {
 }
 
 const PROPERTY_WINDOW_MS=12*60*60*1000;
-// Degraded read-only recovery: actual persisted alerts, never inferred clearance or assignment.
+// Degraded recovery enriches persisted alerts from their exact CAD IDs.
+// It never invents a status or assignment when the source record cannot be read.
 async function propertyAlertSnapshot(db:any,now=Date.now()){
  const rows=new Map<string,any>();
  const range={$gte:new Date(now-PROPERTY_WINDOW_MS-60000).toISOString().slice(0,19),$lte:new Date(now+60000).toISOString().slice(0,19)};
@@ -138,13 +139,64 @@ async function propertyAlertSnapshot(db:any,now=Date.now()){
    if(!a.callId||!a.propertyId||a.propertyId==='public-helpme'||a.is_test===true||lower(a.lifecycle_status)==='test')continue;
    const raw=String(a.callTime||'').trim();const at=Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)?raw:raw+'Z');
    if(!Number.isFinite(at)||at<now-PROPERTY_WINDOW_MS||at>now)continue;
-   const id=String(a.callId), prior=rows.get(id);
+   const id=String(a.callId),prior=rows.get(id);
    if(prior){prior.property_names=[...new Set([...prior.property_names,a.propertyName].filter(Boolean))];continue;}
-   rows.set(id,{id,incident:a.callIncident||'Call for service',location:a.callLocation||'',call_id:cadRef(a),time_received:new Date(at).toISOString(),priority:a.callPriority||'medium',status:'Status unavailable',property_names:[a.propertyName].filter(Boolean),property_log:true,property_read_only:true,property_record_available:false,assigned_units:[],property_assignments:[]});
+   rows.set(id,{id,incident:a.callIncident||'Call for service',location:a.callLocation||'',call_id:cadRef(a),time_received:new Date(at).toISOString(),priority:a.callPriority||'medium',status:'Record unavailable',property_names:[a.propertyName].filter(Boolean),property_log:true,property_read_only:true,property_record_available:false,assigned_units:[],property_assignments:[]});
   }
-  if(page.length<200)return [...rows.values()].sort((a,b)=>Date.parse(b.time_received)-Date.parse(a.time_received));
+  if(page.length<200)break;
  }
- throw Error('Property alert snapshot exceeded retrieval limit');
+ if(!rows.size)return [];
+ const ids=[...rows.keys()];
+ const safeBatch=async(entity:any,field:string)=>{
+  try{const result=await entity.filter({[field]:{$in:ids}},'-created_date',500);return Array.isArray(result)?result:[];}
+  catch(error){console.warn('Property alert enrichment unavailable for '+field,error);return [];}
+ };
+ const [liveRows,archiveRows,assignmentRows]=await Promise.all([
+  safeBatch(db.DispatchCall,'id'),
+  safeBatch(db.CallHistory,'original_call_id'),
+  safeBatch(db.CallAssignment,'call_id')
+ ]);
+ const liveById=new Map(liveRows.map((c:any)=>[String(c.id),c]));
+ const archiveById=new Map(archiveRows.map((c:any)=>[String(c.original_call_id||c.id),c]));
+ const relevantAssignments=assignmentRows.filter((a:any)=>rows.has(String(a.call_id)));
+ const unitIds=[...new Set(relevantAssignments.map((a:any)=>String(a.unit_id||'')).filter(Boolean))];
+ let units:any[]=[];
+ if(unitIds.length)try{units=await db.Unit.filter({id:{$in:unitIds}},'-last_update_at',500);}catch(error){console.warn('Property alert unit lookup unavailable',error);}
+ const userIds=[...new Set(units.map((u:any)=>String(u.user_id||'')).filter(Boolean))];
+ let people:any[]=[];
+ if(userIds.length)try{people=await db.User.filter({id:{$in:userIds}},'-updated_date',500);}catch(error){console.warn('Property alert officer lookup unavailable',error);}
+ const unitById=new Map(units.map((u:any)=>[String(u.id),u]));
+ const personById=new Map(people.map((p:any)=>[String(p.id),p]));
+ for(const [id,row] of rows){
+  const call=liveById.get(id)||archiveById.get(id);
+  if(call){
+   const status=String(call.status||'').trim();
+   const closed=Boolean(call.manual_dismissed||call.time_cleared||call.time_closed||terminalPropertyStatus(status));
+   row.incident=call.incident||row.incident;
+   row.location=call.location||row.location;
+   row.call_id=cadRef(call)||row.call_id;
+   row.status=status||((call.time_cleared||call.time_closed||call.manual_dismissed)?'Closed':'Record status not recorded');
+   row.property_closed=closed;
+   row.property_read_only=closed||!liveById.has(id);
+   row.property_record_available=true;
+   row.time_cleared=call.time_cleared||call.time_closed||null;
+  }
+  const byOfficer=new Map<string,any>();
+  for(const assignment of relevantAssignments.filter((a:any)=>String(a.call_id)===id)){
+   if(!assignment.unit_id)continue;
+   const unit=unitById.get(String(assignment.unit_id));
+   const person=personById.get(String(unit?.user_id||''));
+   const key=String(person?.id||assignment.unit_id);
+   const active=!row.property_closed&&!assignment.cleared_at&&!terminalPropertyStatus(assignment.status);
+   const label=[unit?.unit_number?'Unit '+unit.unit_number:'',person?.rank,person?.last_name||person?.full_name].filter(Boolean).join(' ')||unit?.label||'Assigned officer';
+   const existing=byOfficer.get(key);
+   if(!existing||active&&!existing.active)byOfficer.set(key,{unit_id:key,label,role:assignment.role||'',status:assignment.status||'Attached',active,assigned_at:assignment.assigned_at||null,cleared_at:assignment.cleared_at||null});
+  }
+  row.property_assignments=[...byOfficer.values()];
+  row.assigned_units=row.property_assignments.filter((a:any)=>a.active).map((a:any)=>a.unit_id);
+  row.property_names=[...new Set(row.property_names)];
+ }
+ return [...rows.values()].sort((a,b)=>Date.parse(b.time_received)-Date.parse(a.time_received));
 }
 const propertyHistoryCache=new Map<string,{at:number,rows:any[],pending?:Promise<any[]>}>();
 const terminalPropertyStatus=(status:any)=>['cleared','cancelled','canceled','closed','completed','resolved'].includes(lower(status));
