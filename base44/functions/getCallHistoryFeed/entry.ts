@@ -334,7 +334,7 @@ Deno.serve(async (req) => {
           let rows:any[]=[];
           try{rows=await propertyAlertSnapshot(base44.asServiceRole.entities);}
           catch(snapshotError){console.warn('Property alert snapshot failed',snapshotError);return Response.json({error:'Property incident log unavailable'},{status:503});}
-          return Response.json({success:true,calls:rows,window_hours:12,fetched_at:new Date().toISOString(),warning:'Property alerts loaded; live status and assignments temporarily unavailable'});
+          return Response.json({success:true,calls:rows,window_hours:12,fetched_at:new Date().toISOString(),warning:'Property alerts recovered from saved records; any unavailable status is marked per call'});
         }return Response.json({success:true,calls:entry.rows,window_hours:12,fetched_at:new Date(entry.at).toISOString(),warning:'Historical property log delayed; showing last confirmed records'});}
       }
       return Response.json({success:true,calls:entry.rows,window_hours:12,fetched_at:new Date(entry.at).toISOString()});}
