@@ -44,7 +44,7 @@ console.log('PASS: same-site rotation and availability preference');
 // Management Units 101/102 are restricted to their site group and one-mile live-GPS radius.
 propertyReset();tables.User[0].unit_number='101';tables.ActiveOfficer[0].unit_number='101';
 r=await call();assert.equal(tables.CallAssignment[0].unit_id,'eligible','Unit 101 can receive an Armstrong alert while clocked in at Armstrong and within one mile');
-propertyReset();tables.User[0].unit_number='101';tables.ActiveOfficer[0].unit_number='101';tables.Location[0].site_name='Chippenham';tables.Location[0].address='200 Chippenham Road';tables.PropertyAlert[0].propertyId='chippenham';tables.TimeEntry[0].location='Armstrong - 100 Test Street';
+propertyReset();tables.User[0].unit_number='101';tables.ActiveOfficer[0].unit_number='101';tables.Location[0].id='chippenham';tables.Location[0].site_name='Chippenham';tables.Location[0].address='200 Chippenham Road';tables.PropertyAlert[0].propertyId='chippenham';tables.TimeEntry[0].location='Armstrong - 100 Test Street';
 r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','Unit 101 clocked in at Armstrong cannot receive a Chippenham alert');
 propertyReset();tables.User[0].unit_number='102';tables.ActiveOfficer[0].unit_number='102';tables.ActiveOfficer[0].latitude=37.56;
 r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','Unit 102 outside the one-mile live-GPS radius is excluded');
