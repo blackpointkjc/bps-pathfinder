@@ -46,7 +46,6 @@
 .ra-live-drawer { display: flex; gap: 8px; padding: 0 12px 9px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 .ra-live-chip { position: relative; flex: 0 0 auto; display: flex; align-items: flex-start; min-width: 200px; max-width: 260px; border: 1px solid #2c3d4f; border-left: 3px solid #3d5468; border-radius: 5px; background: #0f1c29; }
 .ra-live-chip[data-state="watch"] { border-left-color: #e0a94a; }
-.ra-live-chip[data-state="overdue"] { border-left-color: #ef6b6b; }
 .ra-live-chip-open { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; padding: 7px 8px; border: 0; background: transparent; text-align: left; color: #dbe7f1; }
 .ra-live-chip-open:hover { background: #16283a; }
 .ra-live-chip-ref { font-size: 11px; color: #a9d4ec; }
