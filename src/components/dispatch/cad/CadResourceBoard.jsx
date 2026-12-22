@@ -81,7 +81,7 @@ export default function CadResourceBoard({
             <span>Oldest first</span>
           </div>
           <div className="cad-terminal-scroll">
-            {backlog.map(({ call, level }) => (
+            {backlog.map(call => (
               <button key={call.id} type="button" className="cad-resource-call" data-state={level.state} onClick={() => onOpenCall?.(call)}>
                 <div><b>{cadReferenceValue(call)}</b><span>{level.code}</span><time>{cadAgeLabel(level.minutes)}</time></div>
                 <strong>{call.incident || 'Incident'}</strong>
