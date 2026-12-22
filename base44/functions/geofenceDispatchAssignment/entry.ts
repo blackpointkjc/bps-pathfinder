@@ -48,6 +48,14 @@ async function withRetry<T>(operation: () => Promise<T>, attempts = 3): Promise<
   throw lastError;
 }
 
+function managementSiteGroup(value:any){
+ const text=String(value||'').trim().toLowerCase();
+ if(/creighton|armstrong/.test(text))return 'north';
+ if(/oliver crossing|oliver/.test(text))return 'oliver';
+ if(/chippenham/.test(text))return 'chippenham';
+ return '';
+}
+
 // TimeClock stores "Site name - address"; use exact ID/name/address or the
 // exact site-name portion, not a substring or a division-wide match.
 function clockedAtProperty(entry:any,property:any){
@@ -297,6 +305,10 @@ Deno.serve(async (req) => {
       const session = activeByEmail.get(email);
       const openEntry = openEntryByEmail.get(email);
       const onSiteClockIn=clockedAtProperty(openEntry,property);
+      const unitNumber=String(session?.unit_number||officer.unit_number||'').trim();
+      const isManagementUnit=['101','102'].includes(unitNumber);
+      const managementClockInGroup=managementSiteGroup(openEntry?.location||session?.current_location);
+      const propertySiteGroup=managementSiteGroup(property.site_name||property.address);
       const sessionAt = new Date(session?.last_update || session?.updated_date || session?.created_date || 0).getTime();
       const liveSessionFresh = Boolean(session && session.session_active !== false
         && Number.isFinite(sessionAt) && sessionAt >= heartbeatCutoff);
@@ -347,6 +359,13 @@ Deno.serve(async (req) => {
 
       const distance = reliableGps ? distanceMiles(hasCoordinates(call.latitude, call.longitude) ? Number(call.latitude) : propertyLat, hasCoordinates(call.latitude, call.longitude) ? Number(call.longitude) : propertyLon, lat, lon) : Number.POSITIVE_INFINITY;
       const distanceMeters = Number.isFinite(distance) ? distance * 1609.344 : Number.POSITIVE_INFINITY;
+      if(isManagementUnit){
+        if(!managementClockInGroup)reasons.push('Management unit must be clocked in at an approved management property');
+        const allowedSitePair=(managementClockInGroup==='north'&&propertySiteGroup==='north')||(managementClockInGroup===propertySiteGroup&&['oliver','chippenham'].includes(managementClockInGroup));
+        if(managementClockInGroup&&!allowedSitePair)reasons.push('Management unit is restricted to its assigned property area');
+        if(!reliableGps)reasons.push('Management unit requires a fresh live GPS position');
+        else if(!Number.isFinite(distance)||distance>1)reasons.push('Management unit is more than one mile from this call');
+      }
       // An open clock-in for the exact affected site takes precedence over distance.
       // Other eligible officers remain backups, or primary if no site officer is eligible.
 
