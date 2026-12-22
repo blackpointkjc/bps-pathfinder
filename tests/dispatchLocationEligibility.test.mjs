@@ -25,7 +25,7 @@ function propertyReset(){
  reset();tables.DispatchCall[0].source='richmond';
  tables.Location=[{id:'armstrong',site_name:'Armstrong',address:'100 Test Street',latitude:37.54,longitude:-77.43,active:true,auto_dispatch_enabled:true,auto_dispatch_mode:'live',auto_dispatch_live_approved_at:current,auto_dispatch_live_approved_by:'admin'}];
  tables.PropertyAlert=[{id:'alert-property',callId:'public-call',propertyId:'armstrong',lifecycle_status:'active'}];
- tables.TimeEntry[0].location='Armstrong - 100 Test Street';
+ tables.TimeEntry[0].location='Armstrong - 100 Test Street';tables.TimeEntry[0].clock_in_latitude=37.541;tables.TimeEntry[0].clock_in_longitude=-77.43;
  tables.User.push({id:'closer',email:'closer@example.test',rank:'Officer',additional_roles:['officer'],status:'Available'});
  tables.ActiveOfficer.push({...tables.ActiveOfficer[0],id:'closer-live',officer_email:'closer@example.test',latitude:37.54001});
  tables.TimeEntry.push({officer_email:'closer@example.test',clock_in:clockIn,location:'Armstrong Annex - 200 Test Street'});
@@ -48,6 +48,10 @@ propertyReset();tables.User[0].unit_number='101';tables.ActiveOfficer[0].unit_nu
 r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','Unit 101 clocked in at Armstrong cannot receive a Chippenham alert');
 propertyReset();tables.User[0].unit_number='102';tables.ActiveOfficer[0].unit_number='102';tables.ActiveOfficer[0].latitude=37.56;
 r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','Unit 102 outside the one-mile live-GPS radius is excluded');
+propertyReset();tables.User[0].unit_number='101';tables.ActiveOfficer[0].unit_number='101';tables.ActiveOfficer[0].latitude=37.53;
+r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','Unit 101 must remain within one mile of the actual clock-in GPS position, not just the call');
+propertyReset();tables.User[0].unit_number='102';tables.ActiveOfficer[0].unit_number='102';delete tables.TimeEntry[0].clock_in_latitude;delete tables.TimeEntry[0].clock_in_longitude;
+r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','Unit 102 with no GPS captured at clock-in is excluded');
 console.log('PASS: management units 101/102 site-group and one-mile GPS restrictions');
 
 // Full independent matrix: each management unit is tested from each of the
