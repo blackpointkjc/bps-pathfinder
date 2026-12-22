@@ -372,7 +372,18 @@ Deno.serve(async (req) => {
         const allowedSitePair=(managementClockInGroup==='north'&&propertySiteGroup==='north')||(managementClockInGroup===propertySiteGroup&&['oliver','chippenham'].includes(managementClockInGroup));
         if(managementClockInGroup&&!allowedSitePair)reasons.push('Management unit is restricted to its assigned property area');
         if(!reliableGps)reasons.push('Management unit requires a fresh live GPS position');
-        else if(!Number.isFinite(distance)||distance>1)reasons.push('Management unit is more than one mile from this call');
+        else {
+          if(!Number.isFinite(distance)||distance>1)reasons.push('Management unit is more than one mile from this call');
+          const clockInLat=Number(openEntry?.clock_in_latitude);
+          const clockInLon=Number(openEntry?.clock_in_longitude);
+          if(!hasCoordinates(openEntry?.clock_in_latitude,openEntry?.clock_in_longitude)) {
+            reasons.push('Management unit clock-in has no verified GPS coordinates');
+          } else {
+            const distanceFromClockInSite=distanceMiles(clockInLat,clockInLon,lat,lon);
+            if(!Number.isFinite(distanceFromClockInSite)||distanceFromClockInSite>1)
+              reasons.push('Live GPS is more than one mile from the management unit clock-in site');
+          }
+        }
       }
       // An open clock-in for the exact affected site takes precedence over distance.
       // Other eligible officers remain backups, or primary if no site officer is eligible.
