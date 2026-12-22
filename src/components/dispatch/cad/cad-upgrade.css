@@ -16,8 +16,6 @@
 .cad-monitor-track{display:flex;gap:1px;overflow-x:auto;padding:0 0 1px;scrollbar-width:thin;overscroll-behavior-x:contain}
 .cad-monitor-chip{display:flex;flex-direction:column;gap:2px;flex:0 0 auto;min-width:172px;max-width:238px;padding:6px 9px;border:0;border-left:3px solid #3d5468;border-radius:0;background:#111d2a;text-align:left;color:#dde9f3}
 .cad-monitor-chip:hover{background:#1c2f42}
-.cad-monitor-chip[data-state=watch]{border-left-color:#e0a94a}
-.cad-monitor-chip[data-state=overdue]{border-left-color:#ef6b6b;background:#221518}
 .cad-monitor-chip[data-pending=true]{border-left-color:#5aa9d6}
 .cad-monitor-ref{font:11px ui-monospace,Consolas,monospace;color:#a9d4ec;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cad-monitor-chip strong{font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
