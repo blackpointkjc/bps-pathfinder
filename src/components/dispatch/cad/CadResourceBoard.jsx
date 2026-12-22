@@ -17,9 +17,8 @@ const STATUS_TONE = {
 
 /**
  * CommandCentral-style resource workstation: the assignment backlog beside the
- * live unit roster. Unassigned incidents are ordered by service level so the
- * call closest to breaching its clock is always at the top, and one click hands
- * it to the command board for assignment.
+ * live unit roster. Unassigned incidents are ordered by operational priority,
+ * and one click hands the incident to the command board for assignment.
  */
 export default function CadResourceBoard({
   calls = [],
