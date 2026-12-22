@@ -45,8 +45,6 @@ export default function CadIncidentMonitor({ calls = [], loading = false, onOpen
             <strong>{call.incident || 'Incident'}</strong>
             <small>{call.location || 'Location pending'}</small>
             <span className="cad-monitor-meta">
-              <em data-tone={level.priority}>{level.code}</em>
-              <time>{cadAgeLabel(level.minutes)}</time>
               <i>{awaiting ? 'Pending' : 'Active'}</i>
               {isFieldCall(call) && <i data-field="true">Field</i>}
             </span>
