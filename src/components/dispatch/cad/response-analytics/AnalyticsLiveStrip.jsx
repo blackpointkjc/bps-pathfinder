@@ -26,8 +26,8 @@ export default function AnalyticsLiveStrip({ calls = [], monitorIds = [], onOpen
 
   const telemetry = useMemo(() => cadTelemetry(calls, [], now), [calls, now]);
   const monitored = useMemo(
-    () => monitoredIncidents(calls, monitorIds).map(call => ({ call, level: cadServiceLevel(call, now) })),
-    [calls, monitorIds, now],
+    () => monitoredIncidents(calls, monitorIds),
+    [calls, monitorIds],
   );
 
   return (
