@@ -1,11 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, RadioTower, Users, RefreshCw } from 'lucide-react';
-import {
-  cadAgeLabel,
-  cadNeedsDispatch,
-  cadReferenceValue,
-  cadServiceLevel,
-} from '@/lib/cadOperationalStatus';
+import { cadNeedsDispatch, cadReferenceValue, cadPriority } from '@/lib/cadOperationalStatus';
 import {dutyRows} from '../UnitDutyBoard';
 import {formatEasternDateTime} from '@/lib/easternTime';
 import './cad-command.css';
