@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ChevronUp, RadioTower, X } from 'lucide-react';
 import { cadReferenceValue } from '@/lib/cadOperationalStatus';
 import './cad-upgrade.css';
