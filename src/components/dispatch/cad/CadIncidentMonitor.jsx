@@ -13,14 +13,7 @@ const isFieldCall = call => FIELD_SOURCE.test(String(call?.source || call?.sourc
  * CommandCentral-style incident monitor. Only incidents explicitly pinned by the current user are displayed.
  */
 export default function CadIncidentMonitor({ calls = [], loading = false, onOpen, onCollapse, selectedIds=[], onTogglePin,propertyIds=new Set() }) {
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const rows = useMemo(()=>monitoredIncidents(calls,selectedIds).map(call=>({call,level:cadServiceLevel(call,now),pending:needsPropertyAssignment(call,propertyIds)})),[calls,selectedIds,now,propertyIds]);
+  const rows = useMemo(()=>monitoredIncidents(calls,selectedIds).map(call=>({call,pending:needsPropertyAssignment(call,propertyIds)})),[calls,selectedIds,propertyIds]);
   const missing=selectedIds.filter(id=>!rows.some(row=>String(row.call.id)===id));
 
   const pending = rows.filter(row => row.pending).length;
