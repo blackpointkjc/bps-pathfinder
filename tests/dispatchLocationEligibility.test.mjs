@@ -73,7 +73,7 @@ for(const unit of ['101','102']){
    const shouldBeEligible=clockSite.group===targetSite.group;
    const assignedManagement=tables.CallAssignment.some(a=>a.call_id==='public-call'&&a.unit_id==='eligible');
    assert.equal(assignedManagement,shouldBeEligible,
-    `Unit ${unit}: clocked in at ${clockSite.name}, call at ${targetSite.name}; expected ${shouldBeEligible?'eligible':'excluded'}`);
+    `Unit ${unit}: clocked in at ${clockSite.name}, call at ${targetSite.name}; expected ${shouldBeEligible?'eligible':'excluded'}; response=${JSON.stringify(r)}; assignments=${JSON.stringify(tables.CallAssignment)}`);
   }
  }
 }
