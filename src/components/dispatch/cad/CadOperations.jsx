@@ -5,7 +5,7 @@ import { assignedCadUnitIds, isOpenIncident, isVerifiedPropertyCall, recentPrope
 import { signedInCommandUnits, unitDutyLabel, unitPresence } from '@/lib/cadUnitPresentation';
 
 const TacticalCommandMap = lazy(() => import('../TacticalCommandMap'));
-const priorityOrder = Object.keys(CAD_SLA);
+const priorityOrder = ['critical','high','medium','low'];
 
 export default function CadOperations({ calls, units, propertyIds, loading, propertyLog, onOpenCall, onOpenUnit, onMap }) {
   const [scope, setScope] = useState('property');
