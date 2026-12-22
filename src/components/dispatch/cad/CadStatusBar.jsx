@@ -5,9 +5,9 @@ import { cadTelemetry } from '@/lib/cadOperationalStatus';
 import './cad-command.css';
 
 /**
- * CommandCentral-style persistent status bar. Feed health, service levels and
- * resource counts stay on screen across every CAD workstation, so a dispatcher
- * never has to leave the current screen to see unassigned, overdue or distress
+ * CommandCentral-style persistent status bar. Feed health and resource counts
+ * stay on screen across every CAD workstation, so a dispatcher can see active,
+ * unassigned, priority and unit availability at a glance without SLA indicators.
  * workload. Connection monitoring is explicit: a delayed roster or an aging
  * feed is named here instead of silently showing old data.
  */
