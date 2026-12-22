@@ -41,6 +41,15 @@ propertyReset();tables.TimeEntry[1].location='Armstrong - 100 Test Street';table
 propertyReset();tables.TimeEntry[1].location='Armstrong - 100 Test Street';tables.ActiveOfficer[0].status='Busy';r=await call();assert.equal(tables.CallAssignment.find(a=>a.call_id==='public-call').unit_id,'closer','available site officer precedes busy site officer');
 console.log('PASS: same-site rotation and availability preference');
 
+// Management Units 101/102 are restricted to their site group and one-mile live-GPS radius.
+propertyReset();tables.User[0].unit_number='101';tables.ActiveOfficer[0].unit_number='101';
+r=await call();assert.equal(tables.CallAssignment[0].unit_id,'eligible','Unit 101 can receive an Armstrong alert while clocked in at Armstrong and within one mile');
+propertyReset();tables.User[0].unit_number='101';tables.ActiveOfficer[0].unit_number='101';tables.Location[0].site_name='Chippenham';tables.Location[0].address='200 Chippenham Road';tables.PropertyAlert[0].propertyId='chippenham';tables.TimeEntry[0].location='Armstrong - 100 Test Street';
+r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','Unit 101 clocked in at Armstrong cannot receive a Chippenham alert');
+propertyReset();tables.User[0].unit_number='102';tables.ActiveOfficer[0].unit_number='102';tables.ActiveOfficer[0].latitude=37.56;
+r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','Unit 102 outside the one-mile live-GPS radius is excluded');
+console.log('PASS: management units 101/102 site-group and one-mile GPS restrictions');
+
 propertyReset();
 tables.CallAssignment=[{id:'interrupted',call_id:'public-call',unit_id:'eligible',role:'primary',status:'pending',description:'Automatically assigned from verified property alert alert-property'}];
 r=await call();
