@@ -78,7 +78,7 @@ export default function CadResourceBoard({
         <section className="cad-terminal-panel">
           <div className="tac-panel-bar">
             <span><RadioTower size={14} /> Assignment backlog <b>{backlog.length}</b></span>
-            <span>Oldest first</span>
+            <span>Priority order</span>
           </div>
           <div className="cad-terminal-scroll">
             {backlog.map(call => (
