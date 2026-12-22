@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronUp, RadioTower, X } from 'lucide-react';
-import {
-  cadAgeLabel,
-  cadReferenceValue,
-  cadServiceLevel,
-} from '@/lib/cadOperationalStatus';
+import { cadReferenceValue } from '@/lib/cadOperationalStatus';
 import './cad-upgrade.css';
 import {needsPropertyAssignment} from '@/lib/cadWorkspaceModel';
 import {monitoredIncidents} from '@/lib/cadMonitorSelection';
