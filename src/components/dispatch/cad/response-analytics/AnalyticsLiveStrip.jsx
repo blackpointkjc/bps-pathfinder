@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, RadioTower, X } from 'lucide-react';
-import { cadAgeLabel, cadReferenceValue, cadServiceLevel, cadTelemetry } from '@/lib/cadOperationalStatus';
+import { cadAgeLabel, cadReferenceValue, cadTelemetry } from '@/lib/cadOperationalStatus';
 import { monitoredIncidents } from '@/lib/cadMonitorSelection';
 
 const COUNTERS = [
