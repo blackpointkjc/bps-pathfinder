@@ -19,6 +19,8 @@ function isValidCallRecord(call:any) {
   const location = String(call.location || '').trim();
   if (!incident || !location || /<\/?(?:html|body|table|script|div)\b/i.test(incident + location)) return false;
   if (/^(?:incident(?: type)?|call type|time received|loading\.{0,3}|no (?:active )?calls(?: found)?)$/i.test(incident)) return false;
+  // A record typed as Test/Demo/Sample is a placeholder, never a live incident.
+  if (/^(?:test|demo|sample|testing)$/i.test(incident) || /^(?:test|demo|sample|testing)$/i.test(location)) return false;
   return !['test', 'demo', 'sample'].includes(String(call.lifecycle_status || '').toLowerCase());
 }
 function isVisibleActiveCall(call:any, now = Date.now()) {

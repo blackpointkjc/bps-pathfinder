@@ -62,7 +62,10 @@ Deno.serve(async (req) => {
               // Only external feed events expire by age. Internal/website requests
               // remain active until explicit clearance, even when unassigned.
               const external=/^(grac_|pulsepoint)/i.test(String(c.source_channel||''))||/^pulsepoint:/i.test(String(c.external_call_id||''));
-              return terminal||(external&&c.source!=='public_helpme');
+              // Placeholder records typed as Test/Demo/Sample are not operational
+              // calls, so the retained local-request rule must not keep them forever.
+              const placeholder=/^(?:test|demo|sample|testing)$/i.test(String(c.incident||'').trim())||/^(?:test|demo|sample|testing)$/i.test(String(c.location||'').trim());
+              return terminal||placeholder||(external&&c.source!=='public_helpme');
             })
             .filter(({call})=>!(call.assigned_units||[]).some((id:any)=>String(id).trim()))
             .sort((a, b) => a.stamp - b.stamp)
