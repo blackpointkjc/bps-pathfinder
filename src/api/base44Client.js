@@ -85,7 +85,7 @@ const CRITICAL_RATE_LIMIT_KEY='bps:base44-critical-retry-v2';
 const TRACE_STORAGE_KEY = 'bps:base44-request-trace-v2';
 const TRACE_MAX = 300;
 const READ_METHODS = new Set(['list', 'filter', 'get']);
-const WRITE_METHODS = new Set(['create', 'update', 'delete', 'deleteMany', 'bulkCreate', 'importEntities']);
+const WRITE_METHODS = new Set(['create', 'update', 'delete', 'deleteMany', 'updateMany', 'bulkCreate', 'importEntities']);
 const PERFORMANCE_ENTITY_NAMES = new Set([
   'TeamReportWork', 'TimeEntry', 'Schedule', 'DailyActivityReport', 'ShiftReport', 'IncidentReport', 'CallOut',
   'QRScanEvent', 'QRPatrolReport', 'CallAssignment', 'TrainingAssignment', 'TrainingCompletion', 'TrainingModule',
@@ -469,6 +469,7 @@ function invalidateReadCacheForWrite(meta = {}) {
       addFunction('getMyPerformanceData'); addFunction('getCompanyPerformanceData');
     }
     if (meta.name === 'User') prefixes.add('auth:me:');
+    if (meta.name === 'Notification') addFunction('getWelcomeBriefingData');
     if(['PSCase','PSRecord','PSNotification','Complaint','Commendation','ConfidentialReport','UseOfForceReport','WriteUpReport','InspectionReport','PerformanceReview','OfficerPerformanceReview','ClientFeedback'].includes(meta.name))addFunction('professionalStandards');
     if (['User','Location','Division','OfficerRoster'].includes(meta.name)) {
       addFunction('getAppDirectory');

@@ -44,6 +44,16 @@
       "default": false,
       "description": "Whether notification has been read"
     },
+    "is_dismissed": {
+      "type": "boolean",
+      "default": false,
+      "description": "Recipient removed this notification from their inbox and history; retain the event for deduplication."
+    },
+    "dismissed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the recipient removed this notification from their inbox."
+    },
     "related_id": {
       "type": "string",
       "description": "ID of related entity (shift, bid, etc)"

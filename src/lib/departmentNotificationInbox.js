@@ -6,8 +6,8 @@ export const DEPARTMENT_NOTICE_RECENT_MS=7*24*60*60*1000;
 export const departmentNoticeCutoff=(now=Date.now())=>new Date(now-DEPARTMENT_NOTICE_RECENT_MS).toISOString();
 // Both tabs use complementary server predicates: exactly seven days old is
 // history, even when the user has fewer or more than 50 recent notices.
-export const recentDepartmentNoticeQuery=(email,now=Date.now())=>({recipient_email:notificationEmail(email),created_date:{$gt:departmentNoticeCutoff(now),$lte:new Date(now).toISOString()}});
-export const historyDepartmentNoticeQuery=(email,now=Date.now())=>({recipient_email:notificationEmail(email),created_date:{$lte:departmentNoticeCutoff(now)}});
+export const recentDepartmentNoticeQuery=(email,now=Date.now())=>({recipient_email:notificationEmail(email),is_dismissed:{$ne:true},created_date:{$gt:departmentNoticeCutoff(now),$lte:new Date(now).toISOString()}});
+export const historyDepartmentNoticeQuery=(email,now=Date.now())=>({recipient_email:notificationEmail(email),is_dismissed:{$ne:true},created_date:{$lte:departmentNoticeCutoff(now)}});
 
 export const notificationEmail=value=>String(value||'').trim().toLowerCase();
 export const departmentNotificationKey=(userId,email)=>['department-notifications',String(userId||''),notificationEmail(email)];
@@ -16,7 +16,7 @@ export function visibleDepartmentNotices(rows,email,now=Date.now()){
  if(!recipient||!Array.isArray(rows))return [];
  const ids=new Set();
  return rows.filter(row=>{
-  if(!row?.id||ids.has(String(row.id))||notificationEmail(row.recipient_email)!==recipient)return false;
+  if(!row?.id||row.is_dismissed===true||row.dismissed_at||ids.has(String(row.id))||notificationEmail(row.recipient_email)!==recipient)return false;
   if(row.scheduled_send_date){const due=Date.parse(row.scheduled_send_date);if(!Number.isFinite(due)||due>now)return false;}
   ids.add(String(row.id));return true;
  });
@@ -50,7 +50,7 @@ export async function loadRecentDepartmentNotices(entity,email,now=Date.now()){
  // on the clock tick when due, without depending on a new network request.
  return rows;
 }
-export const countDepartmentUnread=notices=>(notices||[]).filter(n=>n.is_read!==true).length;
+export const countDepartmentUnread=notices=>(notices||[]).filter(n=>n.is_read!==true&&n.is_dismissed!==true&&!n.dismissed_at).length;
 export function applyDepartmentNoticeChange(rows,ids,{deleted=false,acknowledgedAt}={}){
  const changed=new Set((ids||[]).map(String));
  return (rows||[]).flatMap(row=>!changed.has(String(row.id))?[row]:deleted?[]:[{...row,is_read:true,...(acknowledgedAt?{acknowledged_at:acknowledgedAt,requires_acknowledgment:false}:{})}]);
@@ -64,14 +64,40 @@ export function deletableDepartmentNotice(notice,email,now=Date.now()){
  return visibleDepartmentNotices([notice],email,now).length===1;
 }
 
-// Snapshot every recipient-scoped page before deleting (so removed rows cannot
-// shift pagination). Exact IDs and the recipient are both included in each
-// bounded batch; newly arriving alerts, other users, future reminders and
-// required acknowledgments are never part of the requested deletion.
+// The user-facing delete is a persistent dismissal, not a physical erasure.
+// Preserve event keys and related records so recurring workflows do not
+// recreate the same notification after it is removed from the inbox.
+export const excludeConfirmedDismissals=(rows,confirmed)=>Array.isArray(rows)?rows.filter(row=>!confirmed?.has(String(row.id))):rows;
+const dismissalPatch=now=>({is_dismissed:true,dismissed_at:new Date(now).toISOString(),is_read:true});
+const scopedIds=(email,ids)=>({recipient_email:email,id:ids.length===1?ids[0]:{$in:ids}});
+const savedDismissals=async(entity,email,ids)=>{
+ const rows=await entity.filter({...scopedIds(email,ids),is_dismissed:true},'-created_date',ids.length);
+ if(!Array.isArray(rows))throw Error('Could not verify saved notification dismissal.');
+ return rows.filter(row=>notificationEmail(row.recipient_email)===email&&ids.includes(String(row.id))&&row.is_dismissed===true&&!!row.dismissed_at&&row.is_read===true).map(row=>String(row.id));
+};
+export async function deleteDepartmentNotice(entity,email,notice,{now=Date.now()}={}){
+ email=notificationEmail(email);
+ if(!email||!deletableDepartmentNotice(notice,email,now))throw Error('This notification cannot be deleted.');
+ const id=String(notice.id);
+ // Re-read the exact owned row before writing so a stale UI cannot clear
+ // a different recipient or a notice that now requires acknowledgment.
+ const rows=await entity.filter(scopedIds(email,[id]),'-created_date',1);
+ const current=Array.isArray(rows)?rows.find(row=>String(row.id)===id&&notificationEmail(row.recipient_email)===email):null;
+ if(!current)throw Error('This notification could not be verified.');
+ if(current.is_dismissed===true&&current.dismissed_at&&current.is_read===true)return [id];
+ if(!deletableDepartmentNotice(current,email,now))throw Error('Acknowledge this notification before deleting it.');
+ await entity.update(id,dismissalPatch(now));
+ const confirmed=await savedDismissals(entity,email,[id]);
+ if(!confirmed.includes(id))throw Error('Notification deletion was not saved. Please retry.');
+ return confirmed;
+}
+
+// Snapshot all recipient-scoped pages before updating, so the active list
+// cannot shift under pagination and new arrivals are not part of this action.
 export async function deleteAllDepartmentNotices(entity,email,{now=Date.now(),onProgress=()=>{}}={}){
  email=notificationEmail(email);
  if(!email)throw Error('No signed-in notification recipient.');
- const cutoff=new Date(now).toISOString(),query={recipient_email:email,created_date:{$lte:cutoff}};
+ const cutoff=new Date(now).toISOString(),query={recipient_email:email,is_dismissed:{$ne:true},created_date:{$lte:cutoff}};
  const all=new Map();let cursor;const seenCursors=new Set();
  do{
   const page=await entity.filter(query,{sort:'-created_date',limit:100,...(cursor?{cursor}:{})});
@@ -83,25 +109,37 @@ export async function deleteAllDepartmentNotices(entity,email,{now=Date.now(),on
   seenCursors.add(next);cursor=next;
  }while(true);
  const due=visibleDepartmentNotices([...all.values()],email,now);
- const ids=due.filter(row=>deletableDepartmentNotice(row,email,now)).map(row=>String(row.id));
+ const candidates=due.filter(row=>deletableDepartmentNotice(row,email,now));
  const protectedCount=due.filter(requiresNoticeAcknowledgment).length;
- let deleted=0,failed=0;const confirmed=[];
- for(let offset=0;offset<ids.length;offset+=100){
-  const batch=ids.slice(offset,offset+100);
-  onProgress({completed:deleted,total:ids.length});
+ const confirmed=[];
+ for(let offset=0;offset<candidates.length;offset+=100){
+  const batch=candidates.slice(offset,offset+100),ids=batch.map(row=>String(row.id));
+  onProgress({completed:confirmed.length,total:candidates.length});
+  // Existing RLS remains in force; explicitly constrain every bulk write to
+  // the signed-in recipient and the finite set of verified candidate IDs.
+  const conditions={...scopedIds(email,ids),is_dismissed:{$ne:true},created_date:{$lte:cutoff},$or:[{requires_acknowledgment:{$ne:true}},{acknowledged_at:{$exists:true,$nin:[null,'']}}]};
   try{
-   const result=await entity.deleteMany({recipient_email:email,id:{$in:batch}});
-   if(result?.success!==true||!Number.isInteger(result.deleted)||result.deleted<0||result.deleted>batch.length)throw Error('Deletion not confirmed');
-   deleted+=result.deleted;
-   if(result.deleted===batch.length)confirmed.push(...batch);
-   else failed+=batch.length-result.deleted;
-  }catch{
-   // Stop on a rate limit or other write failure rather than flooding the API.
-   // Confirmed earlier batches are still applied, and the user can retry.
-   failed+=ids.length-offset;
-   break;
+   const result=await entity.updateMany(conditions,{$set:dismissalPatch(now)});
+   if(result?.success!==true)throw Error('Notification dismissal was not confirmed.');
+   confirmed.push(...await savedDismissals(entity,email,ids));
+   // If a batch is incomplete, do not claim it all succeeded or flood the API.
+   if(confirmed.length<offset+ids.length)break;
+  }catch(error){
+   // Older environments may not expose the bulk update endpoint. Use the
+   // same verified single-item path, without weakening recipient/ack checks.
+   const status=Number(error?.response?.status||error?.status||0);
+   if(![404,405,501].includes(status)&&typeof entity.updateMany==='function')break;
+   let failed=false;
+   for(let start=0;start<batch.length;start+=5){
+    const results=await Promise.allSettled(batch.slice(start,start+5).map(row=>deleteDepartmentNotice(entity,email,row,{now})));
+    for(const result of results)if(result.status==='fulfilled')confirmed.push(...result.value);else failed=true;
+    onProgress({completed:confirmed.length,total:candidates.length});
+    if(failed)break;
+   }
+   if(failed)break;
   }
  }
- onProgress({completed:deleted,total:ids.length});
- return {deleted,failed,confirmed,protectedCount,total:ids.length};
+ const unique=[...new Set(confirmed)];
+ onProgress({completed:unique.length,total:candidates.length});
+ return {deleted:unique.length,failed:candidates.length-unique.length,confirmed:unique,protectedCount,total:candidates.length};
 }

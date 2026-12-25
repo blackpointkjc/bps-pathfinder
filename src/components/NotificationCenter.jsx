@@ -3,7 +3,7 @@ import {canAccessPage} from '@/lib/workspaceAccess';
 import {createPageUrl} from '@/utils';
 import {Link} from 'react-router-dom';
 import { useState } from "react";
-import { DEPARTMENT_NOTICE_PAGE_SIZE, historicalDepartmentNotices, historyDepartmentNoticeQuery, applyDepartmentNoticeChange, deletableDepartmentNotice, requiresNoticeAcknowledgment, deleteAllDepartmentNotices } from "@/lib/departmentNotificationInbox";
+import { DEPARTMENT_NOTICE_PAGE_SIZE, historicalDepartmentNotices, historyDepartmentNoticeQuery, applyDepartmentNoticeChange, deletableDepartmentNotice, requiresNoticeAcknowledgment, deleteAllDepartmentNotices, deleteDepartmentNotice, excludeConfirmedDismissals } from "@/lib/departmentNotificationInbox";
 import { toast } from "sonner";
 import { base44, clearBase44ReadCacheMatching } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -19,6 +19,7 @@ export default function NotificationCenter({ user, inbox }) {
   const [historyPage,setHistoryPage]=useState(0);
   const [recentLimit,setRecentLimit]=useState(DEPARTMENT_NOTICE_PAGE_SIZE);
   const [deleteProgress,setDeleteProgress]=useState(null);
+  const [confirmDeleteAll,setConfirmDeleteAll]=useState(false);
   const queryClient = useQueryClient();
   const {visit}=useWorkspaceUnread();
   const historyKey=['department-notification-history',inbox.userId,inbox.email,historyPage,inbox.cutoff];
@@ -31,7 +32,7 @@ export default function NotificationCenter({ user, inbox }) {
   });
   // The bell and the "new" label always derive from the same recent inbox.
   const unreadCount=inbox.unreadCount;
-  const visible=historyPage>0?historicalDepartmentNotices((history.data||[]).slice(0,DEPARTMENT_NOTICE_PAGE_SIZE),inbox.email,inbox.now):inbox.recent.slice(0,recentLimit);
+  const visible=historyPage>0?historicalDepartmentNotices(excludeConfirmedDismissals((history.data||[]).slice(0,DEPARTMENT_NOTICE_PAGE_SIZE),inbox.dismissedIds),inbox.email,inbox.now):inbox.recent.slice(0,recentLimit);
   const hasOlderPage=Array.isArray(history.data)&&history.data.length>DEPARTMENT_NOTICE_PAGE_SIZE;
   const isLoading=historyPage>0?history.isLoading:!inbox.loaded&&inbox.loading;
   const loadError=historyPage>0?history.error:inbox.error;
@@ -41,6 +42,7 @@ export default function NotificationCenter({ user, inbox }) {
     queryClient.cancelQueries({queryKey:['department-notification-history',inbox.userId,inbox.email]}),
   ]);
   const updateConfirmed=(ids,options={})=>{
+    if(options.deleted){inbox.rememberDismissals(ids);clearBase44ReadCacheMatching('entity:Notification:');queryClient.invalidateQueries({queryKey:['myNotifications']});}
     // Only confirmed writes change read state. The top badge and current list
     // update together, including when a single item is read, deleted or opened.
     queryClient.setQueryData(inbox.queryKey,rows=>rows?applyDepartmentNoticeChange(rows,ids,options):rows);
@@ -73,9 +75,9 @@ export default function NotificationCenter({ user, inbox }) {
   });
 
   const deleteNotificationMutation = useMutation({
-    mutationFn: (id) => base44.entities.Notification.delete(id),
+    mutationFn: (notice) => deleteDepartmentNotice(base44.entities.Notification,inbox.email,notice),
     onMutate:cancelReads,
-    onSuccess: (_result,id) => {updateConfirmed([id],{deleted:true});void queryClient.invalidateQueries({queryKey:['department-notification-history',inbox.userId,inbox.email]});},
+    onSuccess: ids => {updateConfirmed(ids,{deleted:true});void queryClient.invalidateQueries({queryKey:['department-notification-history',inbox.userId,inbox.email]});toast.success('Notification deleted.');},
     onError:onWriteError,
   });
 
@@ -118,10 +120,10 @@ export default function NotificationCenter({ user, inbox }) {
   });
   const requestDeleteAll=()=>{
     if(!inbox.email||deleteAllMutation.isPending)return;
-    if(window.confirm('Delete all notifications from your inbox, including older history? Future reminders and notices requiring acknowledgment will be kept.'))deleteAllMutation.mutate();
+    setConfirmDeleteAll(true);
   };
 
-  const toggleOpen=next=>{setOpen(next);if(next){setHistoryPage(0);setRecentLimit(DEPARTMENT_NOTICE_PAGE_SIZE);inbox.refresh();}};
+  const toggleOpen=next=>{setOpen(next);setConfirmDeleteAll(false);if(next){setHistoryPage(0);setRecentLimit(DEPARTMENT_NOTICE_PAGE_SIZE);inbox.refresh();}};
   const busy=markAsReadMutation.isPending||markAllAsReadMutation.isPending||deleteNotificationMutation.isPending||deleteAllMutation.isPending||acknowledgeNoticeMutation.isPending;
   const getNotificationIcon = (type) => {
     switch (type) {
@@ -178,6 +180,11 @@ export default function NotificationCenter({ user, inbox }) {
           )}
           <Button type="button" variant="outline" size="sm" className="ml-auto min-h-10 border-red-300 text-red-700 hover:bg-red-50" onClick={requestDeleteAll} disabled={busy||!inbox.email}><Trash2 className="mr-1 h-4 w-4"/>{deleteAllMutation.isPending?'Deleting…':'Delete all'}</Button>
         </div>
+        {confirmDeleteAll&&<div role="alert" className="border-b border-red-200 bg-red-50 p-3 text-sm text-slate-800">
+          <p className="font-semibold">Delete all notifications?</p>
+          <p className="mt-1 text-xs">Removes notifications from Recent and History. Future reminders and notices requiring acknowledgment are kept.</p>
+          <div className="mt-3 flex flex-wrap justify-end gap-2"><Button type="button" size="sm" variant="outline" onClick={()=>setConfirmDeleteAll(false)}>Cancel</Button><Button type="button" size="sm" variant="destructive" disabled={busy} onClick={()=>{setConfirmDeleteAll(false);deleteAllMutation.mutate();}}>Confirm deletion</Button></div>
+        </div>}
         {deleteAllMutation.isPending&&<p role="status" className="border-b px-3 py-2 text-sm text-slate-600">{deleteProgress?.total?'Deleted '+deleteProgress.completed+' of '+deleteProgress.total+' notifications':'Checking all notification history…'}</p>}
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs">
@@ -212,14 +219,15 @@ export default function NotificationCenter({ user, inbox }) {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-6 w-6 p-0 flex-shrink-0"
+                          type="button"
+                          className="h-8 w-8 p-0 flex-shrink-0"
                           disabled={busy||!deletableDepartmentNotice(notification,inbox.email)}
                           aria-label={requiresNoticeAcknowledgment(notification)?'Acknowledgment required before deletion':'Delete notification'}
                           title={requiresNoticeAcknowledgment(notification)?'Acknowledge this notice before deleting it':'Delete notification'}
                           onClick={(e) => {
                             e.stopPropagation();
                             e.preventDefault();
-                            if(deletableDepartmentNotice(notification,inbox.email))deleteNotificationMutation.mutate(notification.id);
+                            if(deletableDepartmentNotice(notification,inbox.email))deleteNotificationMutation.mutate(notification);
                           }}
                         >
                           <X className="w-3 h-3" />
