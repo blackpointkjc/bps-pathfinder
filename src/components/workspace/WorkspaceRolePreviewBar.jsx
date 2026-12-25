@@ -1,14 +1,21 @@
-import {Eye,ChevronDown,X,ShieldCheck} from 'lucide-react';
+import {Eye,Shield,UserRound,Users,GraduationCap,BookOpen,Briefcase,ShieldCheck,Building2,DoorOpen,Wallet,ArrowLeft} from 'lucide-react';
+import {Link} from 'react-router-dom';
+import {workspacePreviewHomeHref} from '@/lib/workspaceRolePreview';
 import './workspace-role-preview.css';
 
-export default function WorkspaceRolePreviewBar({options,role,title,onChoose,inspected,onDismiss}){
+const icons={admin:Shield,officer:UserRound,supervisor:Users,trainer:BookOpen,student:GraduationCap,hr:Briefcase,standards:ShieldCheck,client:Building2,visitor:DoorOpen,accounting:Wallet};
+export default function WorkspaceRolePreviewBar({options,role,onChoose}){
  if(!options.length)return null;
  const active=Boolean(role);
  return <section className="ops-role-preview-bar" data-preview-active={active} aria-label="Workspace role preview">
-  <div className="ops-role-preview-controls">
-   <label className="ops-role-preview-label"><Eye size={17} aria-hidden="true"/><span>Preview workspace</span><span className="ops-role-preview-select"><select aria-label="Preview workspace role" value={role||''} onChange={e=>onChoose(e.target.value)}><option value="">My workspace</option>{options.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}</select><ChevronDown size={15} aria-hidden="true"/></span></label>
-   {active&&<div className="ops-role-preview-state"><ShieldCheck size={16}/><strong>Viewing {title}</strong><span>Workspace preview only · your signed-in role is unchanged</span><button type="button" onClick={()=>onChoose('')}><X size={16}/> Exit preview</button></div>}
+  <div className="ops-role-preview-heading"><Eye size={15} aria-hidden="true"/><strong>View workspace as</strong>{active&&<span className="ops-role-preview-live">Admin session · live tools</span>}</div>
+  <div className="ops-role-preview-choices" role="group" aria-label="Workspace roles">
+   {options.map(option=>{const Icon=icons[option.id]||UserRound;const selected=(role||'admin')===option.id;return <button key={option.id} type="button" data-role={option.id} aria-pressed={selected} onClick={()=>onChoose(option.id)}><Icon size={15} aria-hidden="true"/><span>{option.label}</span></button>})}
   </div>
-  {active&&inspected&&<div className="ops-role-preview-inspect" role="status"><div><strong>{inspected.label}</strong><p>{inspected.sections?.length>1?'Available sections: '+inspected.sections.map(t=>t.tabLabel||t.label).join(' · '):'This tool is available to the selected role.'}</p><small>Live tools are not opened in role preview.</small></div><button type="button" aria-label="Close tool preview" onClick={onDismiss}><X size={16}/></button></div>}
+  {active&&<button className="ops-role-preview-exit" type="button" onClick={()=>onChoose('admin')}><ArrowLeft size={15}/> Return to admin</button>}
  </section>;
+}
+
+export function WorkspaceReviewReturn({role,title,module}){
+ return <div className="ops-role-review-return"><Link to={workspacePreviewHomeHref(role,module)}><ArrowLeft size={15}/> {title}</Link><span>Admin session · reviewing tools</span><Link to="/Home">Return to admin</Link></div>;
 }

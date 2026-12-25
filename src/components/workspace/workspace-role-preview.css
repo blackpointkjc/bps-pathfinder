@@ -1,31 +1,26 @@
-.ops-role-preview-bar{display:flex;flex-direction:column;gap:8px;padding:6px 10px;border:1px solid #31485f;background:#142336;border-radius:9px;color:#d4e5f7;min-width:0}
-.ops-role-preview-controls,.ops-role-preview-label,.ops-role-preview-state{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
-.ops-role-preview-controls{justify-content:space-between}
-.ops-role-preview-label{font-weight:650;font-size:13px}
-.ops-role-preview-label>svg{color:#a5c7f3;flex:none}
-.ops-role-preview-select{display:flex;align-items:center;position:relative;min-width:0}
-.ops-role-preview-select select{appearance:none;min-height:34px;min-width:150px;max-width:100%;border:1px solid #405873;background:#101c2c;color:#ecf5ff;border-radius:6px;padding:6px 28px 6px 9px;font:600 13px/1.3 system-ui,sans-serif;cursor:pointer}
-.ops-role-preview-select>svg{position:absolute;right:8px;pointer-events:none;color:#adc5e0}
-.ops-role-preview-bar[data-preview-active=true]{background:#2a281d;border-color:#a98d46;color:#f9e9b5}
-.ops-role-preview-bar[data-preview-active=true] .ops-role-preview-label>svg,.ops-role-preview-state>svg{color:#e4bd65;flex:none}
-.ops-role-preview-state{font-size:12px;flex:1 1 450px;justify-content:flex-end}
-.ops-role-preview-state strong{color:#fff3c7;font-weight:700}
-.ops-role-preview-state>span{color:#ddc98f;line-height:1.4;min-width:0}
-.ops-role-preview-state>button,.ops-role-preview-inspect>button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:5px 9px;border:1px solid #947639;background:#39301e;border-radius:6px;color:#ffe6a3;font-size:12px;font-weight:650;white-space:nowrap}
-.ops-role-preview-inspect{position:fixed;z-index:900;right:12px;bottom:16px;width:min(420px,calc(100vw - 24px));box-shadow:0 8px 28px #0009;background:#2a281d;border:1px solid #a98d46;border-radius:9px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:12px;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
-.ops-role-preview-inspect strong{color:#fff3c7;font-size:14px;font-weight:650}
-.ops-role-preview-inspect p,.ops-role-preview-inspect small{color:#dbca9a;margin:3px 0}
-.ops-role-preview-inspect>button{flex:none;width:34px;padding:0}
-.ops-workspace-v3 button[data-preview-tool]{cursor:pointer;text-align:left;font:inherit;color:inherit;background:transparent;border:0}
-.ops-workspace-v3 .ops-tool-tile>button[data-preview-tool]{display:flex;align-items:center;gap:7px;flex:1;min-width:0;align-self:stretch;padding:5px 2px 5px 7px}
-.ops-workspace-v3 .ops-command-actions>button[data-preview-tool]{display:flex;align-items:center;justify-content:flex-start;gap:6px;min-height:38px;padding:0 12px;border-radius:5px;font-size:12px;font-weight:650;color:#102a45;background:#b5d1f7}
-.ops-workspace-v3 .ops-command-actions>button.ops-command-secondary[data-preview-tool]{border:1px solid #6584a5;color:#e4eefc;background:#233950}
-.ops-workspace-v3 .ops-command-actions>button[data-preview-tool]>svg:last-child{margin-left:auto}
-.ops-workspace-v3 .ops-field-actions>div>button[data-preview-tool]{display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:8px 9px;min-height:52px;border:1px solid #42617d;border-radius:8px;background:#19344e;color:#f1f7ff;min-width:0}
-.ops-workspace-v3 .ops-field-actions>div>button[data-preview-tool]>svg{flex:none;width:19px;height:19px;color:#b9d9ff}
-.ops-workspace-v3 .ops-field-actions>div>button[data-preview-tool]>strong{font-size:14px;overflow-wrap:anywhere}
-.ops-workspace-v3 .df-tool-link[data-preview-tool]{min-width:0}
-@container(max-width:700px){.ops-role-preview-label{width:100%}.ops-role-preview-select{flex:1;min-width:125px}.ops-role-preview-select select{width:100%;min-width:0}.ops-role-preview-state{justify-content:flex-start}}
-.cad-app[data-mobile-field=true] .ops-role-preview-select select,.cad-app[data-mobile-field=true] .ops-role-preview-state>button,.cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-command-actions>button[data-preview-tool]{min-height:44px}
-
-@media(max-width:1279px){.ops-role-preview-inspect{bottom:calc(82px + env(safe-area-inset-bottom,0px))}}
+/* A compact role switcher, not a second workspace menu. */
+.ops-role-preview-bar{display:flex;align-items:center;gap:9px;padding:6px 8px;min-width:0;border:1px solid #2d4056;border-radius:8px;background:#111e2e;color:#d6e5f6;flex-wrap:wrap}
+.ops-role-preview-heading{display:flex;align-items:center;gap:6px;flex:0 0 auto;font-size:11px;line-height:1.3;color:#a6b9cf;white-space:nowrap}
+.ops-role-preview-heading>svg{color:#92b5e2;flex:none}
+.ops-role-preview-heading>strong{font-weight:700}
+.ops-role-preview-choices{display:flex;flex:1;flex-wrap:wrap;align-items:center;gap:3px;min-width:0}
+.ops-role-preview-choices>button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:5px 9px;font:650 12px/1.2 system-ui,sans-serif;color:#b5c9df;background:transparent;border:1px solid transparent;border-radius:5px;white-space:nowrap;cursor:pointer;transition:background .15s,border .15s}
+.ops-role-preview-choices>button>svg{flex:none;color:#87a8cd}
+.ops-role-preview-choices>button:hover{color:#f0f7ff;background:#20354d}
+.ops-role-preview-choices>button[aria-pressed=true]{background:#24496e;border-color:#658eb9;color:#f2f8ff;box-shadow:inset 0 -2px #94bdf6}
+.ops-role-preview-choices>button[aria-pressed=true]>svg{color:#d6e8ff}
+.ops-role-preview-bar[data-preview-active=true]{border-color:#537ca7;background:#142840}
+.ops-role-preview-live{display:none}
+.ops-role-preview-exit{display:flex;align-items:center;gap:5px;min-height:32px;border:1px solid #496785;border-radius:5px;padding:4px 9px;background:#142237;color:#dceafb;font-size:11px;font-weight:700;white-space:nowrap}
+.ops-role-preview-exit:hover{background:#28496b}
+.ops-role-preview-choices>button:focus-visible,.ops-role-preview-exit:focus-visible,.ops-role-review-return a:focus-visible{outline:2px solid #a5d0ff;outline-offset:2px}
+.ops-role-review-return{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none;padding:5px 10px;border-bottom:1px solid #3d6186;background:#132940;color:#b9d2ec;font-size:12px;min-width:0}
+.ops-role-review-return>a{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;min-height:30px;border:1px solid #456b92;border-radius:5px;color:#e2eeff;text-decoration:none;font-weight:650}
+.ops-role-review-return>a:last-child{margin-left:auto}
+@container(max-width:900px){.ops-role-preview-heading{flex:1 0 auto}.ops-role-preview-choices{order:3;flex:1 0 100%}.ops-role-preview-choices>button{flex:1 0 auto;justify-content:flex-start}}
+.cad-app[data-mobile-field=true] .ops-role-preview-bar{gap:5px;padding:6px}
+.cad-app[data-mobile-field=true] .ops-role-preview-heading{flex:1}
+.cad-app[data-mobile-field=true] .ops-role-preview-choices{order:3;flex:1 0 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.cad-app[data-mobile-field=true] .ops-role-preview-choices>button{min-height:40px;white-space:normal;justify-content:flex-start;text-align:left;padding:6px 8px}
+.cad-app[data-mobile-field=true] .ops-role-review-return>a,.cad-app[data-mobile-field=true] .ops-role-preview-exit{min-height:40px}
+@media(max-width:480px){.ops-role-review-return>span{display:none}.ops-role-preview-choices>button{white-space:normal}}

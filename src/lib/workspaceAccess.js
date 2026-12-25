@@ -16,7 +16,7 @@ export function activeWorkspaceAccount(user){
 // Admins already have server-side employee time-entry authority. A limited HR
 // landing page makes that authority usable without granting all HR tools.
 export function hasFullHrWorkspace(user){
- return activeWorkspaceAccount(user)&&!exclusiveIdentity(user)&&(hasWholeAppAccess(user)||roleSet(user).has('hr')||lower(user.rank)==='human resources');
+ return activeWorkspaceAccount(user)&&!exclusiveIdentity(user)&&(lower(user.role)==='admin'||hasWholeAppAccess(user)||roleSet(user).has('hr')||lower(user.rank)==='human resources');
 }
 export function canManageEmployeeTime(user){
  return activeWorkspaceAccount(user)&&!exclusiveIdentity(user)&&(lower(user.role)==='admin'||hasFullHrWorkspace(user));
@@ -27,17 +27,17 @@ export function allowedCenters(user){
  if(identity)return [identity];
  const roles=roleSet(user);
  const rank=lower(user.rank).replace(/\./g,'').replace(/\s+/g,' ');
- const full=hasWholeAppAccess(user), centers=[];
+ const full=hasWholeAppAccess(user), departmentAdmin=lower(user.role)==='admin', general=full||departmentAdmin, centers=[];
  if(full||roles.has('admin'))centers.push('admin');
- if(full||roles.has('officer'))centers.push('officer');
+ if(general||roles.has('officer'))centers.push('officer');
  // Preserve the existing supervisor hierarchy and scope, but do not infer a CAD grant from rank.
- if(full||roles.has('supervisor')||user.is_supervisor===true||SUPERVISOR_RANKS.has(rank))centers.push('supervisor','officer');
+ if(general||roles.has('supervisor')||user.is_supervisor===true||SUPERVISOR_RANKS.has(rank))centers.push('supervisor','officer');
  if(full||roles.has('cad_access'))centers.push('cad');
  if(canAccessDispatchCenter(user))centers.push('dispatch');
  if(canManageEmployeeTime(user))centers.push('hr');
- if(full||roles.has('support')||roles.has('support_staff')||rank==='support staff')centers.push('support');
+ if(general||roles.has('support')||roles.has('support_staff')||rank==='support staff')centers.push('support');
  if(canAccessAccounting(user))centers.push('accounting');
- if(full||roles.has('trainer'))centers.push('training');
+ if(general||roles.has('trainer'))centers.push('training');
  if(hasIAAccess(user))centers.push('standards');
  return [...new Set(centers)];
 }
