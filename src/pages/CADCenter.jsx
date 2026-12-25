@@ -1,7 +1,6 @@
 import {UnreadBadge,useWorkspaceUnread,CAD_NOTICE_PAGES} from '@/lib/workspaceUnread';
 import {isDispatchDuty} from '@/lib/dispatchDuty';
 import DispatchDutyManager from '@/components/dispatch/DispatchDutyManager';
-import {useCadFitScale} from '@/hooks/useCadFitScale';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -39,7 +38,6 @@ const CadOperations = lazy(() => import('@/components/dispatch/cad/CadOperations
 const CadCommandPalette=lazy(()=>import('@/components/dispatch/cad/CadCommandPalette'));
 const CadResourceBoard=lazy(()=>import('@/components/dispatch/cad/CadResourceBoard'));
 const CadResponseAnalytics=lazy(()=>import('@/components/dispatch/cad/CadResponseAnalytics'));
-const DispatchWindow=lazy(()=>import('./DispatchCenter'));
 const Navigation=lazy(()=>import('./Navigation'));
 const BOLOAlerts=lazy(()=>import('./BOLOAlerts'));
 const CallHistory=lazy(()=>import('./CallHistory'));
@@ -80,8 +78,6 @@ function CadShell({ embedded = false }) {
   const [windows,setWindows]=useState([]);
   const orderRef=useRef(0);
   const requestRef=useRef(0);
-  const dispatchDraft=useRef(false);
-  const reportDispatchDraft=useCallback(value=>{dispatchDraft.current=value},[]);
   const openWindow=useCallback((id,request)=>{
     const order=++orderRef.current;
     const nextRequest=request?{...request,id:++requestRef.current}:undefined;
@@ -91,12 +87,11 @@ function CadShell({ embedded = false }) {
     });
   },[]);
   const closeWindow=useCallback(id=>{
-    if(id==='dispatch'&&dispatchDraft.current&&!window.confirm('Close dispatch and discard the unsaved incident draft?'))return;
     setWindows(previous=>previous.filter(entry=>entry.id!==id));
   },[]);
   const minimizeWindow=useCallback(id=>setWindows(previous=>updateCadWindows(previous,id,{minimized:true})),[]);
   const maximizeWindow=useCallback(id=>setWindows(previous=>previous.map(entry=>entry.id===id?{...entry,maximized:!entry.maximized}:entry)),[]);
-  const permittedWindows=windows.filter(entry=>entry.id!=='dispatch'||dispatchAllowed);
+  const permittedWindows=windows.filter(entry=>entry.id==='map');
   const activeWindow=permittedWindows.filter(entry=>!entry.minimized).reduce((top,entry)=>!top||entry.order>top.order?entry:top,null)?.id;
   const raiseWindow=useCallback(id=>{
     const order=++orderRef.current;
@@ -107,7 +102,6 @@ function CadShell({ embedded = false }) {
       return updateCadWindows(previous,id,{minimized:false,order});
     });
   },[]);
-  useEffect(()=>{if(!dispatchAllowed){dispatchDraft.current=false;setWindows(previous=>previous.filter(entry=>entry.id!=='dispatch'))}},[dispatchAllowed]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [universalHeader, setUniversalHeader] = useState(null);
   useLayoutEffect(() => {
@@ -143,10 +137,9 @@ function CadShell({ embedded = false }) {
     staleTime: 30 * 60 * 1000,
     retry: false,
   });
-  const scale = useCadFitScale(display.scale,user?.id);
+  // Layout owns the only workspace zoom. CAD uses its parent's logical height.
   const [viewportHeight,setViewportHeight]=useState(null);
-  const [viewportWidth,setViewportWidth]=useState(null);
-  const shellStyle={'--cad-scale':scale,zoom:scale,width:'var(--cad-measured-width,100%)',maxWidth:'var(--cad-measured-width,100%)','--cad-measured-width':viewportWidth?viewportWidth/scale+'px':undefined,'--cad-scaled-height':viewportHeight?viewportHeight/scale+'px':undefined};
+  const shellStyle={'--cad-scale':1,width:'100%',maxWidth:'100%','--cad-scaled-height':viewportHeight?viewportHeight+'px':undefined};
 
   const select = (nextSection, tool, extra = {}) => {
     if(tool==='dispatch')return;
@@ -166,11 +159,6 @@ function CadShell({ embedded = false }) {
     if (call?.id) select('live', 'command', { call_id: call.id });
   };
 
-  const openDispatch = (call=null,create=false) => {
-    if(!dispatchAllowed)return;
-    visitTool('DispatchCenter');
-    openWindow('dispatch',call?.id?{callId:String(call.id)}:create?{newIncident:true}:undefined);
-  };
 
   const refreshAll = useCallback(() => {
     manualRefresh();
@@ -224,11 +212,8 @@ function CadShell({ embedded = false }) {
     if (!hostRef.current) return;
     const host = hostRef.current;
     const measure = () => {
-      const viewport = host.closest('main[data-page]');
       const parent=host.parentElement;
-      if(parent){const rect=parent.getBoundingClientRect(),css=getComputedStyle(parent);const width=Math.floor(Math.min(parent.clientWidth,window.innerWidth-Math.max(0,rect.left))-parseFloat(css.paddingLeft||'0')-parseFloat(css.paddingRight||'0'));if(width>0)setViewportWidth(old=>old===width?old:width);}
-      const bottom = Math.min(window.innerHeight, window.visualViewport?.height||window.innerHeight, viewport?.getBoundingClientRect().bottom || window.innerHeight);
-      const height = Math.max(0, Math.floor(bottom - Math.max(0, host.getBoundingClientRect().top, viewport?.getBoundingClientRect().top || 0) - 2));
+      const height=Math.max(0,(parent?.clientHeight||window.innerHeight)-2);
       if (height > 0) setViewportHeight(previous=>previous===height?previous:height);
     };
     measure();
@@ -243,7 +228,7 @@ function CadShell({ embedded = false }) {
       window.removeEventListener('resize', measure);
       window.visualViewport?.removeEventListener('resize', measure);
     };
-  }, [active.id,scale]);
+  }, [active.id]);
 
   const workstations = useMemo(
     () => Object.entries(permittedTools).flatMap(([group, items]) => items.map(item => ({ ...item, section: group }))),
@@ -288,7 +273,7 @@ function CadShell({ embedded = false }) {
 
   if(requestedTool==='dispatch'&&dispatchAllowed){const next=new URLSearchParams();for(const key of ['call_id','call_number','new','open'])if(params.has(key))next.set(key,params.get(key));return <Navigate replace to={createPageUrl('DispatchCenter')+(next.size?'?'+next.toString():'')}/>;}
   if (detached) {
-    return <section ref={hostRef} className="cad-console-shell cad-terminal-shell cad-shell-detached" data-high-zoom={scale>1.24} style={shellStyle}>
+    return <section ref={hostRef} className="cad-console-shell cad-terminal-shell cad-shell-detached"  style={shellStyle}>
       <div className="cad-terminal-systembar">
         <span className="cad-terminal-id"><Shield size={16} /><b>PATHFINDER CAD</b><span> / </span><span>Detached live map</span></span>
         <div className="cad-top-display"><CadClock /></div>
@@ -327,7 +312,6 @@ function CadShell({ embedded = false }) {
             <span className="cad-control-tab-short" aria-hidden="true">{item.id === 'officerqueue' ? 'Queue' : item.short}</span>
           </button>;
         })}
-        {dispatchAllowed&&<button type="button" className="cad-dispatch-launch" onClick={()=>openDispatch()} title="Open dispatch workstation"><RadioTower size={15}/><span>Dispatch</span><UnreadBadge page="DispatchCenter"/></button>}
       </nav>
       <div className="cad-workstation-tools">
         {rateLimited && <span role="status" className="cad-inline-feed-warning">Feed delayed</span>}
@@ -342,7 +326,7 @@ function CadShell({ embedded = false }) {
 
     </div>;
 
-  return <section ref={hostRef} className={'cad-console-shell cad-terminal-shell cad-shell-' + active.id+(active.id==='command'?' cad-command-v2':'')} data-workstation={active.id} data-cad-shell="operations" data-high-zoom={scale>1.24} style={shellStyle}>
+  return <section ref={hostRef} className={'cad-console-shell cad-terminal-shell cad-shell-' + active.id+(active.id==='command'?' cad-command-v2':'')} data-workstation={active.id} data-cad-shell="operations"  style={shellStyle}>
     {/* The analytics workstation carries its own compact live strip and
         collapsible monitored drawer, so the shell rows are not repeated there. */}
     {monitorOpen && monitoredIds.length > 0 && active.id !== 'response' && <CadIncidentMonitor calls={calls} loading={loading} onOpen={openCall} onCollapse={toggleMonitor} selectedIds={monitoredIds} onTogglePin={togglePin} propertyIds={propertyIds} />}
@@ -361,7 +345,7 @@ function CadShell({ embedded = false }) {
       {active.id==='units'&&<DispatchDutyManager user={user} onChange={()=>refreshRoster(true)}/>}
       <Suspense fallback={<CadToolLoading label={active.label}/>}>{active.id === 'overview' ? <CadOperations calls={calls} units={units} propertyIds={propertyIds}
           loading={loading} propertyLog={propertyLog} rosterLoading={rosterLoading} rosterError={rosterError||directoryError} lastRosterVerifiedAt={lastVerifiedAt} rateLimited={rateLimited}
-          dispatchAllowed={dispatchAllowed} onRefresh={()=>{refreshAll();propertyLog.refresh?.()}} onNewIncident={()=>openDispatch(null,true)} onDispatchCall={call=>openDispatch(call)} onDispatch={()=>openDispatch()}
+          onRefresh={()=>{refreshAll();propertyLog.refresh?.()}}
           onOpenCall={openCall} onOpenUnit={unit => select('live', 'units', { cad_unit: unit.unit_number || unit.email })}
           onMap={openMapWindow} />
           : active.id === 'units' ? <CadResourceBoard key={(params.get('cad_status')||'All')+'|'+(params.get('cad_unit')||'')} calls={calls} units={units} loading={loading} rosterLoading={rosterLoading} rosterError={rosterError || directoryError} onRefresh={()=>refreshRoster(true)} initialStatus={params.get('cad_status')||'All'} initialUnitSearch={params.get('cad_unit')||''} onOpenCall={openCall} />
@@ -372,8 +356,8 @@ function CadShell({ embedded = false }) {
     </div>
     <CadFloatingWindows windows={permittedWindows} active={activeWindow} onRaise={raiseWindow} onClose={closeWindow} onMinimize={minimizeWindow} onMaximize={maximizeWindow}
       renderWindow={(entry,isActive)=><CadHeaderTarget.Provider value={null}>
-        <Suspense fallback={<CadToolLoading label={entry.id==='map'?'Navigation':'Dispatch'}/>}>
-          {entry.id==='map'?<Navigation embedded onWindowBack={()=>closeWindow('map')} onWindowMaximize={()=>maximizeWindow('map')} windowMaximized={entry.maximized}/>:dispatchAllowed?<DispatchWindow embedded windowRequest={entry.request} activeWindow={isActive} onDraftState={reportDispatchDraft} inAppWindow/>:null}
+        <Suspense fallback={<CadToolLoading label="Navigation"/>}>
+          {entry.id==='map'&&<Navigation embedded onWindowBack={()=>closeWindow('map')} onWindowMaximize={()=>maximizeWindow('map')} windowMaximized={entry.maximized}/>} 
         </Suspense>
       </CadHeaderTarget.Provider>}/>
     {paletteOpen&&<Suspense fallback={<CadToolLoading label="Quick find"/>}><CadCommandPalette

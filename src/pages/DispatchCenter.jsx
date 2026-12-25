@@ -1,5 +1,4 @@
 import {isDispatchDuty} from '@/lib/dispatchDuty';
-import {useCadFitScale} from '@/hooks/useCadFitScale';
 import GracFeedIndicator from '@/components/dispatch/cad/GracFeedIndicator';
 import { CAD_MANUAL_RECOVERY } from '@/lib/cadRequestPolicy';
 import usePropertyAssignmentCalls from '@/hooks/usePropertyAssignmentCalls';
@@ -66,19 +65,17 @@ export default function DispatchCenter({embedded=false,windowRequest,activeWindo
 
 function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inAppWindow=false,onDraftState}) {
     const {user:displayUser}=useAuth();
-    const [standaloneScale,setStandaloneScale]=useState(()=>readCadDisplaySettings(displayUser?.id).scale);
-    const fitScale=useCadFitScale(standaloneScale,displayUser?.id);
-    const zoom=embedded?1:fitScale;
-    useEffect(()=>{const sync=()=>setStandaloneScale(readCadDisplaySettings(displayUser?.id).scale);sync();window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[displayUser?.id]);
     const workstationRef=React.useRef(null);
     const statusBarRef=React.useRef(null);
     useEffect(()=>{
         if(embedded||!workstationRef.current)return;
         const host=workstationRef.current;
-        const measure=()=>{host.style.setProperty('--cad-standalone-height',`${Math.max(280,window.innerHeight-Math.max(0,host.getBoundingClientRect().top)-8)/zoom}px`);const parent=host.parentElement;if(parent){const width=Math.min(parent.clientWidth,window.innerWidth-Math.max(0,parent.getBoundingClientRect().left));if(width>0){host.style.width=(width/zoom)+'px';host.style.maxWidth=(width/zoom)+'px';}}};
+        const measure=()=>{const main=host.closest('main[data-page]');host.style.setProperty('--cad-standalone-height',Math.max(280,main?.clientHeight||window.innerHeight-100)+'px');};
+        const observer=typeof ResizeObserver==='function'?new ResizeObserver(measure):null;
+        const main=host.closest('main[data-page]');if(main)observer?.observe(main);
         measure();window.addEventListener('resize',measure);
-        return()=>window.removeEventListener('resize',measure);
-    },[embedded,zoom]);
+        return()=>{observer?.disconnect();window.removeEventListener('resize',measure);};
+    },[embedded]);
     const navigate = useNavigate();
     const location=useLocation();
     const [currentUser, setCurrentUser] = useState(null);
@@ -760,7 +757,7 @@ function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inApp
 
 
     return (
-        <div ref={workstationRef} style={!embedded?{zoom,'--dispatch-zoom':zoom}:undefined} data-high-zoom={!embedded&&zoom>1.24} className={"bps-command-page cad-command-workstation pf-cad-workspace pf-dispatch-workspace tac-console tac-dispatch dispatch-v3 dispatch-workspace-v4 relative flex h-full min-h-0 flex-col overflow-hidden text-white "+(!embedded?' cad-dispatch-standalone':'')}>
+        <div ref={workstationRef}  className={"bps-command-page cad-command-workstation pf-cad-workspace pf-dispatch-workspace tac-console tac-dispatch dispatch-v3 dispatch-workspace-v4 relative flex h-full min-h-0 flex-col overflow-hidden text-white "+(!embedded?' cad-dispatch-standalone':'')}>
             <NewCallAlert call={pendingAlertCall} onAcknowledge={handleAcknowledge} />
 
             {/* ══ TOP SYSTEM BAR ══ */}

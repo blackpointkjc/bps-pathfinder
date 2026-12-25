@@ -11,7 +11,7 @@ const name=unit=>[unit?.rank,unit?.last_name].filter(Boolean).join(' ')||unit?.f
 const key=call=>String(call?.id||'');
 const displayTime=call=>{const time=cadAnchor(call);return time?new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(time)+' ET':'Not recorded'};
 const status=call=>isOpenIncident(call)?call.status||'Reported':'Closed';
-export default function CadOperations({ calls=[], units=[], propertyIds=new Set(), loading=false, propertyLog={}, rosterLoading=false, rosterError='', lastRosterVerifiedAt, rateLimited=false, onOpenCall, onOpenUnit, onMap, onDispatch, onDispatchCall, onNewIncident, onRefresh, dispatchAllowed=false }) {
+export default function CadOperations({ calls=[], units=[], propertyIds=new Set(), loading=false, propertyLog={}, rosterLoading=false, rosterError='', lastRosterVerifiedAt, rateLimited=false, onOpenCall, onOpenUnit, onMap, onRefresh }) {
  const [scope,setScope]=useState('property');
  const [filter,setFilter]=useState('all');
  const [query,setQuery]=useState('');
@@ -38,9 +38,7 @@ export default function CadOperations({ calls=[], units=[], propertyIds=new Set(
     <div className="pf-deck-deck-title"><RadioTower size={21}/><div><h1>CAD command center</h1><span>{rateLimited?'Feed delayed · last received data':loading?'Connecting to CAD feed…':'Computer-aided dispatch'}</span></div></div>
     <div className="pf-deck-deck-actions">
       <button type="button" onClick={onMap}><MapIcon size={16}/> Map window <ArrowUpRight size={13}/></button>
-      {dispatchAllowed&&<button type="button" onClick={onDispatch}><RadioTower size={16}/> Dispatch window <ArrowUpRight size={13}/></button>}
       <button type="button" onClick={onRefresh||propertyLog.refresh} disabled={propertyLog.refreshing}><RefreshCw size={15}/><span>Refresh</span></button>
-      {dispatchAllowed&&<button type="button" className="pf-deck-new" onClick={onNewIncident}><Plus size={17}/> New incident</button>}
     </div>
   </div>
   <div className="pf-deck-metrics" aria-label="Live workload">
@@ -90,7 +88,6 @@ export default function CadOperations({ calls=[], units=[], propertyIds=new Set(
        <div className="pf-deck-narrative"><h4>Incident narrative</h4><p>{(typeof selected.description==='string'&&selected.description)||(typeof selected.notes==='string'&&selected.notes)||'No narrative recorded.'}</p></div>
      </div><footer className="pf-deck-detail-actions">
        <button type="button" aria-label={'Open incident '+cadReferenceValue(selected)} onClick={()=>onOpenCall?.(selected)}><FileText size={16}/> Open incident record <ArrowRight size={16}/></button>
-       {dispatchAllowed&&isOpenIncident(selected)&&deck.live.some(c=>key(c)===key(selected))&&<button type="button" className="pf-deck-new" onClick={()=>onDispatchCall?.(selected)}><RadioTower size={16}/> Manage / assign</button>}
      </footer></>:<div className="pf-deck-detail-empty"><FileText size={23}/><p>Select a queue entry or map marker to view its information.</p><button type="button" onClick={()=>{setMapOpen(false);setPanel('calls')}}>Browse incidents <ArrowRight size={15}/></button></div>}
    </section>
    <section className="pf-deck-map pf-deck-pane" aria-label="Live operations map">

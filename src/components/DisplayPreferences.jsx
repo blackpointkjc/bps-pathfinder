@@ -15,7 +15,7 @@ export default function DisplayPreferences({ userId, externalGps=false }) {
     catch { return { ...DISPLAY_DEFAULTS }; }
   });
   const [cadScale,setCadScale]=useState(()=>readCadDisplaySettings(userId).scale);
-  useEffect(()=>{const sync=()=>setCadScale(readCadDisplaySettings(userId).scale);window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[]);
+  useEffect(()=>{const sync=()=>setCadScale(readCadDisplaySettings(userId).scale);window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[userId]);
   const changeCadScale=scale=>{const next=writeCadDisplaySettings({...readCadDisplaySettings(userId),scale},userId);setCadScale(next.scale);window.dispatchEvent(new CustomEvent('bps-cad-display-changed',{detail:next}));};
   const [profile,setProfile]=useState(()=>resolveFieldDisplay({...readFieldDisplayInput(window,externalGps),mode:settings.layout}));
   useLayoutEffect(()=>{
@@ -64,7 +64,7 @@ export default function DisplayPreferences({ userId, externalGps=false }) {
       </DialogTrigger>
       <DialogContent className="pf-display-panel pf-display-fit bg-slate-900 text-white border-slate-600">
         <header className="pf-display-heading"><DialogTitle>Display settings</DialogTitle>
-        <DialogDescription>Changes apply immediately.</DialogDescription></header>
+        <DialogDescription>Changes apply immediately across Pathfinder.</DialogDescription></header>
         <div className="pf-display-scroll" tabIndex={0} role="region" aria-label="Scrollable display options">
 
         <fieldset className="pf-display-group">
@@ -84,7 +84,7 @@ export default function DisplayPreferences({ userId, externalGps=false }) {
           </div>
         </fieldset>
 
-        <fieldset className="pf-display-group"><legend>CAD workspace zoom</legend><CadZoomControls value={cadScale} onChange={changeCadScale}/><p>{isCompactCadAccount(userId)?'Auto fit compensates for your display scaling.':'Adjust CAD workspace magnification.'}</p></fieldset>
+        <fieldset className="pf-display-group"><legend>Workspace zoom (all pages)</legend><CadZoomControls value={cadScale} onChange={changeCadScale}/><p>Choose the size of all workspace pages. The header and dialogs remain anchored to your screen.</p></fieldset>
         <fieldset className="pf-display-group">
           <legend>Contrast</legend>
           <div className="pf-choice-row">

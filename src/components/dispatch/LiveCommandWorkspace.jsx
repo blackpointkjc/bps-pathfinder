@@ -27,11 +27,8 @@ export default function LiveCommandWorkspace({calls=[],allCalls=[],units=[],load
    const host=root.closest('main[data-page]');
    let frame=0;
    const measure=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{
-     const bottom=Math.min(window.innerHeight,window.visualViewport?.height||window.innerHeight,host?.getBoundingClientRect().bottom||window.innerHeight);
-     const top=Math.max(root.getBoundingClientRect().top,host?.getBoundingClientRect().top||0,0);
-     const height=Math.floor(bottom-top-3);
-     if(height>0)root.style.setProperty('--command-available-height',(height/standaloneZoom)+'px');
-     if(standaloneZoom!==1&&root.parentElement){const parent=root.parentElement,box=parent.getBoundingClientRect();const width=Math.min(parent.clientWidth,window.innerWidth-Math.max(0,box.left));if(width>0){root.style.width=(width/standaloneZoom)+'px';root.style.maxWidth=(width/standaloneZoom)+'px';}}
+     const height=Math.max(0,(host?.clientHeight||window.innerHeight-120)-3);
+     if(height>0)root.style.setProperty('--command-available-height',height+'px');
    });};
    const observer=typeof ResizeObserver==='function'?new ResizeObserver(measure):null;
    if(host)observer?.observe(host);
@@ -97,7 +94,7 @@ export default function LiveCommandWorkspace({calls=[],allCalls=[],units=[],load
  const closeIncident=()=>{onClose?.();setRightPane('units');setScreen('operations');};
  const showUnits=()=>{setRightPane('units');setScreen('units');setExpandedMap(false);};
  const run=async(key,task)=>{if(working)return;setWorking(key);setError('');try{await task();}catch(e){setError(e?.response?.data?.error||e.message||'Action could not be saved.');}finally{setWorking('');}};
- return <div ref={commandRef} style={standaloneZoom!==1?{zoom:standaloneZoom,width:'100%',maxWidth:'100%'}:undefined} data-high-zoom={standaloneZoom>1.24} className={'tac-console tac-command'+(unified?' cc-command-host':'')}>
+ return <div ref={commandRef}  className={'tac-console tac-command'+(unified?' cc-command-host':'')}>
   {!officerMode&&<header className="tac-header"><div className="tac-brand"><Radio size={23}/><div><small>BLACK POINT · OPERATIONS</small><h1>{officerMode?'Officer command':'Command / Control'}</h1></div></div><div className="tac-header-actions"><span className="tac-feed-state"><i data-state={rateLimited||syncStatus.state==='error'?'warning':loading?'loading':'ready'}/>{rateLimited?'RATE LIMITED':loading?'SYNCING':syncStatus.state==='error'?'DEGRADED':'CAD FEED'}</span><button onClick={onRefresh}><RefreshCw size={15}/> Refresh</button>{actions}<button onClick={()=>setUtilityPanel('duty')}>Duty settings</button></div></header>}
   {!officerMode&&<div className="tac-command-strip">{[
     ['ALL INCIDENTS',allCalls.length,'all','normal'],['UNASSIGNED',allCalls.filter(needsDispatch).length,'unassigned','warning'],['P1 / P2',critical.length,'urgent','danger'],['OVERDUE',allCalls.filter(c=>cadServiceLevel(c).state==='overdue').length,'overdue','danger'],['AVAILABLE',available.length,'resources','ready'],['DISTRESS',units.filter(u=>String(u.status).toLowerCase()==='distress').length,'distress','danger']

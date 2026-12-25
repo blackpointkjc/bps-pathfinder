@@ -1,7 +1,8 @@
 const STORAGE_KEY = 'bps:cad-display-settings';
 export const COMPACT_CAD_ACCOUNT='6ad8de63574c2fb0c92a7ed3';
 export const isCompactCadAccount=id=>id===COMPACT_CAD_ACCOUNT;
-const storageKey=id=>isCompactCadAccount(id)?STORAGE_KEY+':103:fit-v2':STORAGE_KEY;
+const legacyKey=id=>isCompactCadAccount(id)?STORAGE_KEY+':103:fit-v2':STORAGE_KEY;
+const storageKey=id=>id?STORAGE_KEY+':account:'+String(id):STORAGE_KEY;
 const defaults=id=>({...DEFAULTS,scale:isCompactCadAccount(id)?'autoFit':'standard'});
 
 /**
@@ -10,7 +11,7 @@ const defaults=id=>({...DEFAULTS,scale:isCompactCadAccount(id)?'autoFit':'standa
  * workspace scale and layout choices are personal and persisted per browser.
  */
 export const CAD_SCALES = [
-  { id: 'autoFit', label: 'Auto fit', value: 2/3, note: 'Compensates for high DPI on Unit 103' },
+  { id: 'autoFit', label: 'Auto fit', value: 2/3, note: 'Adapts to available screen size and display scaling' },
   { id: 'fit85', label: 'Fit workstation', value: 0.85, note: 'Extra workspace for short displays' },
   { id: 'compact', label: 'Compact', value: 0.9, note: 'Fits more rows on a small screen' },
   { id: 'standard', label: 'Standard', value: 1, note: 'Default CAD sizing' },
@@ -26,7 +27,8 @@ const DEFAULTS = { scale: 'standard', monitor: true, showMap: true };
 export function readCadDisplaySettings(userId) {
   const fallback=defaults(userId);
   try {
-    const raw = window.localStorage.getItem(storageKey(userId));
+    let raw = window.localStorage.getItem(storageKey(userId));
+    if(!raw&&isCompactCadAccount(userId)){raw=window.localStorage.getItem(legacyKey(userId));}
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
     return {

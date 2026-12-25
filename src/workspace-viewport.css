@@ -1,0 +1,15 @@
+/* The shell keeps its physical viewport. Only the flexing page scrollport is
+   magnified; width is AUTO so the browser accounts for zoom once. No inverse
+   percentages, translated origins, or competing page-level zooms. */
+.cad-app>section{min-width:0;max-width:100%;overflow:hidden}
+.cad-app main[data-page].mobile-field-content{align-self:stretch;flex:1 1 0!important;width:auto!important;max-width:none!important;min-width:0!important;min-height:0!important;box-sizing:border-box;overflow-x:auto!important;overflow-y:auto!important;position:relative;container-type:inline-size}
+.cad-app main[data-page]>.cad-terminal-shell,.cad-app main[data-page]>.tac-console,.cad-app main[data-page]>.pf-cad-workspace{width:100%!important;max-width:100%!important;min-width:0!important;margin-inline:0!important;box-sizing:border-box}
+.cad-app main[data-page] .pf-deck-deck,.cad-app main[data-page] .cad-terminal-screen{min-width:0;max-width:100%;box-sizing:border-box}
+.cad-app main[data-page]>.cad-terminal-shell{height:var(--cad-scaled-height,100%)!important}
+.cad-app main[data-page]>.ops-workspace{min-width:0;width:100%;max-width:100%}
+.cad-app main[data-page] :is(img,video,canvas,iframe){max-width:100%}
+.cad-app .pathfinder-header{flex-wrap:wrap;min-width:0}
+.cad-app .pathfinder-header>div{min-width:0;flex-wrap:wrap}
+.cad-app .pathfinder-header .pf-display-trigger{flex:none}
+.cad-app .cad-secondary-header-slot{min-width:0;max-width:100%}
+@container(max-width:700px){.ops-workspace .ops-workspace-inner{padding-inline:10px}.ops-workspace .ops-welcome{flex-wrap:wrap}.ops-workspace .ops-account{max-width:100%}}

@@ -1,5 +1,6 @@
 import { lazy,createElement,useState } from 'react';
 import Layout,{canAccessPage} from '@/Layout';
+import Home from '../pages/Home.jsx';
 import {prepareToolLoaders} from './workspacePreparation';
 import {queryClientInstance} from './query-client';
 import generatedConfig from '../pages.config.js?raw';
@@ -9,6 +10,7 @@ const pageModules = import.meta.glob('../pages/*.jsx');
 // Explicit load paths for security-sensitive browser routes. These pages must
 // remain available even when the builder regenerates pages.config.js.
 const browserRouteLoaders = {
+  Home: () => Promise.resolve({default:Home}),
   ProfessionalStandards: () => import('../pages/ProfessionalStandards.jsx'),
   VisitorPortal: () => import('../pages/VisitorPortal.jsx'),
   AdminBrowserControl: () => import('../pages/AdminBrowserControl.jsx'),
@@ -19,7 +21,7 @@ const imports = Object.fromEntries([...generatedConfig.matchAll(/^import\s+(\w+)
 const registry = generatedConfig.match(/^export const PAGES\s*=\s*\{([\s\S]*?)\n\}/m)?.[1] || '';
 const entries = [...registry.matchAll(/["']([^"']+)["']\s*:\s*(\w+)/g)].map(([, name, component]) => [name, imports[component]]);
 const routes = new Map([...entries, ['ProfessionalStandards','ProfessionalStandards.jsx'], ['VisitorPortal','VisitorPortal.jsx'], ['ParkingRecords', 'ParkingRecords.jsx'], ['ClientParkingRecords', 'ClientParkingRecords.jsx'], ['UnitStatus', 'UnitStatus.jsx'], ['AdminAbsenceCoverage', 'AdminAbsenceCoverage.jsx'], ['AdminBrowserControl', 'AdminBrowserControl.jsx'], ['CorporateBrowser', 'CorporateBrowser.jsx'], ['PostOrders','PostOrders.jsx'], ['DispatcherShiftReports','DispatcherShiftReports.jsx'], ['AccountingOverview','AccountingOverview.jsx'], ['AdminAIScheduling','AdminAIScheduling.jsx'], ['AdminAutoDispatchControls','AdminAutoDispatchControls.jsx'], ['AdminPromotions','AdminPromotions.jsx'], ['AdminPropertyDutyRules','AdminPropertyDutyRules.jsx'], ['AdminSupervisorCodes','AdminSupervisorCodes.jsx'], ['HROverview','HROverview.jsx'], ['SupervisorCommandBoard','SupervisorCommandBoard.jsx'], ['SupervisorOverview','SupervisorOverview.jsx'], ['SupervisorShiftHandover','SupervisorShiftHandover.jsx'], ['TrainerOverview','TrainerOverview.jsx'], ['VAContactSheet','VAContactSheet.jsx']]);
-const loadedModules=new Map(),modulePromises=new Map(),routeLoaders=new Map();
+const loadedModules=new Map([['Home.jsx',{default:Home}]]),modulePromises=new Map(),routeLoaders=new Map();
 // A module request can fail while the preview server is rebuilding or restarting.
 // Wait for it to come back, re-request the module, and only then reload the shell.
 const MODULE_FETCH_ERROR=/Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|dynamically imported module/i;
@@ -33,7 +35,7 @@ function recoverModuleGraph(){
   if((state.count||0)>=4||Date.now()-(state.at||0)<15000)return false;
   sessionStorage.setItem(RECOVERY_KEY,JSON.stringify({count:(state.count||0)+1,at:Date.now()}));
  }catch{return false;}
- window.location.reload();
+ const url=new URL(window.location.href);url.searchParams.set('_pathfinder_refresh',String(Date.now()));window.location.replace(url.toString());
  return true;
 }
 async function importWithRecovery(source,file){
@@ -50,7 +52,7 @@ async function importWithRecovery(source,file){
    // a fresh cache key so the browser cannot reuse the failed module graph.
    if(import.meta.env.DEV){
     try{
-     return await import(/* @vite-ignore */ `/src/pages/${file}?t=${Date.now()}`);
+     return await source();
     }catch(bustError){
      lastError=bustError;
     }

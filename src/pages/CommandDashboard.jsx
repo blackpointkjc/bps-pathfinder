@@ -1,5 +1,4 @@
 import {isDispatchDuty} from '@/lib/dispatchDuty';
-import {useCadFitScale} from '@/hooks/useCadFitScale';
 import useRecentPropertyIncidents from '@/hooks/useRecentPropertyIncidents';
 import usePropertyAssignmentCalls from '@/hooks/usePropertyAssignmentCalls';
 import { withoutClosedPropertyCalls } from '@/lib/cadWorkspaceModel';
@@ -58,13 +57,11 @@ function CommandDashboardInner({embedded=false}) {
     const displayUserId=authenticatedUser?.id;
     const [monitor,setMonitor]=useState(()=>readCadDisplaySettings(displayUserId).monitor);
     const toggleMonitor=()=>setMonitor(previous=>writeCadDisplaySettings({...readCadDisplaySettings(displayUserId),monitor:!previous},displayUserId).monitor);
-    const [localScale,setLocalScale]=useState(()=>readCadDisplaySettings(displayUserId).scale);
-    const fitScale=useCadFitScale(localScale,displayUserId);
     const propertyLog=useRecentPropertyIncidents(authenticatedUser?.id);
     const calls = useMemo(() => withoutClosedPropertyCalls(liveCalls, propertyLog.rows), [liveCalls, propertyLog.rows]);
     const {ids:propertyIds,error:propertyError}=usePropertyAssignmentCalls(calls);
     const {ids:monitoredIds,toggle:togglePin}=useCadMonitorSelection(authenticatedUser?.id||authenticatedUser?.email);
-    useEffect(()=>{const sync=()=>{const next=readCadDisplaySettings(displayUserId);setLocalScale(next.scale);setMonitor(next.monitor);};sync();window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[displayUserId]);
+    useEffect(()=>{const sync=()=>{const next=readCadDisplaySettings(displayUserId);setMonitor(next.monitor);};sync();window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[displayUserId]);
 
     const [currentUser, setCurrentUser] = useState(() => authenticatedUser ? { ...authenticatedUser, status: authenticatedUser.status || getLastOfficerStatus() || 'Out of Service' } : null);
     const [syncStatus, setSyncStatus]           = useState({ state: 'syncing', lastSync: null, added: 0, updated: 0, total: 0, error: null });
@@ -173,7 +170,7 @@ function CommandDashboardInner({embedded=false}) {
 
     return <>
       {!embedded&&monitor&&<CadIncidentMonitor calls={calls} loading={loading} onOpen={setSelectedCall} onCollapse={toggleMonitor} selectedIds={monitoredIds} onTogglePin={togglePin} propertyIds={propertyIds}/>}
-      <LiveCommandWorkspace propertyRows={propertyLog.rows} propertyLoading={propertyLog.loading} propertyRefreshing={propertyLog.refreshing} propertyFetchedAt={propertyLog.fetchedAt} propertyLogError={propertyLog.error} onPropertyRefresh={propertyLog.refresh} propertyIds={propertyIds} propertyError={propertyError} currentUser={currentUser} selfAttachUser={isOperationalOfficer(currentUser)&&!isDispatchDuty(currentUser)?currentUser:null} monitoredIds={monitoredIds} onTogglePin={togglePin} standaloneMonitor={!embedded?monitor:undefined} onToggleMonitor={!embedded?toggleMonitor:undefined} emergencyControl={!embedded&&<OfficerDistressButton currentUser={currentUser} compact/>} hideLocalDuty={embedded} officerMode standaloneZoom={embedded?1:fitScale} unified={true} showMap={false} canManage={false} calls={calls} allCalls={calls} units={statusUnits} loading={loading} syncStatus={syncStatus} rateLimited={rateLimited} onRefresh={()=>{manualRefresh();refreshRoster(true);propertyLog.refresh();}} rosterLoading={rosterLoading} rosterError={rosterError} onRetryRoster={()=>refreshRoster(true)}
+      <LiveCommandWorkspace propertyRows={propertyLog.rows} propertyLoading={propertyLog.loading} propertyRefreshing={propertyLog.refreshing} propertyFetchedAt={propertyLog.fetchedAt} propertyLogError={propertyLog.error} onPropertyRefresh={propertyLog.refresh} propertyIds={propertyIds} propertyError={propertyError} currentUser={currentUser} selfAttachUser={isOperationalOfficer(currentUser)&&!isDispatchDuty(currentUser)?currentUser:null} monitoredIds={monitoredIds} onTogglePin={togglePin} standaloneMonitor={!embedded?monitor:undefined} onToggleMonitor={!embedded?toggleMonitor:undefined} emergencyControl={!embedded&&<OfficerDistressButton currentUser={currentUser} compact/>} hideLocalDuty={embedded} officerMode standaloneZoom={1} unified={true} showMap={false} canManage={false} calls={calls} allCalls={calls} units={statusUnits} loading={loading} syncStatus={syncStatus} rateLimited={rateLimited} onRefresh={()=>{manualRefresh();refreshRoster(true);propertyLog.refresh();}} rosterLoading={rosterLoading} rosterError={rosterError} onRetryRoster={()=>refreshRoster(true)}
         onOpen={setSelectedCall} selectedCall={selectedCall} onClose={()=>setSelectedCall(null)} 
         canChangePriority={false} canClear={false}
         priorityOf={getCallPriority} identifierOf={getCallIdentifier} incidentOf={cleanIncident} timeOf={fmtTime} elapsedOf={elapsed} elapsedTimestampOf={elapsedAnchor} initialFocus={cadFocus}
