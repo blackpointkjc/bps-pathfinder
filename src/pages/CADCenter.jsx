@@ -14,12 +14,13 @@ import {canAccessDispatchCenter,canAccessCadAdminPages} from '@/lib/dispatchPerm
 import {hasCadAccess,allowedCenters} from '@/lib/workspaceAccess';
 import useCadMonitorSelection from '@/hooks/useCadMonitorSelection';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Activity, AlertTriangle, ClipboardList, History, LayoutDashboard, Map, MoreHorizontal, RadioTower, Search, Shield, Users } from 'lucide-react';
+import { Activity, AlertTriangle, ClipboardList, History, LayoutDashboard, Map, RadioTower, Search, Shield, Users } from 'lucide-react';
 import { CadClock } from '@/components/dispatch/CadTerminal';
 import '@/components/dispatch/cad-center-terminal.css';
 import '@/components/dispatch/cad/cad-workspace-layout.css';
 import '@/components/dispatch/cad/cad-operations.css';
 import '@/components/dispatch/cad/cad-command-deck.css';
+import '@/components/dispatch/cad/cad-workstation-fit.css';
 import { Navigate,useLocation, useNavigate } from 'react-router-dom';
 import { DashboardDataProvider, useDashboardData, useOptionalDashboardData } from '@/lib/DashboardDataContext';
 import useCadRoster,{CadRosterProvider} from '@/hooks/useCadRoster';
@@ -105,8 +106,6 @@ function CadShell({ embedded = false }) {
   },[]);
   useEffect(()=>{if(!dispatchAllowed){dispatchDraft.current=false;setWindows(previous=>previous.filter(entry=>entry.id!=='dispatch'))}},[dispatchAllowed]);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [headerTarget, setHeaderTarget] = useState(null);
-  const [pageToolsOpen, setPageToolsOpen] = useState(false);
   const [universalHeader, setUniversalHeader] = useState(null);
   useLayoutEffect(() => {
     setUniversalHeader(document.getElementById('pathfinder-cad-header-slot'));
@@ -128,7 +127,6 @@ function CadShell({ embedded = false }) {
     ? OVERVIEW
     : tools.find(tool => tool.id === requestedTool) || tools[0];
   const Component = active.component;
-  useEffect(() => setPageToolsOpen(false), [active.id]);
   const propertyLog = useRecentPropertyIncidents(user?.id, active.id === 'overview');
   const calls = useMemo(() => withoutClosedPropertyCalls(liveCalls, propertyLog.rows), [liveCalls, propertyLog.rows]);
   const {ids:propertyIds}=usePropertyAssignmentCalls(calls);
@@ -222,11 +220,13 @@ function CadShell({ embedded = false }) {
       const viewport = host.closest('main[data-page]');
       const bottom = Math.min(window.innerHeight, window.visualViewport?.height||window.innerHeight, viewport?.getBoundingClientRect().bottom || window.innerHeight);
       const height = Math.max(0, Math.floor(bottom - Math.max(0, host.getBoundingClientRect().top, viewport?.getBoundingClientRect().top || 0) - 2));
-      if (height > 0) setViewportHeight(height);
+      if (height > 0) setViewportHeight(previous=>previous===height?previous:height);
     };
     measure();
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
     if (host.parentElement) observer?.observe(host.parentElement);
+    const slot=document.getElementById('pathfinder-cad-header-slot');
+    if(slot)observer?.observe(slot);
     window.addEventListener('resize', measure);
     window.visualViewport?.addEventListener('resize', measure);
     return () => {
@@ -330,14 +330,7 @@ function CadShell({ embedded = false }) {
         </button>
       </div>
       {allowedCenters(user).some(center=>['officer','supervisor'].includes(center))&&<CadMyStatus key={user?.id} user={user} />}
-      <button type="button" className="cad-page-tools-toggle" aria-label={active.label + ' controls'}
-        title={active.label + ' controls'} aria-controls="cad-current-page-tools" aria-expanded={pageToolsOpen}
-        onClick={() => setPageToolsOpen(open => !open)}>
-        <MoreHorizontal size={16} aria-hidden="true" />
-      </button>
-      <div ref={setHeaderTarget} id="cad-current-page-tools" className="cad-context-actions"
-        data-open={pageToolsOpen} aria-label={active.label + ' controls'}
-        onKeyDown={event => { if (event.key === 'Escape') setPageToolsOpen(false); }} />
+
     </div>;
 
   return <section ref={hostRef} className={'cad-console-shell cad-terminal-shell cad-shell-' + active.id+(active.id==='command'?' cad-command-v2':'')} data-workstation={active.id} data-cad-shell="operations" data-high-zoom={scale>1.24} style={shellStyle}>
@@ -355,7 +348,7 @@ function CadShell({ embedded = false }) {
       onOpen={openStatusTarget}
     />}
     <div className={'cad-active-screen cad-terminal-screen cad-screen-' + active.id} role="region" aria-label={active.label}>
-      <CadHeaderTarget.Provider value={headerTarget}>
+      <CadHeaderTarget.Provider value={null}>
       <Suspense fallback={<CadToolLoading label={active.label}/>}>{active.id === 'overview' ? <CadOperations calls={calls} units={units} propertyIds={propertyIds}
           loading={loading} propertyLog={propertyLog} rosterLoading={rosterLoading} rosterError={rosterError||directoryError} lastRosterVerifiedAt={lastVerifiedAt} rateLimited={rateLimited}
           dispatchAllowed={dispatchAllowed} onRefresh={()=>{refreshAll();propertyLog.refresh?.()}} onNewIncident={()=>openDispatch(null,true)} onDispatchCall={call=>openDispatch(call)} onDispatch={()=>openDispatch()}

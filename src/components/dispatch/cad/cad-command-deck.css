@@ -12,7 +12,7 @@
 .pf-deck-pane{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--deck-rule);border-radius:7px;background:var(--deck-panel)}
 .pf-deck-pane-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:47px;flex:none;padding:7px 10px;background:var(--deck-head);border-bottom:1px solid var(--deck-rule);min-width:0}
 .pf-deck-pane-head h2{font-size:14px;line-height:1.2;font-weight:750;margin:0}.pf-deck-pane-head small{display:block;font-size:11px;color:var(--deck-muted);margin-top:3px}.pf-deck-pane-head button{min-height:30px;font-size:11px}
-.pf-deck-queue{grid-area:queue}.pf-deck-map{grid-area:map}.pf-deck-detail{grid-area:units;display:none}.pf-deck-units{grid-area:units}
+.pf-deck-queue{grid-area:queue}.pf-deck-center{grid-area:map;display:flex;position:relative;min-width:0;min-height:0;overflow:hidden;isolation:isolate}.pf-deck-center>.pf-deck-pane{flex:1 1 0;min-width:0;min-height:0}.pf-deck-detail{display:none}.pf-deck-units{grid-area:units}
 .pf-deck-queue-controls{padding:7px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--deck-rule);background:#122033;flex:none}
 .pf-deck-source-tabs,.pf-deck-filter{display:flex;gap:4px;min-width:0}.pf-deck-source-tabs button,.pf-deck-filter button{display:flex;justify-content:center;align-items:center;gap:5px;flex:1;min-width:0;padding:6px 4px;min-height:32px;font-size:11px;font-weight:650;background:#22334a;color:#bacde3;border:1px solid #3b516c;border-radius:5px;text-align:center}.pf-deck-source-tabs button[aria-pressed=true],.pf-deck-filter button[aria-pressed=true],.pf-deck-panel-tabs button[aria-pressed=true]{color:#0e263e;background:#bdd9ff;border-color:#bdd9ff}.pf-deck-source-tabs button b{font-size:12px;font-variant-numeric:tabular-nums}
 .pf-deck-search{flex:none;height:36px;min-height:36px;display:flex;align-items:center;gap:7px;padding:0 8px;background:#0f1b2c;border:1px solid #415775;border-radius:5px;color:#9fb6d2;min-width:0}.pf-deck-search input{min-width:0;flex:1;width:100%;height:33px!important;min-height:0!important;padding:0!important;border:0!important;background:transparent;outline:none;color:#fff;font-size:12px}.pf-deck-search input::placeholder{color:#9db2cb}.pf-deck-search:focus-within{border-color:#9ccaff}
@@ -29,10 +29,26 @@
 .pf-deck-deck :is(button,input):focus-visible{outline:2px solid #a5caff;outline-offset:-2px}
 @media(prefers-reduced-motion:no-preference){.pf-deck-incident-row[data-priority=critical][data-closed=false] .pf-deck-priority{animation:pf-deck-pulse 1.7s infinite}.pf-deck-incident-row[data-priority=high][data-closed=false] .pf-deck-priority{animation:pf-deck-pulse 2.5s infinite}@keyframes pf-deck-pulse{50%{filter:brightness(1.35)}}}
 
-/* Desktop: incident inspector and unit roster share the right rail, never
-   the map's vertical space. Compact summary cards cannot wrap into a second row. */
-.pf-deck-deck[data-panel=incident] .pf-deck-detail{display:flex}
-.pf-deck-deck[data-panel=incident] .pf-deck-units{display:none}
+/* Center swaps details and live map without changing the side rails. The
+   tactical overlay is bounded by the center, not a route or browser popup. */
+.pf-deck-deck[data-panel=incident] .pf-deck-detail,.pf-deck-deck[data-map-open=true][data-selected=true] .pf-deck-detail{display:flex}
+.pf-deck-deck[data-panel=incident][data-map-open=false] .pf-deck-map{display:none}
+.pf-deck-deck[data-map-open=true] .pf-deck-detail{display:flex}
+.pf-deck-deck[data-map-open=true] .pf-deck-map{position:absolute;inset:0;z-index:5;display:flex;box-shadow:0 8px 30px #000b}
+.pf-deck-center-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.pf-deck-center .pf-deck-pane-head{min-height:47px;padding:7px 10px;flex-wrap:wrap}
+.pf-deck-center .pf-deck-detail-body{padding:16px;display:flex;flex-direction:column;gap:14px}
+.pf-deck-center .pf-deck-detail-main{padding-bottom:12px;border-bottom:1px solid var(--deck-rule);align-items:flex-start}
+.pf-deck-center .pf-deck-detail-main h3{font-size:21px;line-height:1.3}
+.pf-deck-center .pf-deck-detail-main p{font-size:14px;line-height:1.45}
+.pf-deck-center .pf-deck-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:8px;margin:0}
+.pf-deck-center .pf-deck-facts>div{background:#1b2c41;border:1px solid var(--deck-rule);border-radius:5px;padding:10px}
+.pf-deck-center .pf-deck-facts dt{font-size:12px}.pf-deck-center .pf-deck-facts dd{font-size:14px;margin-top:4px}
+.pf-deck-center .pf-deck-narrative{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.pf-deck-center .pf-deck-narrative h4{font-size:13px;color:#dce8f6;font-weight:700;margin:0 0 7px}
+.pf-deck-center .pf-deck-narrative p{margin:0}
+.pf-deck-center .pf-deck-detail-actions{justify-content:flex-start}.pf-deck-center .pf-deck-detail-actions button{flex:0 1 auto;font-size:12px;min-height:36px}
+
 .pf-deck-map-content .tac-map-panel{flex:1 1 0!important;border:0!important;border-radius:0}
 .pf-deck-map-content .tac-map-legend{flex:none!important;font-size:10px!important;gap:4px 8px;padding:5px 7px}
 .pf-deck-map-content .tac-map-camera-tools button{min-height:30px!important;height:30px!important;min-width:34px!important;padding:3px 7px!important}
@@ -41,8 +57,8 @@
 .pf-deck-unit-summary{flex:none}
 @container(max-width:1150px){
  .pf-deck-deck-grid{grid-template-columns:minmax(235px,1fr) minmax(0,1.65fr);grid-template-areas:"queue map"}
- .pf-deck-units{display:none}.pf-deck-deck[data-panel=units] .pf-deck-units,.pf-deck-deck[data-panel=incident] .pf-deck-detail{display:flex;grid-area:map}
- .pf-deck-deck:is([data-panel=units],[data-panel=incident]) .pf-deck-map{display:none}
+ .pf-deck-units{display:none}.pf-deck-deck[data-panel=units] .pf-deck-units{display:flex;grid-area:map}
+ .pf-deck-deck[data-panel=units] .pf-deck-center{display:none}
 }
 @container(max-width:760px){
  .pf-deck-deck{padding:5px;gap:5px;min-height:440px}
@@ -52,8 +68,8 @@
  .pf-deck-metrics button{min-height:48px;padding:5px 4px;display:block;text-align:center}
  .pf-deck-metrics button>svg{display:none}.pf-deck-metrics small{font-size:10px}.pf-deck-metrics b{font-size:18px}
  .pf-deck-deck-grid{display:flex;flex-direction:column}
- .pf-deck-deck-grid>.pf-deck-pane{display:none;flex:1}
- .pf-deck-deck[data-panel=calls] .pf-deck-queue,.pf-deck-deck[data-panel=map] .pf-deck-map,.pf-deck-deck[data-panel=incident] .pf-deck-detail,.pf-deck-deck[data-panel=units] .pf-deck-units{display:flex}
+ .pf-deck-deck-grid>.pf-deck-pane,.pf-deck-center{display:none;flex:1}
+ .pf-deck-deck[data-panel=calls] .pf-deck-queue,.pf-deck-deck:is([data-panel=map],[data-panel=incident]) .pf-deck-center,.pf-deck-deck[data-panel=units] .pf-deck-units{display:flex}
  .pf-deck-panel-tabs button{min-height:38px}
 }
 /* Readable workstation navigation. No role-based buttons or scrolling flyout. */

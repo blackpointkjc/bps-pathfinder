@@ -1,0 +1,35 @@
+/* The CAD shell is one measured viewport. Each page owns its local header,
+   filters and scrolling content rather than portaling them into a hidden menu. */
+.cad-terminal-shell[data-cad-shell=operations]{display:flex!important;flex-direction:column;min-width:0;max-width:none!important;gap:0;background:#0a1422}
+.cad-terminal-shell[data-cad-shell=operations]>.cad-terminal-screen{width:100%;min-width:0;flex:1 1 0!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;container-type:inline-size}
+.cad-terminal-shell[data-cad-shell=operations]>.cad-terminal-screen>:is(.tac-console,.cad-resource-board,.ra-root,.cad-map-terminal){width:100%;max-width:none;flex:1 0 360px!important;height:auto!important;min-height:360px!important;min-width:0;box-sizing:border-box}
+.cad-terminal-shell[data-cad-shell=operations]>.cad-screen-command>.cc-command-host{flex:1 0 395px!important;min-height:395px!important}
+.cad-terminal-shell[data-cad-shell=operations]>.cad-screen-command .cc-workspace-v2{min-height:0;flex:1 1 0;min-width:0}
+.cad-terminal-shell[data-cad-shell=operations]>.cad-screen-command .cc-mobile{flex:none;display:flex;flex-wrap:wrap;gap:5px;padding:7px 8px}
+.cad-terminal-shell[data-cad-shell=operations]>.cad-screen-command .cc-grid{flex:1 1 0;min-height:0;min-width:0}
+.cad-terminal-shell[data-cad-shell=operations] .cad-terminal-header{flex:none;padding:8px 12px;min-width:0;gap:8px;flex-wrap:wrap}
+.cad-terminal-shell[data-cad-shell=operations] .cad-terminal-header :is(h1,h2){line-height:1.25}
+.cad-terminal-shell[data-cad-shell=operations] .cad-terminal-filter{flex:none;min-width:0;gap:7px;padding:7px 10px}
+.cad-terminal-shell[data-cad-shell=operations] .cad-terminal-filter label{min-width:0;flex:1 1 180px}
+.cad-terminal-shell[data-cad-shell=operations] .cad-terminal-filter input{width:100%;min-width:0;min-height:34px}
+.cad-terminal-shell[data-cad-shell=operations] .cad-terminal-split{flex:1 1 0;min-height:0;min-width:0;gap:7px}
+.cad-terminal-shell[data-cad-shell=operations] .cad-terminal-scroll{min-height:0;overflow:auto}
+.cad-terminal-shell[data-cad-shell=operations] .cad-map-terminal>.pf-navigation-workspace{height:100%!important;min-height:0!important;min-width:0;flex:1 1 0}
+.cad-terminal-shell[data-cad-shell=operations] .cad-mdt-body{flex:1 1 0;min-height:0;min-width:0;overflow:auto}
+.cad-terminal-shell[data-cad-shell=operations] .cad-status-clean{flex:none;min-width:0}
+.cad-secondary-header-slot .pf-cad-console-controls{display:flex!important;align-items:center;gap:5px 8px;padding:5px 8px;min-width:0;flex-wrap:wrap}
+.cad-secondary-header-slot .pf-cad-console-controls .cad-terminal-nav{display:flex!important;flex:1 1 430px;min-width:0;overflow-x:auto;flex-wrap:nowrap;align-items:stretch;gap:4px;scrollbar-width:thin;padding:2px 0}
+.cad-secondary-header-slot .pf-cad-console-controls .cad-terminal-nav button{min-height:34px;flex:0 0 auto;min-width:0;padding:5px 8px;white-space:nowrap}
+.cad-secondary-header-slot .pf-cad-console-controls .cad-workstation-tools{display:flex!important;flex:0 0 auto;gap:5px}
+.cad-secondary-header-slot .pf-cad-console-controls .cad-workstation-tools button{width:auto;min-height:34px;padding:5px 8px}
+.cad-secondary-header-slot .pf-cad-console-controls .cad-workstation-tools button span{display:inline}
+.cad-secondary-header-slot .pf-cad-console-controls .cad-shared-duty{order:3;flex:1 1 100%;padding:4px 0 1px;border-top:1px solid #304760;min-width:0}
+@container(max-width:900px){
+ .cad-terminal-shell[data-cad-shell=operations]>.cad-terminal-screen>:is(.tac-console,.cad-resource-board,.ra-root,.cad-map-terminal){flex-basis:400px!important;min-height:400px!important}
+ .cad-terminal-shell[data-cad-shell=operations] .cad-terminal-header{padding:7px 9px}
+}
+@media(max-width:600px){
+ .cad-secondary-header-slot .pf-cad-console-controls .cad-terminal-nav{flex:1 1 100%}
+ .cad-secondary-header-slot .pf-cad-console-controls .cad-workstation-tools button span{display:none}
+ .cad-secondary-header-slot .pf-cad-console-controls .cad-shared-duty{overflow-x:auto}
+}

@@ -18,6 +18,7 @@ export default function CadOperations({ calls=[], units=[], propertyIds=new Set(
  const [unitSearch,setUnitSearch]=useState('');
  const [panel,setPanel]=useState('calls');
  const [selectedId,setSelectedId]=useState(null);
+ const [mapOpen,setMapOpen]=useState(false);
  const [now,setNow]=useState(()=>Date.now());
  useEffect(()=>{const interval=setInterval(()=>setNow(Date.now()),15000);return()=>clearInterval(interval)},[]);
  const deck=useMemo(()=>buildCadDeck(calls,propertyLog.rows||[],propertyIds,units,cadPriority),[calls,propertyLog.rows,propertyIds,units]);
@@ -26,11 +27,13 @@ export default function CadOperations({ calls=[], units=[], propertyIds=new Set(
  const assigned=selected?deckAssignedUnits(selected,units):[];
  const visibleUnits=useMemo(()=>units.filter(unit=>unit.live_location_hidden!==true),[units]);
  const roster=deck.roster.filter(u=>[u.unit_number,name(u),unitDutyLabel(u),unitPresence(u)].join(' ').toLowerCase().includes(unitSearch.toLowerCase().trim()));
- const chooseCall=call=>{setSelectedId(key(call));setPanel('incident')};
- const chooseScope=value=>{setScope(value);setFilter('all');setPanel('calls')};
- const statFilter=value=>{setScope(value==='pending'?'property':'all');setFilter(value);setPanel('calls')};
+ const chooseCall=call=>{setSelectedId(key(call));setPanel('incident');setMapOpen(false)};
+ const chooseScope=value=>{setScope(value);setFilter('all');setPanel('calls');setMapOpen(false)};
+ const statFilter=value=>{setScope(value==='pending'?'property':'all');setFilter(value);setPanel('calls');setMapOpen(false)};
  const knownRoster=lastRosterVerifiedAt||units.length>0;
- return <div className="pf-deck-deck" data-panel={panel}>
+ const showTactical=()=>{setMapOpen(true);setPanel('map')};
+ const closeTactical=()=>{setMapOpen(false);setPanel(selected?'incident':'calls')};
+ return <div className="pf-deck-deck" data-panel={panel} data-map-open={mapOpen} data-selected={Boolean(selected)}>
   <div className="pf-deck-deck-heading">
     <div className="pf-deck-deck-title"><RadioTower size={21}/><div><h1>CAD command center</h1><span>{rateLimited?'Feed delayed · last received data':loading?'Connecting to CAD feed…':'Computer-aided dispatch'}</span></div></div>
     <div className="pf-deck-deck-actions">
@@ -48,7 +51,7 @@ export default function CadOperations({ calls=[], units=[], propertyIds=new Set(
     <button type="button" onClick={()=>{setUnitSearch('');setPanel('units')}} data-tone="blue"><Users size={19}/><span><small>Signed-in units</small><b>{knownRoster?deck.roster.length:'—'}</b></span></button>
   </div>
   <div className="pf-deck-panel-tabs" role="group" aria-label="Operations panels">
-    {[['calls','Incidents',List],['map','Map',MapIcon],['incident','Details',FileText],['units','Units',Users]].map(([id,label,Icon])=><button key={id} type="button" aria-pressed={panel===id} onClick={()=>setPanel(id)}><Icon size={15}/>{label}</button>)}
+    {[['calls','Incidents',List],['map','Map',MapIcon],['incident','Details',FileText],['units','Units',Users]].map(([id,label,Icon])=><button key={id} type="button" aria-pressed={panel===id} onClick={()=>{if(id==='map')showTactical();else{setMapOpen(false);setPanel(id)}}}><Icon size={15}/>{label}</button>)}
   </div>
   <div className="pf-deck-deck-grid">
    <section className="pf-deck-queue pf-deck-pane" aria-label="Incident queues">
@@ -76,24 +79,26 @@ export default function CadOperations({ calls=[], units=[], propertyIds=new Set(
       {!lanes.some(l=>l.rows.length)&&!(scope!=='agency'&&(filter==='pending'||filter==='all'))&&<p className="pf-deck-empty">{loading||propertyLog.loading?'Loading incident feed…':'No incidents match this view.'}</p>}
     </div>
    </section>
-   <section className="pf-deck-map pf-deck-pane" aria-label="Live operations map">
-    <header className="pf-deck-pane-head"><div><h2>Live operations map</h2><small>{selected?cadReferenceValue(selected):'Incident and unit locations'}</small></div><button type="button" onClick={onMap}><Crosshair size={16}/> Expand map <ArrowUpRight size={13}/></button></header>
-    <div className="pf-deck-map-content"><Suspense fallback={<div className="pf-deck-empty" role="status">Loading tactical map…</div>}><TacticalCommandMap calls={deck.live} units={visibleUnits} selectedCall={selected&&isOpenIncident(selected)?selected:null} onCallClick={chooseCall}/></Suspense></div>
-    <div className="pf-deck-map-footer"><span><MapPin size={14}/> {deck.live.length} live incident{deck.live.length!==1?'s':''}</span></div>
-   </section>
+   <div className="pf-deck-center" aria-label="Incident and tactical map workspace">
    <section className="pf-deck-detail pf-deck-pane" aria-label="Selected incident details">
-    <header className="pf-deck-pane-head"><div><h2>Incident details</h2><small>{selected?cadReferenceValue(selected):'Select a call to inspect'}</small></div>{selected&&<button type="button" aria-label="Clear selected incident" onClick={()=>{setSelectedId(null);setPanel('units')}}><X size={15}/></button>}</header>
+    <header className="pf-deck-pane-head"><div><h2>Incident details</h2><small>{selected?cadReferenceValue(selected):'Select a call to inspect'}</small></div><div className="pf-deck-center-actions"><button type="button" onClick={showTactical}><MapIcon size={16}/> View tactical map</button>{selected&&<button type="button" aria-label="Clear selected incident" onClick={()=>{setSelectedId(null);setMapOpen(false);setPanel('calls')}}><X size={15}/></button>}</div></header>
     {selected?<><div className="pf-deck-detail-body">
        <div className="pf-deck-detail-main"><span className="pf-deck-priority" data-priority={cadPriority(selected)}>{code[cadPriority(selected)]}</span><div><h3>{selected.incident||'Call for service'}</h3><p><MapPin size={15}/>{selected.location||'Location pending'}</p></div><span className="pf-deck-detail-status">{status(selected)}</span></div>
-       <dl><div><dt>Received</dt><dd>{displayTime(selected)}</dd></div><div><dt>Assigned</dt><dd>{assigned.length} unit{assigned.length!==1?'s':''}</dd></div><div><dt>Reference</dt><dd>{cadReferenceValue(selected)}</dd></div></dl>
+       <dl className="pf-deck-facts"><div><dt>Received</dt><dd>{displayTime(selected)}</dd></div><div><dt>Assigned</dt><dd>{assigned.length} unit{assigned.length!==1?'s':''}</dd></div><div><dt>Reference</dt><dd>{cadReferenceValue(selected)}</dd></div></dl>
        {assigned.length>0&&<p className="pf-deck-assigned">{assigned.map(u=>u.label).join(' · ')}</p>}
        {selected.hazards&&<p className="pf-deck-hazard"><AlertTriangle size={15}/> {selected.hazards}</p>}
-       {selected.description&&<p className="pf-deck-narrative">{selected.description}</p>}
+       <div className="pf-deck-narrative"><h4>Incident narrative</h4><p>{selected.description||selected.notes||'No narrative recorded.'}</p></div>
      </div><footer className="pf-deck-detail-actions">
        <button type="button" aria-label={'Open incident '+cadReferenceValue(selected)} onClick={()=>onOpenCall?.(selected)}><FileText size={16}/> Open incident record <ArrowRight size={16}/></button>
        {dispatchAllowed&&isOpenIncident(selected)&&deck.live.some(c=>key(c)===key(selected))&&<button type="button" className="pf-deck-new" onClick={()=>onDispatchCall?.(selected)}><RadioTower size={16}/> Manage / assign</button>}
-     </footer></>:<div className="pf-deck-detail-empty"><FileText size={23}/><p>Select a queue entry or map marker to view its information.</p><button type="button" onClick={()=>{setPanel('calls')}}>Browse incidents <ArrowRight size={15}/></button></div>}
+     </footer></>:<div className="pf-deck-detail-empty"><FileText size={23}/><p>Select a queue entry or map marker to view its information.</p><button type="button" onClick={()=>{setMapOpen(false);setPanel('calls')}}>Browse incidents <ArrowRight size={15}/></button></div>}
    </section>
+   <section className="pf-deck-map pf-deck-pane" aria-label="Live operations map">
+    <header className="pf-deck-pane-head"><div><h2>Live operations map</h2><small>{selected?cadReferenceValue(selected):'Incident and unit locations'}</small></div><div className="pf-deck-center-actions">{mapOpen?<button type="button" onClick={closeTactical}><X size={16}/> {selected?'Back to incident':'Close tactical map'}</button>:<button type="button" onClick={()=>{setMapOpen(false);setPanel('incident')}}><FileText size={16}/> Incident details</button>}</div></header>
+    <div className="pf-deck-map-content">{(mapOpen||panel!=='incident')&&<Suspense fallback={<div className="pf-deck-empty" role="status">Loading tactical map…</div>}><TacticalCommandMap calls={deck.live} units={visibleUnits} selectedCall={selected||null} onCallClick={chooseCall}/></Suspense>}</div>
+    <div className="pf-deck-map-footer"><span><MapPin size={14}/> {deck.live.length} live incident{deck.live.length!==1?'s':''}</span></div>
+   </section>
+   </div>
    <section className="pf-deck-units pf-deck-pane" aria-label="Signed-in unit status">
     <header className="pf-deck-pane-head"><div><h2>Unit status</h2><small>{rosterError?'Roster unavailable / last confirmed':rosterLoading?'Checking unit status…':deck.roster.length+' signed in'}</small></div></header>
     <div className="pf-deck-unit-summary"><span data-tone="green"><b>{knownRoster?deck.unitSummary.ready:'—'}</b> Ready</span><span data-tone="blue"><b>{knownRoster?deck.unitSummary.assigned:'—'}</b> Assigned</span><span data-tone="muted"><b>{knownRoster?deck.unitSummary.unavailable:'—'}</b> Other</span></div>
