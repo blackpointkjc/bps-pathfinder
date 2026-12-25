@@ -9,7 +9,7 @@ test('dispatch workstation requires an explicitly assigned dispatch role, not ge
  assert.equal(canEditIncidentPriority({role:'dispatch'}),true);
 });
 test('page guard and every nested navigation entry use the dispatch authorization policy',()=>{
- const layout=readFileSync('src/Layout.jsx','utf8'),shell=readFileSync('src/pages/CADCenter.jsx','utf8'),page=readFileSync('src/pages/DispatchCenter.jsx','utf8');
+ const layout=readFileSync('src/lib/workspaceAccess.js','utf8'),shell=readFileSync('src/pages/CADCenter.jsx','utf8'),page=readFileSync('src/pages/DispatchCenter.jsx','utf8');
  assert.ok(layout.includes("if (pageName === 'DispatchCenter' || pageName === 'DispatcherShiftReports') return canAccessDispatchCenter(user)"));
  assert.ok(!shell.includes("component: DispatchCenter"));assert.ok(shell.includes("requestedTool==='dispatch'&&dispatchAllowed"));
  assert.ok(shell.includes('Object.entries(permittedTools).flatMap'));

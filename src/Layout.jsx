@@ -1,6 +1,7 @@
 import { CENTER_CONFIG, PAGE_TO_CENTERS, DESKTOP_CENTER_PAGE, pageLabel, workspaceSections } from '@/lib/workspaceCatalog';
 import { allowedCenters, canAccessPage, hasOperationalAccess, workspaceHome } from '@/lib/workspaceAccess';
 import WorkspaceNav from '@/components/workspace/WorkspaceNav';
+import { cadDestination, roleCallDestination } from '@/lib/cadNavigation';
 import '@/components/workspace/workspace-shell.css';
 import {isCompactCadAccount} from '@/lib/cadDisplaySettings';
 import OfficerAwayMode from '@/components/OfficerAwayMode';
@@ -960,7 +961,11 @@ export default function Layout({ children, currentPageName }) {
     }
     const acknowledged = await acknowledgePropertyAlert();
     if (!acknowledged) return;
-    navigate(`${createPageUrl('Navigation')}?${params.toString()}`);
+    const page = roleCallDestination(user, 'Navigation');
+    if (page) {
+      params.set('call_id', String(call.id));
+      navigate(cadDestination(page,params));
+    }
   };
 
   const openMobileToolsMenu = () => {
@@ -999,7 +1004,7 @@ export default function Layout({ children, currentPageName }) {
     </div></AcceptableUseGate>;
   }
 
-  return <AcceptableUseGate user={user}><MicrosoftMailSetupGate user={user} enabled={false}><div data-popup-fit-account={isCompactCadAccount(user?.id)?'true':undefined} data-cad-fit-account={isCompactCadAccount(user?.id)&&isCadWorkspace(currentPageName)?'true':undefined} className="fixed inset-0 flex overflow-hidden bg-[#050a12] text-white cad-app"><PerformanceReviewTaskGate user={user} />{backgroundServicesReady && !isCadWorkspace(currentPageName) && <NotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <OutlookNotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <TeamsNotificationMonitor user={user} />}<SupervisorOperationsMonitor user={user} enabled={backgroundServicesReady} />{hasOperationalAccess(user)&&<CadSourceSyncMonitor user={user} />}<GlobalMessageBanner user={user} />{hasOperationalAccess(user) && <OfficerDistressBanner currentUser={user} isDispatchOrAdmin={user?.role==='admin'||user?.role==='dispatch'||normalizedRoles(user).has('dispatch')||normalizedRoles(user).has('supervisor')||hasWholeAppAccess(user)} />}{hasOperationalAccess(user)&&<CadVoiceBroadcastMonitor user={user} />}{!(normalizedRoles(user).has('student') || user?.user_type === 'student') && <WelcomeBriefing user={user} />}<MandatoryReadGate user={user} /><ForcedOOSOverlay /><OfficerAwayMode key={user?.id} user={user} alertActive={!!propertyAlert} />
+  return <AcceptableUseGate user={user}><MicrosoftMailSetupGate user={user} enabled={false}><div data-popup-fit-account={isCompactCadAccount(user?.id)?'true':undefined} data-cad-fit-account={isCompactCadAccount(user?.id)&&isCadWorkspace(currentPageName)?'true':undefined} className="fixed inset-0 flex overflow-hidden bg-[#050a12] text-white cad-app"><PerformanceReviewTaskGate user={user} />{backgroundServicesReady && !isCadWorkspace(currentPageName) && <NotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <OutlookNotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <TeamsNotificationMonitor user={user} />}<SupervisorOperationsMonitor user={user} enabled={backgroundServicesReady} />{hasOperationalAccess(user)&&<CadSourceSyncMonitor user={user} />}<GlobalMessageBanner user={user} />{hasOperationalAccess(user) && <OfficerDistressBanner currentUser={user} isDispatchOrAdmin={user?.role==='admin'||user?.role==='dispatch'||normalizedRoles(user).has('dispatch')||normalizedRoles(user).has('supervisor')||hasWholeAppAccess(user)} />}{hasOperationalAccess(user)&&<CadVoiceBroadcastMonitor user={user} />}{hasOperationalAccess(user) && <WelcomeBriefing user={user} />}<MandatoryReadGate user={user} /><ForcedOOSOverlay /><OfficerAwayMode key={user?.id} user={user} alertActive={!!propertyAlert} />
     <AnimatePresence>{mobileOpen && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100050] flex items-stretch justify-start bg-black/75 p-0 backdrop-blur-[4px]" onClick={() => { setMobileOpen(false); setMobileSection(null); }}>
       <motion.section initial={{ x: -40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -40, opacity: 0 }} transition={{ type: 'spring', damping: 28, stiffness: 300 }} className="pathfinder-mobile-drawer h-[100dvh] max-h-[100dvh] w-[min(92vw,420px)] overflow-hidden rounded-r-2xl border-r border-[#315879] bg-[#06101b] shadow-[0_30px_100px_rgba(0,0,0,.7)]" role="dialog" aria-modal="true" aria-label={mobileSection === 'reports' ? 'Reports' : 'Pathfinder tools'} onClick={event => event.stopPropagation()}>
         <Sidebar mobile mobileSection={mobileSection} user={user} activeCenter={activeCenter} setActiveCenter={switchCenter} currentPageName={currentPageName} search={search} setSearch={setSearch} unreadCounts={unreadCounts} onCloseMobile={() => { setMobileOpen(false); setMobileSection(null); }} onLogout={() => { if (user?.id) sessionStorage.removeItem(`bps-role-home-routed:${user.id}`); logout(true); }} />
@@ -1063,7 +1068,7 @@ export default function Layout({ children, currentPageName }) {
       </motion.div>
     )}</AnimatePresence>, document.body) : null}
 
-    {!isCadWorkspace(currentPageName)&&!['BOLOAlerts','CallHistory','DispatcherShiftReports'].includes(currentPageName)&&<aside className="pf-unified-rail hidden xl:flex" aria-label="Pathfinder workspace navigation">
+    {!['CADCenter','CommandDashboard','Navigation','UnitStatus','CallHistory','CadResponseAnalytics'].includes(currentPageName)&&<aside className="pf-unified-rail hidden xl:flex" aria-label="Pathfinder workspace navigation">
       <Sidebar user={user} currentPageName={currentPageName} search={search} setSearch={setSearch} unreadCounts={unreadCounts} onLogout={()=>logout(true)}/>
     </aside>}
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -1094,7 +1099,7 @@ export default function Layout({ children, currentPageName }) {
         <div className="flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] text-[#7791aa]">
           <GlobalAppRefresh />
           <DisplayPreferences key={user?.id || user?.email || 'local'} userId={user?.id || user?.email} externalGps={externalGps.connected===true||externalGps.lockedToAntenna===true||externalGps.portGranted===true} />
-          <button
+          {canAccessPage(user,'SystemStatus')&&<button
             type="button"
             onClick={() => navigate(createPageUrl('SystemStatus'))}
             className={`hidden min-h-9 items-center gap-1.5 rounded-lg border px-2.5 font-black uppercase tracking-[0.08em] transition sm:flex ${criticalOutage ? 'border-red-600/70 bg-red-950/40 text-red-200 hover:border-red-400 hover:bg-red-900/50' : outages.length ? 'border-amber-600/60 bg-amber-950/30 text-amber-200 hover:border-amber-400' : 'border-slate-600 bg-slate-900/70 text-slate-200 hover:border-cyan-500 hover:text-cyan-200'}`}
@@ -1104,7 +1109,7 @@ export default function Layout({ children, currentPageName }) {
             <Activity className="h-3.5 w-3.5" />
             <span>{criticalOutage ? 'Outage' : 'System'}</span>
             {outages.length > 0 && <span className="rounded-full bg-black/25 px-1.5 py-0.5 text-[8px]">{outages.length}</span>}
-          </button>
+          </button>}
           <div ref={gpsMenuRef} className={!hasOperationalAccess(user) ? 'hidden' : 'relative flex shrink-0 items-center'}>
             <div className={`inline-flex h-9 shrink-0 items-stretch overflow-hidden rounded-lg border transition ${externalGps.connected ? 'border-cyan-500/70 bg-cyan-950/35 text-cyan-100' : 'border-slate-600 bg-slate-900/70 text-slate-200'}`}>
               <button

@@ -1,5 +1,6 @@
 import {canAccessDispatchCenter} from '@/lib/dispatchPermissions';
-import {cadDestination} from '@/lib/cadNavigation';
+import {cadDestination,roleCallDestination} from '@/lib/cadNavigation';
+import {canAccessPage} from '@/lib/workspaceAccess';
 import { briefingPersonnelIndex, briefingOfficerName, mergeBriefingStaffing } from '@/lib/briefingPersonnel';
 import { comparePersonnel } from '@/utils/rankPolicy';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -517,18 +518,15 @@ export default function WelcomeBriefing({ user }) {
   const go = (page,callId) => {
     // Navigation from inside the briefing must not acknowledge or dismiss it.
     // Keep this as SPA navigation so the briefing remains mounted and visible.
-    const centerRoutes = {
-      DispatchCenter: cadDestination(canAccessDispatchCenter(user)?'DispatchCenter':'CommandDashboard',new URLSearchParams(callId?{call_id:String(callId)}:{})),
-      Schedule: '/OfficerCenter?section=today&tool=myschedule',
-      Announcements: '/OfficerCenter?section=today&tool=announcements',
-      SupervisorTasks: '/SupervisorCenter?section=command&tool=tasks',
-    };
+    const target=page==='DispatchCenter'?roleCallDestination(user,'DispatchCenter'):page;
+    if(!target||!canAccessPage(user,target))return;
+    const destination=page==='DispatchCenter'?cadDestination(target,new URLSearchParams(callId?{call_id:String(callId)}:{})):createPageUrl(target);
     // The old popup stayed on top after navigation; links technically routed
     // but users could not see the destination. Show the destination immediately
     // and leave an explicit way to finish the unacknowledged briefing.
     setBrowsingBriefing(true);
     setOpen(false);
-    navigate(centerRoutes[page] || createPageUrl(page));
+    navigate(destination);
   };
 
   const startSession = async () => {

@@ -1,4 +1,5 @@
 import HelpMe from '@/pages/HelpMe';
+import { allowedCenters } from '@/lib/workspaceAccess';
 import {AIReviewGuard} from '@/components/AIRewriteField';
 import {authEntry} from '@/lib/portalAuthFlow';
 import SubmissionReceipt from '@/components/ia/SubmissionReceipt';
@@ -272,9 +273,7 @@ const AuthenticatedApp = () => {
 
   // Authentication alone is not portal authorization. Newly invited users stay
   // in restricted onboarding until an administrator assigns their category.
-  const accessRoles = new Set((user?.additional_roles || []).map(role => String(role).toLowerCase()));
-  const approvedCategory = user?.role === 'admin' || ['dispatch','dispatcher'].includes(user?.role) || user?.dispatch_role===true ||
-    ['ia','full_access','officer','dispatch','dispatcher','cad_access','supervisor','client','student','support','support_staff','hr','accounting','trainer','visitor'].some(role => accessRoles.has(role));
+  const approvedCategory = allowedCenters(user).length > 0;
   if (accountLock) {
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-slate-950 p-6 text-slate-100">
@@ -294,7 +293,7 @@ const AuthenticatedApp = () => {
     );
   }
 
-  if (isAuthenticated && user && !approvedCategory && !['investigator','reviewer'].includes(user.ps_role)) return <>{welcomeOverlay}<PendingUserOnboarding user={user} /></>;
+  if (isAuthenticated && user && !approvedCategory) return <>{welcomeOverlay}<PendingUserOnboarding user={user} /></>;
 
   if (needsLogin) return <PortalLogin />;
 

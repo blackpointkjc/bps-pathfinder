@@ -35,10 +35,13 @@ r=await update(hiers,{additional_roles:['full_access']});assert.equal(r.success,
 actor={id:'imposter',role:'user',additional_roles:['full_access']};r=await update('staff',{additional_roles:['support','ia']});assert.equal(r.status,403);
 actor={id:'hr',role:'user',additional_roles:['hr']};r=await update('staff',{additional_roles:['support','ia']});assert.equal(r.status,403);
 actor={id:'admin',role:'admin',additional_roles:[]};r=await update('staff',{additional_roles:['student','ia']});assert.equal(r.status,403);
-const layout=fs.readFileSync('src/Layout.jsx','utf8');
-assert.match(layout,/if \(pageName === 'ProfessionalStandards'\) return hasIAAccess\(user\)/);
-assert.match(layout,/if\(hasIAAccess\(user\)\)centers.push\('standards'\)/);
-assert.match(layout,/if \(hasWholeAppAccess\(user\)\) return true/);
+const {canAccessPage,allowedCenters}=await import('../src/lib/workspaceAccess.js');
+assert.equal(canAccessPage({role:'admin'},'ProfessionalStandards'),false);
+assert.equal(canAccessPage({additional_roles:['ia']},'ProfessionalStandards'),true);
+assert.ok(allowedCenters({additional_roles:['ia']}).includes('standards'));
+assert.equal(canAccessPage({id:hiers,additional_roles:['full_access']},'CADCenter'),true);
+assert.equal(canAccessPage({id:hiers,additional_roles:['full_access']},'DispatchCenter'),false);
+assert.equal(canAccessPage({id:hiers,additional_roles:['full_access']},'UnregisteredPage'),false);
 const publicPage=fs.readFileSync('src/pages/PublicProfessionalStandards.jsx','utf8');
 assert.equal(publicPage.includes('Staff sign in'),false);assert.equal(publicPage.includes('BlackPoint home'),false);
 assert.equal(fs.readFileSync('src/pages/ManageCompanyEmployees.jsx','utf8').includes('Corporate Internet Browser Access'),false);

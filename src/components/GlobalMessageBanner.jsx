@@ -1,4 +1,5 @@
-import {cadDestination} from '@/lib/cadNavigation';
+import {cadDestination,roleCallDestination} from '@/lib/cadNavigation';
+import {canAccessPage} from '@/lib/workspaceAccess';
 import {canAccessDispatchCenter} from '@/lib/dispatchPermissions';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -1202,7 +1203,7 @@ export default function GlobalMessageBanner({ user }) {
                 }).catch(() => null);
               }
               await dismiss(banner.id);
-              if(['CommandDashboard','OfficerDispatchQueue','DispatchCenter'].includes(banner.page)){const page=banner.page==='DispatchCenter'&&!canAccessDispatchCenter(user)?'CommandDashboard':banner.page;navigate(cadDestination(page,new URLSearchParams(banner.callId?{call_id:banner.callId}:{})));}else navigate(createPageUrl(banner.page));
+              if(['CommandDashboard','OfficerDispatchQueue','DispatchCenter'].includes(banner.page)){const page=roleCallDestination(user,banner.page);if(page)navigate(cadDestination(page,new URLSearchParams(banner.callId?{call_id:banner.callId}:{})));}else if(canAccessPage(user,banner.page))navigate(createPageUrl(banner.page));
             }}
             className={`pointer-events-auto w-full overflow-hidden rounded-2xl border text-left text-white shadow-2xl backdrop-blur-xl ${banner.kind === 'property' || banner.kind === 'bolo' || banner.kind === 'assignment' || banner.kind === 'supervisor_task' ? 'border-red-400/40 bg-red-950/95' : banner.kind === 'announcement' ? 'border-amber-300/35 bg-[#29200d]/95' : 'border-white/15 bg-[#111827]/95'}`}
           >

@@ -4,7 +4,7 @@ import { allowedCenters, canAccessPage } from './workspaceAccess.js';
 export const CENTER_CONFIG = {
   standards: {label:'Professional Standards', icon:ShieldCheck, groups:[{label:'Professional Standards',items:[['Standards Workspace','ProfessionalStandards',ShieldCheck]]}]},
   visitor: {label:'Visitor Portal',icon:Users,groups:[{label:'Visitor Services',items:[['Visitor Portal','VisitorPortal',Users]]}]},
-  dispatch: {label:'Dispatch Center',icon:Radio,groups:[{label:'Dispatch Operations',items:[['Dispatch Queue','DispatchCenter',Radio],['Dispatch Shift Reports','DispatcherShiftReports',ClipboardList]]}]},
+  dispatch: {label:'Dispatch Center',icon:Radio,groups:[{label:'Dispatch Operations',items:[['Dispatch Queue','DispatchCenter',Radio],['Dispatch Shift Reports','DispatcherShiftReports',ClipboardList],['BOLO / Alerts','BOLOAlerts',FileWarning]]}]},
   cad: {
     label: 'CAD Center',
     icon: Radio,
