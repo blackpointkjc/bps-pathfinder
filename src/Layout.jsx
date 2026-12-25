@@ -504,38 +504,12 @@ export default function Layout({ children, currentPageName }) {
 
   useEffect(() => {
     const openTools = event => {
-      setMobileSection(event?.detail?.section || null);
-      setMobileOpen(true);
+      const module=event?.detail?.section==='reports'?'records':'all';
+      if(canAccessPage(user,'Home'))navigate(createPageUrl('Home')+'?module='+module);
     };
     window.addEventListener('pathfinder:open-mobile-tools', openTools);
     return () => window.removeEventListener('pathfinder:open-mobile-tools', openTools);
-  }, []);
-
-  useEffect(() => {
-    if (!mobileOpen) return undefined;
-    const previous = document.body.style.overflow;
-    const opener = document.activeElement;
-    const drawer = document.querySelector('.pathfinder-mobile-drawer');
-    const focusable = () => [...(drawer?.querySelectorAll('button:not([disabled]), a[href], input, select, [tabindex="0"]') || [])].filter(el => el.getClientRects().length);
-    focusable()[0]?.focus();
-    const onKeyDown = event => {
-      if (event.key === 'Escape') { setMobileOpen(false); setMobileSection(null); }
-      if (event.key === 'Tab') {
-        const items = focusable();
-        const first = items[0], last = items[items.length - 1];
-        if (!first) return;
-        if (event.shiftKey && (document.activeElement === first || !drawer?.contains(document.activeElement))) { event.preventDefault(); last.focus(); }
-        else if (!event.shiftKey && (document.activeElement === last || !drawer?.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
-      }
-    };
-    document.body.style.overflow = 'hidden';
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = previous;
-      document.removeEventListener('keydown', onKeyDown);
-      opener?.focus?.();
-    };
-  }, [mobileOpen]);
+  }, [navigate,user]);
 
   useEffect(() => {
     if (user && hasFullAccess(user) && !sessionStorage.getItem('bps-ranks-normalized')) {
@@ -969,12 +943,7 @@ export default function Layout({ children, currentPageName }) {
   };
 
   const openMobileToolsMenu = () => {
-    setSearch('');
-    setMobileSection(null);
-    setSearch('');
-    const centers = allowedCenters(user);
-    if (!centers.includes(activeCenter)) setActiveCenter(centers[0] || 'officer');
-    setMobileOpen(true);
+    navigate(createPageUrl(workspaceHome(user))+(canAccessPage(user,'Home')?'?module=all':''));
   };
 
   if (!canAccessPage(user, currentPageName)) {
@@ -1005,12 +974,6 @@ export default function Layout({ children, currentPageName }) {
   }
 
   return <AcceptableUseGate user={user}><MicrosoftMailSetupGate user={user} enabled={false}><div data-popup-fit-account={isCompactCadAccount(user?.id)?'true':undefined} data-cad-fit-account={isCompactCadAccount(user?.id)&&isCadWorkspace(currentPageName)?'true':undefined} className="fixed inset-0 flex overflow-hidden bg-[#050a12] text-white cad-app"><PerformanceReviewTaskGate user={user} />{backgroundServicesReady && !isCadWorkspace(currentPageName) && <NotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <OutlookNotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <TeamsNotificationMonitor user={user} />}<SupervisorOperationsMonitor user={user} enabled={backgroundServicesReady} />{hasOperationalAccess(user)&&<CadSourceSyncMonitor user={user} />}<GlobalMessageBanner user={user} />{hasOperationalAccess(user) && <OfficerDistressBanner currentUser={user} isDispatchOrAdmin={user?.role==='admin'||user?.role==='dispatch'||normalizedRoles(user).has('dispatch')||normalizedRoles(user).has('supervisor')||hasWholeAppAccess(user)} />}{hasOperationalAccess(user)&&<CadVoiceBroadcastMonitor user={user} />}{hasOperationalAccess(user) && <WelcomeBriefing user={user} />}<MandatoryReadGate user={user} /><ForcedOOSOverlay /><OfficerAwayMode key={user?.id} user={user} alertActive={!!propertyAlert} />
-    <AnimatePresence>{mobileOpen && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100050] flex items-stretch justify-start bg-black/75 p-0 backdrop-blur-[4px]" onClick={() => { setMobileOpen(false); setMobileSection(null); }}>
-      <motion.section initial={{ x: -40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -40, opacity: 0 }} transition={{ type: 'spring', damping: 28, stiffness: 300 }} className="pathfinder-mobile-drawer h-[100dvh] max-h-[100dvh] w-[min(92vw,420px)] overflow-hidden rounded-r-2xl border-r border-[#315879] bg-[#06101b] shadow-[0_30px_100px_rgba(0,0,0,.7)]" role="dialog" aria-modal="true" aria-label={mobileSection === 'reports' ? 'Reports' : 'Pathfinder tools'} onClick={event => event.stopPropagation()}>
-        <Sidebar mobile mobileSection={mobileSection} user={user} activeCenter={activeCenter} setActiveCenter={switchCenter} currentPageName={currentPageName} search={search} setSearch={setSearch} unreadCounts={unreadCounts} onCloseMobile={() => { setMobileOpen(false); setMobileSection(null); }} onLogout={() => { if (user?.id) sessionStorage.removeItem(`bps-role-home-routed:${user.id}`); logout(true); }} />
-      </motion.section>
-    </motion.div>}</AnimatePresence>
-
     {typeof document !== 'undefined' ? createPortal(<AnimatePresence>{propertyAlert && (
       <motion.div
         initial={{ opacity: 0 }}
@@ -1068,14 +1031,11 @@ export default function Layout({ children, currentPageName }) {
       </motion.div>
     )}</AnimatePresence>, document.body) : null}
 
-    {!['CADCenter','CommandDashboard','Navigation','UnitStatus','CallHistory','CadResponseAnalytics'].includes(currentPageName)&&<aside className="pf-unified-rail hidden xl:flex" aria-label="Pathfinder workspace navigation">
-      <Sidebar user={user} currentPageName={currentPageName} search={search} setSearch={setSearch} unreadCounts={unreadCounts} onLogout={()=>logout(true)}/>
-    </aside>}
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="pathfinder-header relative z-[300] flex min-h-14 shrink-0 items-center justify-between border-b border-[#1c3049] bg-[#08111f] px-2 pb-0 md:px-5" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
           <button type="button" onClick={openMobileToolsMenu} hidden={allowedCenters(user).length === 1 && allowedCenters(user)[0] === 'student'} className="pf-field-tools hidden min-h-10 items-center gap-2 rounded-lg border border-[#315879] bg-[#10263a] px-3 text-[10px] font-black uppercase tracking-[0.12em] text-cyan-100 shadow-sm transition hover:border-cyan-500/70 hover:bg-[#153552] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 xl:flex" aria-label="Open Pathfinder tools">
-            <Menu className="h-4 w-4" />
+            <Layers className="h-4 w-4" />
             <span>Tools</span>
           </button>
           {!ROOT_PAGES.has(currentPageName) && (
@@ -1257,6 +1217,7 @@ export default function Layout({ children, currentPageName }) {
           {hasOperationalAccess(user)&&<CadAudioToggle />}
 
           <HeaderClock />
+          <button type="button" onClick={()=>logout(true)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-700" title="Sign out" aria-label="Sign out"><LogOut size={16}/></button>
 
         </div>
       </header>
@@ -1294,7 +1255,7 @@ export default function Layout({ children, currentPageName }) {
       ) : (
         <Link to={createPageUrl(userHomePage)} className="pf-phone-nav-item"><FileText aria-hidden="true" /><span>Workspace</span></Link>
       )}
-      <button type="button" className="pf-phone-nav-item" onClick={openMobileToolsMenu} aria-label="Open all Pathfinder tools" aria-expanded={mobileOpen}><Menu aria-hidden="true" /><span>Tools</span></button>
+      <button type="button" className="pf-phone-nav-item" onClick={openMobileToolsMenu} aria-label="Open all Pathfinder tools" ><Layers aria-hidden="true" /><span>Tools</span></button>
     </nav>
     </section>
     {canAccessPage(user,'RecordsAssistant')&&<RecordsSearchDialog open={recordsSearchOpen} onOpenChange={setRecordsSearchOpen}/>}
