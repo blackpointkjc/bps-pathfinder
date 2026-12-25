@@ -26,8 +26,8 @@ test('exactly seven days old belongs to history, not recent, even with few notic
  assert.equal(historicalDepartmentNotices(rows,email,now)[1].requires_acknowledgment,true);
  assert.deepEqual(recentDepartmentNotices(rows.slice(0,3),email,now+1),[]);
  assert.deepEqual(historicalDepartmentNotices(rows,email,now+1).map(r=>r.id),['recent','boundary','old']);
- assert.deepEqual(recentDepartmentNoticeQuery(email,now),{recipient_email:email,created_date:{$gt:departmentNoticeCutoff(now),$lte:new Date(now).toISOString()}});
- assert.deepEqual(historyDepartmentNoticeQuery(email,now),{recipient_email:email,created_date:{$lte:departmentNoticeCutoff(now)}});
+ assert.deepEqual(recentDepartmentNoticeQuery(email,now),{recipient_email:email,is_dismissed:{$ne:true},created_date:{$gt:departmentNoticeCutoff(now),$lte:new Date(now).toISOString()}});
+ assert.deepEqual(historyDepartmentNoticeQuery(email,now),{recipient_email:email,is_dismissed:{$ne:true},created_date:{$lte:departmentNoticeCutoff(now)}});
 });
 test('only due, unique notifications addressed to the active user contribute to new count',()=>{
  const rows=[notice('a',false),notice('a',false),notice('b',false,{recipient_email:'other@example.test'}),notice('future',false,{scheduled_send_date:'2026-12-25'}),notice('invalid',false,{scheduled_send_date:'not-a-date'}),notice('read',true),notice('due',false,{scheduled_send_date:'2026-12-24'})];

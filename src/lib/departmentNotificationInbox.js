@@ -118,26 +118,31 @@ export async function deleteAllDepartmentNotices(entity,email,{now=Date.now(),on
   // Existing RLS remains in force; explicitly constrain every bulk write to
   // the signed-in recipient and the finite set of verified candidate IDs.
   const conditions={...scopedIds(email,ids),is_dismissed:{$ne:true},created_date:{$lte:cutoff},$or:[{requires_acknowledgment:{$ne:true}},{acknowledged_at:{$exists:true,$nin:[null,'']}}]};
+  let remaining=batch;
   try{
    const result=await entity.updateMany(conditions,{$set:dismissalPatch(now)});
    if(result?.success!==true)throw Error('Notification dismissal was not confirmed.');
-   confirmed.push(...await savedDismissals(entity,email,ids));
-   // If a batch is incomplete, do not claim it all succeeded or flood the API.
-   if(confirmed.length<offset+ids.length)break;
+   const saved=await savedDismissals(entity,email,ids);
+   confirmed.push(...saved);
+   const savedSet=new Set(saved);
+   remaining=batch.filter(row=>!savedSet.has(String(row.id)));
   }catch(error){
-   // Older environments may not expose the bulk update endpoint. Use the
-   // same verified single-item path, without weakening recipient/ack checks.
+   // Stop on connection or permission failures, particularly rate limiting.
+   // An unsupported endpoint or a silent non-confirmation can use the
+   // known working per-record update path instead.
    const status=Number(error?.response?.status||error?.status||0);
-   if(![404,405,501].includes(status)&&typeof entity.updateMany==='function')break;
-   let failed=false;
-   for(let start=0;start<batch.length;start+=5){
-    const results=await Promise.allSettled(batch.slice(start,start+5).map(row=>deleteDepartmentNotice(entity,email,row,{now})));
-    for(const result of results)if(result.status==='fulfilled')confirmed.push(...result.value);else failed=true;
-    onProgress({completed:confirmed.length,total:candidates.length});
-    if(failed)break;
-   }
+   if(status===429||status===401||status===403||[500,502,503,504].includes(status)||/network|offline|failed to fetch/i.test(String(error?.message||'')))break;
+  }
+  // A zero count or partial bulk response is not success. Recheck each
+  // remaining record and persist it using the individual verified path.
+  let failed=false;
+  for(let start=0;start<remaining.length;start+=5){
+   const results=await Promise.allSettled(remaining.slice(start,start+5).map(row=>deleteDepartmentNotice(entity,email,row,{now})));
+   for(const result of results)if(result.status==='fulfilled')confirmed.push(...result.value);else failed=true;
+   onProgress({completed:confirmed.length,total:candidates.length});
    if(failed)break;
   }
+  if(failed)break;
  }
  const unique=[...new Set(confirmed)];
  onProgress({completed:unique.length,total:candidates.length});

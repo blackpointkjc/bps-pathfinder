@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {readLocalToolUsage,recordToolVisit,mergeAccountToolUsage,frequentTools,usageStorageKey} from '../src/lib/workspaceToolUsage.js';
-import {deleteAllDepartmentNotices,deletableDepartmentNotice} from '../src/lib/departmentNotificationInbox.js';
+import {deleteAllDepartmentNotices,deleteDepartmentNotice,deletableDepartmentNotice,recentDepartmentNotices,historicalDepartmentNotices,excludeConfirmedDismissals,countDepartmentUnread} from '../src/lib/departmentNotificationInbox.js';
 const now=Date.parse('2026-12-25T09:00:00Z');
 const user={id:'a',email:'a@example.test'};
 const other={id:'b',email:'b@example.test'};
@@ -39,35 +39,98 @@ test('private usage entity is creator scoped; personalized section and manual pi
  assert.match(readFileSync('src/Layout.jsx','utf8'),/canAccessPage\(user,page\)\)recordToolVisit/);
 });
 const notice=(id,extra={})=>({id:String(id),recipient_email:user.email,created_date:new Date(now-10000).toISOString(),...extra});
-test('delete all snapshots every page before deleting only the current recipient’s eligible history',async()=>{
+// Model the persisted server state, not just a successful HTTP response.
+const fakeNotificationEntity=(initial,{bulkBehavior}={})=>{
+ const rows=initial.map(row=>({...row})),writes=[],reads=[];
+ const match=(row,query)=>{
+  if(row.recipient_email!==query.recipient_email)return false;
+  if(query.id&&!(query.id.$in||[query.id]).includes(row.id))return false;
+  if(query.is_dismissed===true&&row.is_dismissed!==true)return false;
+  if(query.is_dismissed?.$ne===true&&row.is_dismissed===true)return false;
+  if(query.created_date?.$lte&&row.created_date>query.created_date.$lte)return false;
+  if(query.$or&&row.requires_acknowledgment===true&&!row.acknowledged_at)return false;
+  return true;
+ };
+ const filter=async(query,options,limit)=>{
+  reads.push(query);
+  const matching=rows.filter(row=>match(row,query));
+  if(typeof options==='object'){
+   const start=Number(options.cursor||0),end=start+options.limit;
+   return {items:matching.slice(start,end).map(row=>({...row})),has_more:end<matching.length,next_cursor:String(end)};
+  }
+  return matching.slice(0,limit).map(row=>({...row}));
+ };
+ const entity={filter,update:async(id,patch)=>{
+  const row=rows.find(row=>row.id===id);
+  writes.push(id);Object.assign(row,patch);return {...row};
+ },updateMany:async(query,operation)=>{
+  if(bulkBehavior){const override=bulkBehavior(query,operation,rows);if(override!==undefined)return override;}
+  const matching=rows.filter(row=>match(row,query));
+  for(const row of matching){writes.push(row.id);Object.assign(row,operation.$set);}
+  return {success:true,updated:matching.length,has_more:false};
+ }};
+ return {entity,rows,writes,reads};
+};
+test('delete all snapshots every page and persists dismissal of only the recipient’s eligible notices',async()=>{
  const existing=Array.from({length:235},(_,i)=>notice(i));
  const protectedNotice=notice('protected',{requires_acknowledgment:true});
  const acknowledged=notice('acknowledged',{requires_acknowledgment:true,acknowledged_at:'2026-12-24T00:00:00Z'});
  const foreign=notice('foreign',{recipient_email:other.email});
  const future=notice('future',{scheduled_send_date:'2026-12-26'});
  const arrivedLater=notice('later',{created_date:new Date(now+1000).toISOString()});
- const rows=[...existing,protectedNotice,acknowledged,foreign,future,arrivedLater];
- const requests=[];let reads=0;
- const entity={filter:async(query,{limit,cursor})=>{
-  assert.equal(query.recipient_email,user.email);assert.equal(query.created_date.$lte,new Date(now).toISOString());assert.equal(limit,100);
-  const start=Number(cursor||0);reads++;
-  return {items:rows.slice(start,start+limit),has_more:start+limit<rows.length,next_cursor:String(start+limit)};
- },deleteMany:async(query)=>{
-  assert.equal(reads,3);assert.equal(query.recipient_email,user.email);assert.ok(query.id.$in.length<=100);
-  requests.push(...query.id.$in);return {success:true,deleted:query.id.$in.length};
- }};
+ const all=[...existing,protectedNotice,acknowledged,foreign,future,arrivedLater];
+ const {entity,rows,writes,reads}=fakeNotificationEntity(all);
  const result=await deleteAllDepartmentNotices(entity,user.email,{now});
  assert.equal(result.deleted,236);assert.equal(result.failed,0);assert.equal(result.protectedCount,1);
- assert.equal(requests.length,236);
- for(const row of [protectedNotice,foreign,future,arrivedLater])assert.ok(!requests.includes(row.id));
- assert.ok(requests.includes(acknowledged.id));
+ assert.equal(writes.length,236);assert.equal(reads.filter(q=>q.created_date?.$lte).length,3);
+ for(const row of [protectedNotice,foreign,future,arrivedLater])assert.ok(!writes.includes(row.id));
+ assert.ok(writes.includes(acknowledged.id));
  assert.equal(deletableDepartmentNotice(protectedNotice,user.email,now),false);
+ assert.equal(rows.length,all.length);
+ assert.ok(rows.filter(r=>writes.includes(r.id)).every(r=>r.is_dismissed&&r.dismissed_at&&r.is_read));
+ assert.deepEqual(recentDepartmentNotices(rows,user.email,now).map(r=>r.id),['protected']);
+ assert.equal(countDepartmentUnread(recentDepartmentNotices(rows,user.email,now)),1);
+ assert.equal((await deleteAllDepartmentNotices(entity,user.email,{now})).deleted,0);
 });
-test('failed pagination makes no destructive request; partial failure reports confirmed deletions and stops',async()=>{
- let deletes=0;
- await assert.rejects(deleteAllDepartmentNotices({filter:async()=>({items:[notice('1')],has_more:true,next_cursor:'same'}),deleteMany:async()=>{deletes++}},user.email,{now}));
- assert.equal(deletes,0);
+test('single delete persists, stays hidden after reload and rejects cross-recipient or required notice',async()=>{
+ const recent=notice('recent'),old=notice('old',{created_date:'2026-12-01T00:00:00Z',event_key:'keep-this-event'});
+ const protectedNotice=notice('required',{requires_acknowledgment:true}),foreign=notice('foreign',{recipient_email:other.email});
+ const {entity,rows,writes}=fakeNotificationEntity([recent,old,protectedNotice,foreign]);
+ assert.deepEqual(await deleteDepartmentNotice(entity,user.email,recent,{now}),['recent']);
+ assert.deepEqual(await deleteDepartmentNotice(entity,user.email,old,{now}),['old']);
+ assert.deepEqual(recentDepartmentNotices(rows,user.email,now).map(r=>r.id),['required']);
+ assert.deepEqual(historicalDepartmentNotices(rows,user.email,now),[]);
+ assert.equal(rows.find(r=>r.id==='old').event_key,'keep-this-event');
+ assert.deepEqual(excludeConfirmedDismissals([recent,protectedNotice],new Set(['recent'])),[protectedNotice]);
+ await assert.rejects(deleteDepartmentNotice(entity,user.email,protectedNotice,{now}));
+ await assert.rejects(deleteDepartmentNotice(entity,user.email,foreign,{now}));
+ assert.deepEqual(writes,['recent','old']);
+});
+test('bulk success without persisted changes falls back to verified individual updates',async()=>{
+ const original=[notice('a'),notice('b')];
+ const {entity,writes,rows}=fakeNotificationEntity(original,{bulkBehavior:()=>({success:true,updated:0})});
+ const result=await deleteAllDepartmentNotices(entity,user.email,{now});
+ assert.equal(result.deleted,2);assert.deepEqual(writes,['a','b']);assert.ok(rows.every(r=>r.is_dismissed));
+});
+test('failed pagination makes no write and rate-limit stops subsequent batches',async()=>{
+ let writes=0;
+ await assert.rejects(deleteAllDepartmentNotices({filter:async()=>({items:[notice('1')],has_more:true,next_cursor:'same'}),updateMany:async()=>{writes++}},user.email,{now}));
+ assert.equal(writes,0);
  const rows=Array.from({length:150},(_,i)=>notice(i));
- const result=await deleteAllDepartmentNotices({filter:async(_,opts)=>({items:opts.cursor?rows.slice(100):rows.slice(0,100),has_more:!opts.cursor,next_cursor:'next'}),deleteMany:async q=>{deletes++;if(deletes===2)throw Error('offline');return {success:true,deleted:q.id.$in.length}}},user.email,{now});
+ let calls=0;
+ const {entity}=fakeNotificationEntity(rows,{bulkBehavior:()=>{if(++calls===2)throw Object.assign(Error('rate limited'),{status:429});}});
+ const result=await deleteAllDepartmentNotices(entity,user.email,{now});
  assert.equal(result.deleted,100);assert.equal(result.failed,50);assert.equal(result.confirmed.length,100);
+});
+test('single no-op update never reports deletion and bulk confirmation is in-app',async()=>{
+ const n=notice('no-op');
+ const {entity}=fakeNotificationEntity([n]);
+ entity.update=async()=>({success:true});
+ await assert.rejects(deleteDepartmentNotice(entity,user.email,n,{now}),/not saved/);
+ const panel=readFileSync('src/components/NotificationCenter.jsx','utf8');
+ assert.ok(!panel.includes('window.confirm('));
+ assert.ok(panel.includes('Confirm deletion'));
+ const schema=JSON.parse(readFileSync('base44/entities/Notification.jsonc','utf8'));
+ assert.equal(schema.properties.is_dismissed.default,false);
+ assert.equal(schema.properties.dismissed_at.format,'date-time');
 });
