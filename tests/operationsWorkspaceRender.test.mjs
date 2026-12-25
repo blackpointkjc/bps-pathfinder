@@ -18,11 +18,11 @@ test('full-page home renders functional cards for combined roles, and the all-to
  const mod={exports:{}};new Function('require','module','exports',result.outputFiles[0].text)(require,mod,mod.exports);
  const render=(user,entry='/Home')=>{globalThis.__testOperationsAuth={user,logout:()=>{}};return renderToStaticMarkup(React.createElement(MemoryRouter,{initialEntries:[entry]},React.createElement(mod.exports.default)))};
  const officer=render({id:'test',rank:'Officer',last_name:'Example',role:'user',additional_roles:['officer']});
- assert.match(officer,/<h1>Officer workspace<\/h1>/);assert.match(officer,/Quick access/);assert.match(officer,/Patrol &amp; site checks/);assert.doesNotMatch(officer,/Open CAD console|Dispatch workstation|Employee records|AccountingPayroll/);
+ assert.match(officer,/<h1>Officer workspace<\/h1>/);assert.match(officer,/Quick access/);assert.match(officer,/Patrol &amp; site checks/);assert.match(officer,/href="\/OfficerDispatchQueue"[^>]*>[^]*Open CAD/);assert.doesNotMatch(officer,/href="\/CADCenter|Open Dispatch|Employee records|AccountingPayroll/);
  const combined=render({id:'test',rank:'Sergeant',role:'user',additional_roles:['officer','cad_access','dispatch','hr']});
- assert.match(combined,/Open CAD console/);assert.match(combined,/Dispatch workstation/);assert.match(combined,/Personnel &amp; organization/);assert.match(combined,/Reports &amp; records/);
+ assert.match(combined,/Open CAD/);assert.match(combined,/Open Dispatch/);assert.match(combined,/Personnel &amp; organization/);assert.match(combined,/Reports &amp; records/);
  const all=render({role:'user',id:'hr',additional_roles:['hr']},'/Home?module=all');
- assert.match(all,/Personnel &amp; roster/);assert.match(all,/Leave &amp; time requests/);assert.doesNotMatch(all,/Incident report|Open CAD console|Dispatch workstation/);
+ assert.match(all,/Personnel &amp; roster/);assert.match(all,/Leave &amp; time requests/);assert.doesNotMatch(all,/Incident report|Open CAD|Open Dispatch/);
  // Seed the actual per-account browser favorites store before rendering.
  const saved=['TimeClock','Schedule','IncidentReports','DailyActivityReports','PostOrders','QRPatrolScan','OfficerDispatchQueue','VirginiaFieldLawAssistant','ParkingRecords','OfficerAvailability','CADCenter'];
  globalThis.localStorage={getItem:key=>key==='pf-workspace-favorites:v1:favorites-user'?JSON.stringify(saved):null};
@@ -30,12 +30,23 @@ test('full-page home renders functional cards for combined roles, and the all-to
  for(const entry of ['/Home','/Home?module=all','/Home?module=records']){
   const page=render(pinnedUser,entry);
   const favoriteSection=page.slice(page.indexOf('aria-label="Favorites"'),page.indexOf('</section>',page.indexOf('aria-label="Favorites"')));
-  assert.match(favoriteSection,/9 saved tools/);
+  assert.match(favoriteSection,/8 saved tools/);
   assert.match(favoriteSection,/Remove Clock in \/ out from favorites/);
   assert.match(favoriteSection,/Remove Schedules &amp; coverage from favorites/);
   assert.doesNotMatch(favoriteSection,/CAD command console/);
   assert.ok(favoriteSection.indexOf('Clock in / out')<favoriteSection.indexOf('Schedules &amp; coverage'));
   assert.ok(page.indexOf('aria-label="Favorites"')<page.indexOf(entry==='/Home'?'Department functions':'ops-tool-directory'));
+ }
+ const ops={id:'favorites-user',role:'admin',additional_roles:['officer','cad_access','dispatch']};
+ globalThis.localStorage={getItem:key=>key==='pf-workspace-favorites:v1:favorites-user'?JSON.stringify(['CADCenter','DispatchCenter','OfficerDispatchQueue','Navigation','UnitStatus','BOLOAlerts','DispatcherShiftReports','TimeClock']):null};
+ for(const entry of ['/Home','/Home?module=all','/Home?module=response','/Home?module=records']){
+  const html=render(ops,entry);
+  assert.equal((html.match(/href="\/CADCenter"/g)||[]).length,1,entry);
+  assert.equal((html.match(/href="\/DispatchCenter"/g)||[]).length,1,entry);
+  assert.doesNotMatch(html,/href="\/(OfficerDispatchQueue|Navigation|UnitStatus|BOLOAlerts|DispatcherShiftReports|AdminLocationTracker|AdminAutoDispatchControls|CallsForService)(?:[?"\/])/);
+  assert.doesNotMatch(html,/CAD &amp; dispatch|Dispatch shift reports|My call assignments/);
+  const section=html.slice(html.indexOf('aria-label="Favorites"'),html.indexOf('</section>',html.indexOf('aria-label="Favorites"')));
+  assert.match(section,/1 saved tools/);
  }
  globalThis.localStorage={getItem:key=>key==='bps-unread-counts:usage@example.test:visited'?JSON.stringify({Schedule:Date.now()-1000,TimeClock:Date.now()-5000,AdminDashboard:Date.now()}):null};
  const personalized=render({id:'usage',email:'usage@example.test',role:'officer'});
