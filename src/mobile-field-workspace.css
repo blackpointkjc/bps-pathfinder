@@ -219,3 +219,32 @@ body:has(.cad-app[data-mobile-field=true]) .pf-display-fit :is(.pf-display-actio
 .cad-app[data-mobile-field=true] .cad-shared-duty .cad-duty-unit{flex:none;white-space:nowrap;font-size:12px}
 .cad-app[data-mobile-field=true] .cad-shared-duty>.cad-duty-privacy{flex:none}
 @media(max-width:799px){.cad-app[data-mobile-field=true] .cad-shared-duty .cad-duty-unit{display:none}.cad-app[data-mobile-field=true] .cad-shared-duty .cad-duty-options{flex:1 1 0!important}}
+/* Preserve visible labels in the expanded field controls. */
+.cad-app[data-mobile-field=true] .pf-field-extra-controls>button{display:inline-flex!important;align-items:center;gap:6px;width:auto;padding:8px 12px}
+.cad-app[data-mobile-field=true] .pf-field-extra-controls>button>span{display:inline!important}
+.cad-app[data-mobile-field=true] .cad-map-terminal{position:relative}
+/* Larger tablets can use paired detail cards, without squeezing phone views. */
+@media(min-width:900px){
+ .cad-app[data-mobile-field=true] .tac-mdt:is([data-field-tab=call],[data-field-tab=reports]) .tac-mdt-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px}
+ .cad-app[data-mobile-field=true] .tac-mdt[data-field-tab=call] .tac-mdt-grid{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+}
+@media(min-width:1100px) and (orientation:landscape){
+ .cad-app[data-mobile-field=true] .pf-deck-deck:is([data-panel=map],[data-panel=incident]) .pf-deck-deck-grid{display:grid!important;grid-template-columns:minmax(300px,1fr) minmax(0,1.8fr);grid-template-areas:"queue map";gap:10px;align-items:start}
+ .cad-app[data-mobile-field=true] .pf-deck-deck:is([data-panel=map],[data-panel=incident]) .pf-deck-queue{display:flex!important;min-height:420px;max-height:80dvh}
+ .cad-app[data-mobile-field=true] .pf-deck-deck:is([data-panel=map],[data-panel=incident]) .pf-deck-queue .pf-deck-pane-scroll{flex:1 1 0;overflow-y:auto!important;min-height:0}
+}
+/* Dispatch remains independently authorized: use its existing working panels
+   at tablet sizes too, including when launched in an in-app window. */
+body:has(.cad-app[data-mobile-field=true]) .dispatch-workspace-v4 .dispatch-v3-mobile{display:block!important}
+body:has(.cad-app[data-mobile-field=true]) .dispatch-workspace-v4 .dispatch-v4-grid{display:flex!important;flex-direction:column}
+body:has(.cad-app[data-mobile-field=true]) .dispatch-workspace-v4 .dispatch-v4-grid>:is(.pf-dispatch-list,.pf-dispatch-detail,.pf-dispatch-units){display:none!important;flex:1 1 0!important;min-width:0}
+body:has(.cad-app[data-mobile-field=true]) .dispatch-workspace-v4 .dispatch-v4-grid[data-mobile-view=calls]>.pf-dispatch-list,
+body:has(.cad-app[data-mobile-field=true]) .dispatch-workspace-v4 .dispatch-v4-grid[data-selected=false][data-mobile-view=detail]>.pf-dispatch-list,
+body:has(.cad-app[data-mobile-field=true]) .dispatch-workspace-v4 .dispatch-v4-grid[data-selected=true][data-mobile-view=detail]>.pf-dispatch-detail,
+body:has(.cad-app[data-mobile-field=true]) .dispatch-workspace-v4 .dispatch-v4-grid:is([data-mobile-view=assignment],[data-mobile-view=units])>.pf-dispatch-units{display:flex!important}
+body:has(.cad-app[data-mobile-field=true]) .dispatch-workspace-v4 .dispatch-v4-grid .dispatch-v4-queue-lanes{display:block!important}
+body:has(.cad-app[data-mobile-field=true]) .dispatch-workspace-v4 .cad-mobile-view-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;overflow-x:visible;padding:0}
+body:has(.cad-app[data-mobile-field=true]) .dispatch-workspace-v4 .cad-mobile-view-tabs button{min-width:0!important;min-height:44px;font-size:13px!important;padding:5px 2px;white-space:normal}
+body:has(.cad-app[data-mobile-field=true]) .dispatch-workspace-v4 .dispatch-v3-call-top strong{font-size:16px!important;line-height:1.35}
+body:has(.cad-app[data-mobile-field=true]) .dispatch-workspace-v4 :is(.dispatch-v3-call p,.dispatch-v3-call-meta,.dispatch-v3-panel-head,.dispatch-v4-summary){font-size:14px!important;line-height:1.4}
+body:has(.cad-app[data-mobile-field=true]) .dispatch-workspace-v4 :is(.dispatch-actions button,.cad-queue-controls button,.pf-dispatch-pane-heading button){min-height:44px!important;font-size:13px!important;white-space:normal}
