@@ -1,3 +1,4 @@
+import {isDispatchDuty} from '@/lib/dispatchDuty';
 import {createContext,createElement,useCallback,useContext,useEffect,useRef,useState} from 'react';
 import {base44,getBase44RequestHealth} from '@/api/base44Client';
 import {getAppDirectory} from '@/lib/appDirectory';
@@ -11,7 +12,7 @@ export function mergeCadRoster(directory=[],live=[]) {
  const known=new Set(directory.map(emailOf).filter(Boolean));
  const joined=directory.filter(isOperationalOfficer).map(p=>{
   const status=byEmail.get(emailOf(p));
-  return {...p,...status,id:p.id||status?.user_id||status?.id,user_id:p.id||status?.user_id,email:p.email,rank:p.rank||status?.rank,last_name:p.last_name||status?.last_name,additional_roles:p.additional_roles||status?.additional_roles||[],disabled:p.disabled,termination_date:p.termination_date,employment_status:p.employment_status,account_status:p.account_status,platoon:status?.platoon??p.platoon??null,oversight_platoon:status?.oversight_platoon??p.oversight_platoon??null,profile_photo_url:p.profile_photo_url||status?.profile_photo_url,status:status?.status||p.status||'Out of Service'};
+  return {...p,...status,id:p.id||status?.user_id||status?.id,user_id:p.id||status?.user_id,email:p.email,rank:p.rank||status?.rank,last_name:p.last_name||status?.last_name,additional_roles:p.additional_roles||status?.additional_roles||[],disabled:p.disabled,termination_date:p.termination_date,employment_status:p.employment_status,account_status:p.account_status,platoon:status?.platoon??p.platoon??null,oversight_platoon:status?.oversight_platoon??p.oversight_platoon??null,profile_photo_url:p.profile_photo_url||status?.profile_photo_url,dispatch_duty_active:p.dispatch_duty_active===true||status?.dispatch_duty_active===true,status:isDispatchDuty(p)||isDispatchDuty(status)?'Dispatch':status?.status||p.status||'Out of Service'};
  });
  return [...joined,...live.filter(p=>!known.has(emailOf(p))&&isOperationalOfficer({...p,email:p.email||p.officer_email})).map(p=>({...p,id:p.user_id||p.id,email:p.email||p.officer_email,status:p.status||'Out of Service'}))];
 }

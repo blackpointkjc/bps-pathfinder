@@ -1,3 +1,5 @@
+import '@/components/workspace/operations-workspace.css';
+import {WorkspaceUnreadContext,UnreadBadge,noticePage} from '@/lib/workspaceUnread';
 import { PAGE_TO_CENTERS, DESKTOP_CENTER_PAGE, pageLabel } from '@/lib/workspaceCatalog';
 import { allowedCenters, canAccessPage, hasOperationalAccess, workspaceHome } from '@/lib/workspaceAccess';
 import { cadDestination, roleCallDestination } from '@/lib/cadNavigation';
@@ -245,6 +247,8 @@ export default function Layout({ children, currentPageName }) {
   // stale browser-wide CAD selection left by a previous page or role.
   const [activeCenter, setActiveCenterState] = useState(() => allowedCenters(user)[0] || 'cad');
   const [unreadCounts, setUnreadCounts] = useState({});
+  const [persistedToolCounts,setPersistedToolCounts]=useState({});
+  const noticeVisitsRef=useRef({});
   const mainScrollRef = useRef(null);
   const roleHomeEntryHandledRef = useRef(false);
   const scrollPositionsRef = useRef({});
@@ -437,6 +441,43 @@ export default function Layout({ children, currentPageName }) {
     // every time Layout remounted or the user signed back in.
   }, [unreadStorageKey, user?.id]);
 
+  // Notification records are account-scoped, so unread markers survive signing out.
+  // Visiting a destination clears its marker without acknowledging unrelated
+  // messages or mandatory notifications.
+  const visitTool=page=>{
+    if(!page||['OutlookMail','OfficerInbox','OfficerChat','TeamChat','SupervisorChat','Announcements'].includes(page))return;
+    noticeVisitsRef.current={...noticeVisitsRef.current,[page]:Date.now()};
+    try{localStorage.setItem(unreadStorageKey+':visited',JSON.stringify(noticeVisitsRef.current));}catch{}
+    setPersistedToolCounts(current=>current[page]?{...current,[page]:0}:current);
+    setUnreadCounts(current=>{if(!current[page])return current;const next={...current,[page]:0};try{localStorage.setItem(unreadStorageKey,JSON.stringify(next));}catch{}return next;});
+  };
+  useEffect(()=>{
+    setPersistedToolCounts({});
+    try{noticeVisitsRef.current=JSON.parse(localStorage.getItem(unreadStorageKey+':visited')||'{}');}catch{noticeVisitsRef.current={};}
+    if(!user?.email)return;
+    let alive=true,timer,pending=false;
+    const refresh=async()=>{
+      if(!alive||pending||document.hidden||!navigator.onLine||getBase44RequestHealth().rateLimitedUntil)return;
+      pending=true;
+      try{
+        const email=String(user.email).trim().toLowerCase();
+        const rows=await base44.entities.Notification.filter({recipient_email:email,is_read:false},'-created_date',200);
+        if(!alive)return;
+        const counts={};for(const n of rows||[]){
+          if(String(n.recipient_email||'').trim().toLowerCase()!==email||n.is_read===true||(n.scheduled_send_date&&Date.parse(n.scheduled_send_date)>Date.now()))continue;
+          let page=noticePage(n);if(!canAccessPage(user,page)){page=canAccessPage(user,'OfficerInbox')?'OfficerInbox':null;}
+          if(!page||Date.parse(n.created_date||'')<=Number(noticeVisitsRef.current[page]||0))continue;
+          counts[page]=(counts[page]||0)+1;
+        }
+        setPersistedToolCounts(counts);
+      }catch{}finally{pending=false;}
+    };
+    const schedule=()=>{clearTimeout(timer);timer=setTimeout(refresh,5500);};
+    let unsubscribe;try{unsubscribe=base44.entities.Notification.subscribe(e=>{if(String(e?.data?.recipient_email||'').toLowerCase()===String(user.email).toLowerCase()||e.type==='delete')schedule();});}catch{}
+    schedule();const interval=setInterval(refresh,90000);window.addEventListener('bps-unread-refresh',schedule);
+    return()=>{alive=false;clearTimeout(timer);clearInterval(interval);if(typeof unsubscribe==='function')unsubscribe();window.removeEventListener('bps-unread-refresh',schedule);};
+  },[unreadStorageKey,user?.id,user?.email]);
+  const combinedUnreadCounts={...unreadCounts};for(const [page,count] of Object.entries(persistedToolCounts))combinedUnreadCounts[page]=Math.max(Number(combinedUnreadCounts[page])||0,count);
   useEffect(() => {
     const onUnread = event => {
       const page = event.detail?.page;
@@ -516,6 +557,7 @@ export default function Layout({ children, currentPageName }) {
 
   useEffect(() => {
     if (!currentPageName) return;
+    visitTool(currentPageName);
     const available = allowedCenters(user);
     const pageCenters = (PAGE_TO_CENTERS[currentPageName] || []).filter(center => available.includes(center));
     // Preserve the page for the workspace the user is actually in. Shared pages
@@ -872,7 +914,7 @@ export default function Layout({ children, currentPageName }) {
     </div></AcceptableUseGate>;
   }
 
-  return <AcceptableUseGate user={user}><MicrosoftMailSetupGate user={user} enabled={false}><div data-popup-fit-account={isCompactCadAccount(user?.id)?'true':undefined} data-cad-fit-account={isCompactCadAccount(user?.id)&&isCadWorkspace(currentPageName)?'true':undefined} className="fixed inset-0 flex overflow-hidden bg-[#050a12] text-white cad-app"><PerformanceReviewTaskGate user={user} />{backgroundServicesReady && !isCadWorkspace(currentPageName) && <NotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <OutlookNotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <TeamsNotificationMonitor user={user} />}<SupervisorOperationsMonitor user={user} enabled={backgroundServicesReady} />{hasOperationalAccess(user)&&<CadSourceSyncMonitor user={user} />}<GlobalMessageBanner user={user} />{hasOperationalAccess(user) && <OfficerDistressBanner currentUser={user} isDispatchOrAdmin={user?.role==='admin'||user?.role==='dispatch'||normalizedRoles(user).has('dispatch')||normalizedRoles(user).has('supervisor')||hasWholeAppAccess(user)} />}{hasOperationalAccess(user)&&<CadVoiceBroadcastMonitor user={user} />}{hasOperationalAccess(user) && <WelcomeBriefing user={user} />}<MandatoryReadGate user={user} /><ForcedOOSOverlay /><OfficerAwayMode key={user?.id} user={user} alertActive={!!propertyAlert} />
+  return <WorkspaceUnreadContext.Provider value={{counts:combinedUnreadCounts,visit:visitTool}}><AcceptableUseGate user={user}><MicrosoftMailSetupGate user={user} enabled={false}><div data-popup-fit-account={isCompactCadAccount(user?.id)?'true':undefined} data-cad-fit-account={isCompactCadAccount(user?.id)&&isCadWorkspace(currentPageName)?'true':undefined} className="fixed inset-0 flex overflow-hidden bg-[#050a12] text-white cad-app"><PerformanceReviewTaskGate user={user} />{backgroundServicesReady && !isCadWorkspace(currentPageName) && <NotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <OutlookNotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <TeamsNotificationMonitor user={user} />}<SupervisorOperationsMonitor user={user} enabled={backgroundServicesReady} />{hasOperationalAccess(user)&&<CadSourceSyncMonitor user={user} />}<GlobalMessageBanner user={user} />{hasOperationalAccess(user) && <OfficerDistressBanner currentUser={user} isDispatchOrAdmin={user?.role==='admin'||user?.role==='dispatch'||normalizedRoles(user).has('dispatch')||normalizedRoles(user).has('supervisor')||hasWholeAppAccess(user)} />}{hasOperationalAccess(user)&&<CadVoiceBroadcastMonitor user={user} />}{hasOperationalAccess(user) && <WelcomeBriefing user={user} />}<MandatoryReadGate user={user} /><ForcedOOSOverlay /><OfficerAwayMode key={user?.id} user={user} alertActive={!!propertyAlert} />
     {typeof document !== 'undefined' ? createPortal(<AnimatePresence>{propertyAlert && (
       <motion.div
         initial={{ opacity: 0 }}
@@ -935,7 +977,7 @@ export default function Layout({ children, currentPageName }) {
         <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
           <button type="button" onClick={openMobileToolsMenu} hidden={allowedCenters(user).length === 1 && allowedCenters(user)[0] === 'student'} className="pf-field-tools flex min-h-10 items-center gap-2 rounded-lg border border-[#315879] bg-[#10263a] px-3 text-[10px] font-black uppercase tracking-[0.12em] text-cyan-100 shadow-sm transition hover:border-cyan-500/70 hover:bg-[#153552] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 xl:flex" aria-label="Open Pathfinder tools">
             <Layers className="h-4 w-4" />
-            <span>Tools</span>
+            <span>Tools</span><UnreadBadge pages={Object.keys(combinedUnreadCounts).filter(p=>canAccessPage(user,p))}/>
           </button>
           {!ROOT_PAGES.has(currentPageName) && (
             <button onClick={() => window.history.length > 1 ? navigate(-1) : navigate(createPageUrl(userHomePage))} className="pf-field-back flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#294867] text-[#a8c3dc] xl:hidden" aria-label="Go back"><ChevronLeft className="h-5 w-5" /></button>
@@ -1115,7 +1157,7 @@ export default function Layout({ children, currentPageName }) {
           )}
           {hasOperationalAccess(user)&&<CadAudioToggle />}
 
-          {canAccessPage(user,'OfficerInbox')&&<Link to={createPageUrl('OfficerInbox')} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-700" aria-label="Open department messages" title="Messages"><Mail size={16}/>{Number(unreadCounts.OfficerInbox||0)>0&&<span className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-bold text-white">{Math.min(unreadCounts.OfficerInbox,99)}</span>}</Link>}
+          {canAccessPage(user,'OfficerInbox')&&<Link to={createPageUrl('OfficerInbox')} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-700" aria-label="Open department messages" title="Messages"><Mail size={16}/><UnreadBadge page="OfficerInbox"/></Link>}
           <HeaderClock />
           <button type="button" onClick={()=>logout(true)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-700" title="Sign out" aria-label="Sign out"><LogOut size={16}/></button>
 
@@ -1155,10 +1197,10 @@ export default function Layout({ children, currentPageName }) {
       ) : (
         <Link to={createPageUrl(userHomePage)} className="pf-phone-nav-item"><FileText aria-hidden="true" /><span>Workspace</span></Link>
       )}
-      <button type="button" className="pf-phone-nav-item" onClick={openMobileToolsMenu} aria-label="Open all Pathfinder tools"><Layers aria-hidden="true" /><span>Tools</span></button>
+      <button type="button" className="pf-phone-nav-item" onClick={openMobileToolsMenu} aria-label="Open all Pathfinder tools"><Layers aria-hidden="true" /><span>Tools</span><UnreadBadge pages={Object.keys(combinedUnreadCounts).filter(p=>canAccessPage(user,p))}/></button>
     </nav>
     </section>
     {canAccessPage(user,'RecordsAssistant')&&<RecordsSearchDialog open={recordsSearchOpen} onOpenChange={setRecordsSearchOpen}/>}
-  </div></MicrosoftMailSetupGate></AcceptableUseGate>;
+  </div></MicrosoftMailSetupGate></AcceptableUseGate></WorkspaceUnreadContext.Provider>;
 }
 export {canAccessPage};

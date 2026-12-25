@@ -138,6 +138,7 @@
       "type": "string",
       "description": "Officer or vehicle unit number"
     },
+    "dispatch_duty_active":{"type":"boolean","default":false,"rls":{"write":false}},
     "status": {
       "type": "string",
       "description": "Current duty status"

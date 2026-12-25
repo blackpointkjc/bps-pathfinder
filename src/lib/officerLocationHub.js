@@ -82,7 +82,7 @@ export function applyOfficerLocationEvent(rows = [], event) {
     const oldPosition=!!incomingFix&&incomingFix<previousFix&&record.live_location_hidden!==true&&(!record.tracking_session_key||record.tracking_session_key===row.tracking_session_key);
 
     const fields = [
-      ...(event?.directory_profile ? ['unit_number','rank','first_name','last_name','full_name','officer_name','profile_photo_url','status_since','platoon','oversight_platoon'] : []),
+      ...(event?.directory_profile ? ['unit_number','rank','first_name','last_name','full_name','officer_name','profile_photo_url','status_since','platoon','oversight_platoon','dispatch_duty_active','dispatch_duty_locked','dispatch_role','additional_roles'] : []),
       'status','session_active','current_call_id','current_call_info','current_location',
       'latitude',
       'longitude','heading','speed','accuracy','gps_updated_at','gps_source','last_update',
@@ -413,7 +413,7 @@ let sharedLocationSubscriptions=[];
 function localDutyChange(e){
   const d=e.detail||{};
   if(!d.status||(!d.officer_id&&!d.email))return;
-  const event={type:'update',id:d.officer_id,directory_profile:true,data:{id:d.officer_id,email:d.email,status:d.status,status_since:d.last_updated,last_updated:d.last_updated}};
+  const event={type:'update',id:d.officer_id,directory_profile:true,data:{id:d.officer_id,email:d.email,status:d.status,dispatch_duty_active:d.dispatch_duty_active,dispatch_duty_locked:d.dispatch_duty_locked,status_since:d.last_updated,last_updated:d.last_updated}};
   applyRealtimeEventToSnapshotCache(event);
   for(const fn of [...locationListeners])try{fn(event);}catch{}
 }

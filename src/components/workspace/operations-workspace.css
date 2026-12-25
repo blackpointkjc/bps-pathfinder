@@ -52,3 +52,5 @@
 .ops-module-shortcut{display:flex;gap:5px;align-items:center;border-bottom:1px solid #283a50;min-width:0}.ops-module-shortcut>a{flex:1;min-width:0;border-bottom:0;overflow-wrap:anywhere}.ops-module-shortcut .ops-pin{margin:0;flex:none}
 @media(max-width:650px){.ops-favorites{padding:12px}.ops-pin{min-width:40px;min-height:40px}}
 .ops-favorite-retry{margin-left:5px;color:#c5ddff;text-decoration:underline;font-weight:650;background:transparent;border:0;padding:3px}
+
+.pf-tool-unread{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#c43d4c!important;color:#fff!important;font-size:10px!important;font-weight:800;line-height:1;vertical-align:middle;white-space:nowrap}

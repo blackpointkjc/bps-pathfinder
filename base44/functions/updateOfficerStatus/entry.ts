@@ -149,6 +149,7 @@ Deno.serve(async (req) => {
             }).catch(() => null)),
             ...linkedActive.map((active: any) => base44.asServiceRole.entities.ActiveOfficer.update(active.id, {
                 status,
+                dispatch_duty_active:status==='Dispatch',
                 last_update: now,
                 // session_active reflects the signed-in app session and is owned
                 // by the tracker (logLocation). A duty-status toggle must not end
@@ -185,7 +186,7 @@ Deno.serve(async (req) => {
             }).catch(error=>console.warn('Status saved; announcement log failed:',error?.message));
         }
 
-        return Response.json({ success: true, status, officer_id: user.id, email: user.email, last_updated: now, duplicate_transition: duplicateTransition, reconciled_live_status: true, active_records_updated: linkedActive.length, active_record_created: false, unit_records_updated: linkedUnits.length, unit_records_deduped: unitDedupedCount });
+        return Response.json({ success: true, status, dispatch_duty_active:status==='Dispatch',dispatch_duty_locked:status==='Dispatch'&&authoritative.dispatch_duty_locked===true, officer_id: user.id, email: user.email, last_updated: now, duplicate_transition: duplicateTransition, reconciled_live_status: true, active_records_updated: linkedActive.length, active_record_created: false, unit_records_updated: linkedUnits.length, unit_records_deduped: unitDedupedCount });
 
     } catch (error: any) {
         console.error('Error updating officer status:', error);

@@ -70,6 +70,8 @@ export async function persistOfficerStatus(status, { force = false } = {}) {
       window.dispatchEvent(new CustomEvent('bps-officer-status-changed', {
         detail: {
           status: savedStatus,
+          dispatch_duty_active: payload.dispatch_duty_active,
+          dispatch_duty_locked: payload.dispatch_duty_locked,
           source: 'status-service',
           email: payload.email || '',
           officer_id: payload.officer_id || '',

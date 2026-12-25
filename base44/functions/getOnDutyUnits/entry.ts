@@ -225,7 +225,7 @@ Deno.serve(async (req) => {
         .filter((active: any) => {
           const sessionTs = new Date(active.last_update || active.updated_date || active.created_date || 0).getTime();
           const retained = active.session_active !== false && Number.isFinite(sessionTs) && sessionTs >= sessionRetentionCutoff;
-          return adminMap || retained;
+          return (adminMap || retained)&&!isDispatchDuty(active);
         })
         .map((active: any) => {
           const sessionTs = new Date(active.last_update || active.updated_date || active.created_date || 0).getTime();
@@ -288,6 +288,7 @@ Deno.serve(async (req) => {
             profile_photo_url: active.profile_photo_url || '',
             unit_number: active.unit_number || '',
             status: active.status || 'Available',
+            dispatch_duty_active:active.dispatch_duty_active===true,
             latitude: hasGps ? Number(active.latitude) : null,
             longitude: hasGps ? Number(active.longitude) : null,
             heading: hasGps ? active.heading : null,

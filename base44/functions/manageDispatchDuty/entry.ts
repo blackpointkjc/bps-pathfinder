@@ -33,7 +33,7 @@ Deno.serve(async(req)=>{
   }
   const patch={dispatch_duty_active:assign,dispatch_duty_locked:assign,dispatch_duty_assigned_by:actor.id,dispatch_duty_at:now,status,status_since:now,last_updated:now,current_call_id:'',current_call_info:''};
   const saved=await db.User.update(target.id,patch);
-  const results=await Promise.allSettled([...units.map((u:any)=>db.Unit.update(u.id,{status,last_update_at:now,current_call_id:''})),...sessions.map((a:any)=>db.ActiveOfficer.update(a.id,{status,last_update:now,current_call_id:'',current_call_info:'',show_lights:false}))]);
+  const results=await Promise.allSettled([...units.map((u:any)=>db.Unit.update(u.id,{status,last_update_at:now})),...sessions.map((a:any)=>db.ActiveOfficer.update(a.id,{status,dispatch_duty_active:assign,last_update:now,current_call_id:'',current_call_info:'',show_lights:false}))]);
   const syncPending=results.some(r=>r.status==='rejected');
   await db.Notification.create({recipient_email:target.email,type:'system_issue',title:assign?'Dispatch duty assigned':'Dispatch duty released',message:assign?'A supervisor assigned you to dispatch duty. You are excluded from field assignments until released.':'A supervisor released your dispatch duty.',source_name:'Dispatch Duty',is_read:false,priority:'normal'}).catch(()=>null);
   return Response.json({success:true,user:view({...target,...saved,...patch}),sync_pending:syncPending});

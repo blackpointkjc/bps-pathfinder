@@ -1,3 +1,4 @@
+import {UnreadBadge,useWorkspaceUnread,CAD_NOTICE_PAGES} from '@/lib/workspaceUnread';
 import {isDispatchDuty} from '@/lib/dispatchDuty';
 import DispatchDutyManager from '@/components/dispatch/DispatchDutyManager';
 import {useCadFitScale} from '@/hooks/useCadFitScale';
@@ -129,6 +130,8 @@ function CadShell({ embedded = false }) {
     ? OVERVIEW
     : tools.find(tool => tool.id === requestedTool) || tools[0];
   const Component = active.component;
+  const {visit:visitTool}=useWorkspaceUnread();
+  useEffect(()=>{visitTool(CAD_NOTICE_PAGES[active.id]);},[active.id,user?.id]);
   const propertyLog = useRecentPropertyIncidents(user?.id, active.id === 'overview');
   const calls = useMemo(() => withoutClosedPropertyCalls(liveCalls, propertyLog.rows), [liveCalls, propertyLog.rows]);
   const {ids:propertyIds}=usePropertyAssignmentCalls(calls);
@@ -165,6 +168,7 @@ function CadShell({ embedded = false }) {
 
   const openDispatch = (call=null,create=false) => {
     if(!dispatchAllowed)return;
+    visitTool('DispatchCenter');
     openWindow('dispatch',call?.id?{callId:String(call.id)}:create?{newIncident:true}:undefined);
   };
 
@@ -184,7 +188,7 @@ function CadShell({ embedded = false }) {
 
   // Both live workstations open within the application; legacy URL deep links
   // still resolve to their full pages when opened directly.
-  const openMapWindow = () => {if(active.id==='map')select('live','overview');openWindow('map');};
+  const openMapWindow = () => {if(active.id==='map')select('live','overview');visitTool('Navigation');openWindow('map');};
 
   // CommandCentral keyboard model: Ctrl/Cmd + K opens quick find from any
   // screen, Alt + 1-6 jumps between live workstations and Alt + R refreshes.
@@ -319,11 +323,11 @@ function CadShell({ embedded = false }) {
             title={shortcut ? item.label + ' (Alt+' + shortcut + ')' : item.label}
           >
             <Icon size={16} aria-hidden="true" />
-            <span className="cad-control-tab-label">{item.label}</span>
+            <span className="cad-control-tab-label">{item.label}</span><UnreadBadge page={CAD_NOTICE_PAGES[item.id]}/>
             <span className="cad-control-tab-short" aria-hidden="true">{item.id === 'officerqueue' ? 'Queue' : item.short}</span>
           </button>;
         })}
-        {dispatchAllowed&&<button type="button" className="cad-dispatch-launch" onClick={()=>openDispatch()} title="Open dispatch workstation"><RadioTower size={15}/><span>Dispatch</span></button>}
+        {dispatchAllowed&&<button type="button" className="cad-dispatch-launch" onClick={()=>openDispatch()} title="Open dispatch workstation"><RadioTower size={15}/><span>Dispatch</span><UnreadBadge page="DispatchCenter"/></button>}
       </nav>
       <div className="cad-workstation-tools">
         {rateLimited && <span role="status" className="cad-inline-feed-warning">Feed delayed</span>}
