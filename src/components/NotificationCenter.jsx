@@ -3,6 +3,8 @@ import {canAccessPage} from '@/lib/workspaceAccess';
 import {createPageUrl} from '@/utils';
 import {Link} from 'react-router-dom';
 import { useState } from "react";
+import { DEPARTMENT_NOTICE_PAGE_SIZE, visibleDepartmentNotices, applyDepartmentNoticeChange } from "@/lib/departmentNotificationInbox";
+import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -12,55 +14,70 @@ import { Bell, X, Calendar, GraduationCap, AlertTriangle, CheckCircle, FileText 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Card } from "@/components/ui/card";
 
-export default function NotificationCenter({ user, unreadTotal=0 }) {
+export default function NotificationCenter({ user, inbox }) {
   const [open, setOpen] = useState(false);
+  const [historyPage,setHistoryPage]=useState(0);
   const queryClient = useQueryClient();
   const {visit}=useWorkspaceUnread();
-
-  const { data: notifications } = useQuery({
-    queryKey: ['notifications', user?.email],
-    queryFn: async () => {
-      if (!user?.email) return [];
-      return await base44.entities.Notification.filter(
-        { recipient_email: String(user.email).trim().toLowerCase() },
-        '-created_date',
-        50
-      );
-    },
-    enabled: !!user?.email&&open,
-    refetchInterval: 2 * 60 * 1000, // Slow fallback; realtime monitors own fast updates
+  const historyKey=['department-notification-history',inbox.userId,inbox.email,historyPage];
+  const history=useQuery({
+    queryKey:historyKey,
+    queryFn:()=>base44.entities.Notification.filter({recipient_email:inbox.email},'-created_date',DEPARTMENT_NOTICE_PAGE_SIZE,historyPage*DEPARTMENT_NOTICE_PAGE_SIZE),
+    enabled:open&&historyPage>0&&!!inbox.email,
+    staleTime:30000,
+    retry:false,
   });
-
+  // The bell and the "new" label always derive from the same recent inbox.
+  const unreadCount=inbox.unreadCount;
+  const visible=historyPage>0?visibleDepartmentNotices(history.data,inbox.email):inbox.recent;
+  const isLoading=historyPage>0?history.isLoading:!inbox.loaded&&inbox.loading;
+  const loadError=historyPage>0?history.error:inbox.error;
+  const refresh=()=>historyPage>0?history.refetch():inbox.refresh();
+  const cancelReads=()=>Promise.all([
+    queryClient.cancelQueries({queryKey:inbox.queryKey,exact:true}),
+    queryClient.cancelQueries({queryKey:['department-notification-history',inbox.userId,inbox.email]}),
+  ]);
+  const updateConfirmed=(ids,options={})=>{
+    // Only confirmed writes change read state. The top badge and current list
+    // update together, including when a single item is read, deleted or opened.
+    queryClient.setQueryData(inbox.queryKey,rows=>rows?applyDepartmentNoticeChange(rows,ids,options):rows);
+    queryClient.setQueriesData({queryKey:['department-notification-history',inbox.userId,inbox.email]},rows=>rows?applyDepartmentNoticeChange(rows,ids,options):rows);
+    window.dispatchEvent(new Event('bps-unread-refresh'));
+  };
+  const onWriteError=error=>{toast.error(error?.message||'Unable to update notification. Try again.');window.dispatchEvent(new Event('bps-unread-refresh'));};
   const markAsReadMutation = useMutation({
     mutationFn: (id) => base44.entities.Notification.update(id, { is_read: true }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      window.dispatchEvent(new Event('bps-unread-refresh'));
-    },
+    onMutate:cancelReads,
+    onSuccess: (_result,id) => updateConfirmed([id]),
+    onError:onWriteError,
   });
 
   const markAllAsReadMutation = useMutation({
     mutationFn: async () => {
-      const unread = notifications?.filter(n => !n.is_read&&(!n.scheduled_send_date||Date.parse(n.scheduled_send_date)<=Date.now())) || [];
-      await Promise.all(unread.map(n => base44.entities.Notification.update(n.id, { is_read: true })));
+      const unread = inbox.recent.filter(n=>n.is_read!==true);
+      const success=[];let failed=0;
+      // Bound concurrent writes to avoid a request spike on a large inbox.
+      for(let offset=0;offset<unread.length;offset+=5){
+        const batch=unread.slice(offset,offset+5);
+        const results=await Promise.allSettled(batch.map(n=>base44.entities.Notification.update(n.id,{is_read:true})));
+        results.forEach((result,index)=>{if(result.status==='fulfilled')success.push(batch[index].id);else failed++;});
+      }
+      return {success,failed};
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      window.dispatchEvent(new Event('bps-unread-refresh'));
-    },
+    onMutate:cancelReads,
+    onSuccess: ({success,failed}) => {updateConfirmed(success);if(failed)toast.error('Some notifications could not be marked read. Please retry.');},
+    onError:onWriteError,
   });
 
   const deleteNotificationMutation = useMutation({
     mutationFn: (id) => base44.entities.Notification.delete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      window.dispatchEvent(new Event('bps-unread-refresh'));
-    },
+    onMutate:cancelReads,
+    onSuccess: (_result,id) => updateConfirmed([id],{deleted:true}),
+    onError:onWriteError,
   });
 
-  const visible=(notifications||[]).filter(n=>!n.scheduled_send_date||Date.parse(n.scheduled_send_date)<=Date.now());
-  const unreadCount=open?visible.filter(n=>!n.is_read).length:unreadTotal;
-
+  const toggleOpen=next=>{setOpen(next);if(next){setHistoryPage(0);inbox.refresh();}};
+  const busy=markAsReadMutation.isPending||markAllAsReadMutation.isPending||deleteNotificationMutation.isPending;
   const getNotificationIcon = (type) => {
     switch (type) {
       case 'training_assigned': return <GraduationCap className="w-5 h-5 text-blue-600" />;
@@ -82,13 +99,13 @@ export default function NotificationCenter({ user, unreadTotal=0 }) {
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={toggleOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative h-9 w-9 shrink-0 border border-slate-700 text-slate-200" aria-label="Department notifications">
+        <Button variant="ghost" size="icon" className="relative h-9 w-9 shrink-0 border border-slate-700 text-slate-200" aria-label={unreadCount?`Department notifications: ${unreadCount} new`:"Department notifications"}>
           <Bell className="w-5 h-5" />
           {unreadCount > 0 && (
             <Badge className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 bg-red-600 text-white text-xs">
-              {unreadCount > 99 ? '99+' : unreadCount}
+              {unreadCount}
             </Badge>
           )}
         </Button>
@@ -102,18 +119,27 @@ export default function NotificationCenter({ user, unreadTotal=0 }) {
               <Badge variant="secondary">{unreadCount} new</Badge>
             )}
           </div>
-          {unreadCount > 0 && (
+          {historyPage===0&&unreadCount > 0 && (
             <Button
               variant="ghost"
               size="sm"
               onClick={() => markAllAsReadMutation.mutate()}
-              disabled={markAllAsReadMutation.isPending}
+              disabled={busy}
             >
-              Mark all read
+              Mark recent read
             </Button>
           )}
         </div>
 
+        <div className="flex items-center justify-between gap-2 border-b px-4 py-2 text-xs">
+          <div className="flex items-center gap-2">
+            <button type="button" className={historyPage===0?'font-bold text-blue-600':'text-slate-500'} onClick={()=>setHistoryPage(0)}>Recent</button>
+            <span className="text-slate-400">/</span>
+            <button type="button" className={historyPage>0?'font-bold text-blue-600':'text-slate-500'} onClick={()=>setHistoryPage(1)}>History</button>
+          </div>
+          {historyPage>0&&<div className="flex items-center gap-2"><button type="button" disabled={historyPage<=1} className="disabled:opacity-40" onClick={()=>setHistoryPage(p=>p-1)}>Previous</button><span>Page {historyPage}</span><button type="button" disabled={(history.data||[]).length<DEPARTMENT_NOTICE_PAGE_SIZE} className="disabled:opacity-40" onClick={()=>setHistoryPage(p=>p+1)}>Next</button></div>}
+        </div>
+        {loadError&&<div className="flex items-center justify-between gap-2 bg-red-50 px-4 py-2 text-xs text-red-700"><span>Notifications could not refresh.</span><button type="button" className="font-bold underline" onClick={refresh}>Retry</button></div>}
         <ScrollArea className="h-96">
           {visible.length > 0 ? (
             <div className="p-2 space-y-2">
@@ -123,7 +149,7 @@ export default function NotificationCenter({ user, unreadTotal=0 }) {
                   className={`p-3 cursor-pointer transition-all hover:shadow-md ${
                     !notification.is_read ? getPriorityColor(notification.priority) : 'bg-white border-l-4 border-slate-200'
                   }`}
-                  onClick={() => !notification.is_read && markAsReadMutation.mutate(notification.id)}
+                  onClick={() => !busy && !notification.is_read && markAsReadMutation.mutate(notification.id)}
                 >
                   <div className="flex items-start gap-3">
                     <div className="flex-shrink-0 mt-0.5">
@@ -138,6 +164,7 @@ export default function NotificationCenter({ user, unreadTotal=0 }) {
                           variant="ghost"
                           size="sm"
                           className="h-6 w-6 p-0 flex-shrink-0"
+                          disabled={busy}
                           onClick={(e) => {
                             e.stopPropagation();
                             e.preventDefault();
@@ -155,7 +182,7 @@ export default function NotificationCenter({ user, unreadTotal=0 }) {
                             return isNaN(d.getTime()) ? '' : d.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
                           })()}
                         </p>
-                        {canAccessPage(user,noticePage(notification))&&<Link to={createPageUrl(noticePage(notification))} className="text-xs font-bold text-blue-700 hover:underline" onClick={e=>{e.stopPropagation();if(!notification.is_read)markAsReadMutation.mutate(notification.id);visit(noticePage(notification));setOpen(false);}}>Open tool</Link>}
+                        {canAccessPage(user,noticePage(notification))&&<Link to={createPageUrl(noticePage(notification))} className="text-xs font-bold text-blue-700 hover:underline" onClick={e=>{e.stopPropagation();if(!busy&&!notification.is_read)markAsReadMutation.mutate(notification.id);visit(noticePage(notification));setOpen(false);}}>Open tool</Link>}
                         {notification.action_url && (
                           <a
                             href={notification.action_url}
@@ -174,7 +201,7 @@ export default function NotificationCenter({ user, unreadTotal=0 }) {
           ) : (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Bell className="w-12 h-12 text-slate-300 mb-3" />
-              <p className="text-sm text-slate-500">No notifications</p>
+              <p className="text-sm text-slate-500">{isLoading||(!inbox.loaded&&!loadError&&historyPage===0)?'Loading notifications…':historyPage>0?'No older notifications on this page':'No recent notifications'}</p>
             </div>
           )}
         </ScrollArea>

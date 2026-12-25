@@ -2,6 +2,7 @@ import {useCadFitScale} from '@/hooks/useCadFitScale';
 import {readCadDisplaySettings} from '@/lib/cadDisplaySettings';
 import '@/workspace-viewport.css';
 import NotificationCenter from '@/components/NotificationCenter';
+import {useDepartmentNotificationInbox} from '@/hooks/useDepartmentNotificationInbox';
 import '@/components/workspace/operations-workspace.css';
 import {WorkspaceUnreadContext,UnreadBadge,noticePage} from '@/lib/workspaceUnread.js';
 import { PAGE_TO_CENTERS, DESKTOP_CENTER_PAGE, pageLabel } from '@/lib/workspaceCatalog';
@@ -252,7 +253,7 @@ export default function Layout({ children, currentPageName }) {
   const [activeCenter, setActiveCenterState] = useState(() => allowedCenters(user)[0] || 'cad');
   const [unreadCounts, setUnreadCounts] = useState({});
   const [persistedToolCounts,setPersistedToolCounts]=useState({});
-  const [unreadNotificationTotal,setUnreadNotificationTotal]=useState(0);
+  const notificationInbox=useDepartmentNotificationInbox(user);
   const noticeVisitsRef=useRef({});
   const mainScrollRef = useRef(null);
   const roleHomeEntryHandledRef = useRef(false);
@@ -459,32 +460,18 @@ export default function Layout({ children, currentPageName }) {
     setUnreadCounts(current=>{if(!current[page])return current;const next={...current,[page]:0};try{localStorage.setItem(unreadStorageKey,JSON.stringify(next));}catch{}return next;});
   };
   useEffect(()=>{
-    setPersistedToolCounts({});setUnreadNotificationTotal(0);
     try{noticeVisitsRef.current=JSON.parse(localStorage.getItem(unreadStorageKey+':visited')||'{}');}catch{noticeVisitsRef.current={};}
-    if(!user?.email)return;
-    let alive=true,timer,pending=false;
-    const refresh=async()=>{
-      if(!alive||pending||document.hidden||!navigator.onLine||getBase44RequestHealth().rateLimitedUntil)return;
-      pending=true;
-      try{
-        const email=String(user.email).trim().toLowerCase();
-        const rows=await base44.entities.Notification.filter({recipient_email:email,is_read:false},'-created_date',200);
-        if(!alive)return;
-        const counts={};let actualUnread=0;for(const n of rows||[]){
-          if(String(n.recipient_email||'').trim().toLowerCase()!==email||n.is_read===true||(n.scheduled_send_date&&Date.parse(n.scheduled_send_date)>Date.now()))continue;
-          actualUnread++;
-          let page=noticePage(n);if(!canAccessPage(user,page))page='NotificationCenter';
-          if(!page||Date.parse(n.created_date||'')<=Number(noticeVisitsRef.current[page]||0))continue;
-          counts[page]=(counts[page]||0)+1;
-        }
-        setPersistedToolCounts(counts);setUnreadNotificationTotal(actualUnread);
-      }catch{}finally{pending=false;}
-    };
-    const schedule=()=>{clearTimeout(timer);timer=setTimeout(refresh,5500);};
-    let unsubscribe;try{unsubscribe=base44.entities.Notification.subscribe(e=>{if(String(e?.data?.recipient_email||'').toLowerCase()===String(user.email).toLowerCase()||e.type==='delete')schedule();});}catch{}
-    schedule();const interval=setInterval(refresh,90000);window.addEventListener('bps-unread-refresh',schedule);
-    return()=>{alive=false;clearTimeout(timer);clearInterval(interval);if(typeof unsubscribe==='function')unsubscribe();window.removeEventListener('bps-unread-refresh',schedule);};
-  },[unreadStorageKey,user?.id,user?.email]);
+  },[unreadStorageKey,user?.id]);
+  useEffect(()=>{
+    const counts={};
+    for(const n of notificationInbox.recent){
+      if(n.is_read===true)continue;
+      let page=noticePage(n);if(!canAccessPage(user,page))page='NotificationCenter';
+      if(!page||Date.parse(n.created_date||'')<=Number(noticeVisitsRef.current[page]||0))continue;
+      counts[page]=(counts[page]||0)+1;
+    }
+    setPersistedToolCounts(counts);
+  },[notificationInbox.recent,unreadStorageKey,user?.id,user?.role]);
   const combinedUnreadCounts={...unreadCounts};for(const [page,count] of Object.entries(persistedToolCounts))combinedUnreadCounts[page]=Math.max(Number(combinedUnreadCounts[page])||0,count);
   useEffect(() => {
     const onUnread = event => {
@@ -1166,7 +1153,7 @@ export default function Layout({ children, currentPageName }) {
           )}
           {hasOperationalAccess(user)&&<CadAudioToggle />}
 
-          <NotificationCenter user={user} unreadTotal={unreadNotificationTotal}/>
+          <NotificationCenter key={user?.id||user?.email} user={user} inbox={notificationInbox}/>
           {canAccessPage(user,'OfficerInbox')&&<Link to={createPageUrl('OfficerInbox')} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-700" aria-label="Open department messages" title="Messages"><Mail size={16}/><UnreadBadge page="OfficerInbox"/></Link>}
           <HeaderClock />
           <button type="button" onClick={()=>logout(true)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-700" title="Sign out" aria-label="Sign out"><LogOut size={16}/></button>
