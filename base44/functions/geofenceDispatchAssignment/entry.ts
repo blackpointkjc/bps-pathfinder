@@ -604,9 +604,21 @@ Deno.serve(async (req) => {
       const shortageEventKey = `autodispatch:${alert.id}:staffing-shortfall:${shortageKind}`;
       const existingShortageLogs = await base44.asServiceRole.entities.CallStatusLog.filter({ event_key: shortageEventKey }, '-created_date', 1);
       if (!existingShortageLogs?.length) {
+        // A supervisor needs to know what the call is about, where it is, and
+        // whether anyone is actually going — not only the CAD number.
+        const propertyLabel = property.site_name || property.address || call.location || 'Monitored property';
+        const incidentLabel = String(call.incident || 'Property alert').trim();
+        const responders = [...existingAssignedUnitIds].map((unitId: any) => {
+          const officer = (users || []).find((item: any) => String(item.id) === String(unitId));
+          const session = activeByEmail.get(lower(officer?.email));
+          const unitNumber = session?.unit_number || officer?.unit_number || '';
+          const officerName = officer?.full_name || [officer?.first_name, officer?.last_name].filter(Boolean).join(' ');
+          return [unitNumber ? `Unit ${unitNumber}` : '', officerName].filter(Boolean).join(' ');
+        }).filter(Boolean);
+        const responseLine = responders.length ? `Responding: ${responders.join(', ')}.` : 'No officer responding.';
         const shortageMessage = totalStaffedUnits === 0
-          ? `Property alert. No eligible unit available. CAD number ${cadNumber}.`
-          : `Property alert. Additional qualified unit required. ${staffingShortfall} unit${staffingShortfall === 1 ? '' : 's'} still needed. CAD number ${cadNumber}.`;
+          ? `${incidentLabel} at ${propertyLabel}. No eligible unit available, no officer responding. CAD number ${cadNumber}.`
+          : `${incidentLabel} at ${propertyLabel}. ${staffingShortfall} additional qualified unit${staffingShortfall === 1 ? '' : 's'} still needed. ${responseLine} CAD number ${cadNumber}.`;
         await base44.asServiceRole.entities.CallStatusLog.create({
           call_id: callId,
           incident_type: call.incident || 'Property alert',
