@@ -40,13 +40,13 @@ test('command overview styling cannot inherit legacy four-column and flex-search
  assert.ok(!deck.includes('pf-cad-metrics')&&!deck.includes('pf-cad-search'));
  assert.ok(!css.includes('grid-template-areas:"queue map units" "queue details units"'));
 });
-test('map and authorized dispatch launch in app, not browser popup or route navigation',()=>{
+test('map opens inline while dispatch remains its separate authorized page',()=>{
  const shell=read('src/pages/CADCenter.jsx'),dispatch=read('src/pages/DispatchCenter.jsx'),navigation=read('src/pages/Navigation.jsx'),windows=read('src/components/dispatch/cad/CadFloatingWindows.jsx');
- assert.ok(shell.includes("openWindow('dispatch'"));
+ assert.ok(!shell.includes("openWindow('dispatch'"));
  assert.ok(shell.includes("openWindow('map')"));
  assert.ok(!shell.includes('window.open('));
- assert.ok(shell.includes("if(!dispatchAllowed)return;"));
- assert.ok(shell.includes('windowRequest={entry.request}'));
+ assert.ok(shell.includes("requestedTool==='dispatch'&&dispatchAllowed"));
+ assert.ok(!shell.includes('DispatchWindow'));
  assert.ok(dispatch.includes('inAppWindow?windowRequest?.callId'));
  assert.ok(navigation.includes('onWindowMaximize||toggleMapFullscreen'));
  assert.ok(windows.includes('createPortal(')&&windows.includes('hidden={minimized}'));

@@ -1,5 +1,7 @@
+import {createPortal} from 'react-dom';
+import '@/components/mail-center.css';
 import AIRewriteField from '@/components/AIRewriteField';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { promptInApp } from '@/lib/inAppDialog';
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
@@ -26,7 +28,7 @@ import {
 import { toast } from 'sonner';
 import {
   Archive, ArrowLeft, Building2, Forward, Inbox, Loader2, Mail, MailOpen, Paperclip,
-  PenLine, Plus, RefreshCw, Reply, Search, Send, Trash2, X,
+  PenLine, Plus, RefreshCw, Reply, Search, Send, Trash2, X, Menu, Maximize2, Folder, ChevronRight,
 } from 'lucide-react';
 
 const splitAddresses = value => String(value || '').split(/[;,]/).map(item => item.trim()).filter(Boolean);
@@ -181,7 +183,14 @@ export default function OutlookMail() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [search, setSearch] = useState('');
   const [composeOpen, setComposeOpen] = useState(false);
-  const [readerOpen, setReaderOpen] = useState(false);
+  const [readerOpen,setReaderOpen]=useState(false);
+  const [foldersOpen,setFoldersOpen]=useState(false);
+  const [mailError,setMailError]=useState('');
+  const [readerLoading,setReaderLoading]=useState(false);
+  const [folderUnread,setFolderUnread]=useState(null);
+  const [unreadOnly,setUnreadOnly]=useState(false);
+  const mailboxRef=useRef(null),folderRef=useRef('inbox'),mailRequest=useRef(0),readerRequest=useRef(0),lastRefresh=useRef(0);
+
   const [compose, setCompose] = useState({ to: '', cc: '', bcc: '', subject: '', body: '', attachments: [] });
   const [sending, setSending] = useState(false);
   const [replyText, setReplyText] = useState('');
@@ -213,6 +222,7 @@ export default function OutlookMail() {
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash || ''}`);
   }, [user?.id]);
 
+  mailboxRef.current=activeMailbox;folderRef.current=folderId;
   const isCompanyImap = activeMailbox?._source === 'imap';
   const activeMailboxEmail = isCompanyImap ? '' : (activeMailbox?.mailbox_email || '');
 
@@ -227,23 +237,24 @@ export default function OutlookMail() {
 
   const loadCompanyMailbox = async (mailbox, targetFolder = 'INBOX') => {
     if (!mailbox?.id) return;
+    const request=++mailRequest.current;lastRefresh.current=Date.now();setMailError('');
     try {
       setLoading(true);
       // Avoid opening two simultaneous IMAP sessions for the same account.
       const messageResult = await invokeCompanyMail('messages', { folder: targetFolder, limit: 20 }, mailbox);
       const folderResult = await invokeCompanyMail('folders', {}, mailbox).catch(() => ({ folders: [{id:'INBOX',path:'INBOX',displayName:'Inbox'}] }));
       const folderRows = (folderResult.folders || []).map(folder => ({ ...folder, id: folder.id || folder.path }));
+      if(request!==mailRequest.current)return;
       setFolders(folderRows);
       setFolderId(targetFolder);
       setFolderName(folderRows.find(folder => folder.id === targetFolder)?.displayName || targetFolder);
       setMessages(messageResult.messages || []);
+      setFolderUnread(Number.isFinite(messageResult.unreadCount)?messageResult.unreadCount:null);
       setNextLink(null);
     } catch (error) {
-      setMessages([]);
-      setFolders([{id:'INBOX',path:'INBOX',displayName:'Inbox'}]);
-      toast.error(`Company inbox could not load: ${error?.message || 'Check this mailbox assignment and try Refresh.'}`, {duration:12000});
+      if(request===mailRequest.current)setMailError(error?.message||'Company mailbox could not load. Select Refresh to retry.');
     } finally {
-      setLoading(false);
+      if(request===mailRequest.current)setLoading(false);
     }
   };
 
@@ -260,6 +271,7 @@ export default function OutlookMail() {
 
   const loadMailbox = async (targetFolder = folderId, append = false, link = null, mailboxEmail = activeMailboxEmail) => {
     if (!user?.id) return;
+    const request=++mailRequest.current;lastRefresh.current=Date.now();setMailError('');
     try {
       append ? setLoadingMore(true) : setLoading(true);
       const [status, folderRows, result] = await Promise.all([
@@ -267,43 +279,49 @@ export default function OutlookMail() {
         listOutlookFolders(user.id, mailboxEmail),
         listOutlookMessages(user.id, targetFolder, link, mailboxEmail),
       ]);
+      if(request!==mailRequest.current)return;
       setConnection(status);
       setFolders(folderRows);
+      setFolderUnread(folderRows.find(f=>f.id===targetFolder)?.unreadItemCount??null);
       setMessages(current => append ? [...current, ...(result.messages || [])] : (result.messages || []));
       setNextLink(result.nextLink || null);
     } catch (error) {
-      toast.error(error?.message || 'Unable to load Outlook mail.');
+      if(request!==mailRequest.current)return;setMailError(error?.message||'Unable to load Outlook mail.');
       if (error?.code === 'OUTLOOK_CONNECTION_REQUIRED') {
         window.dispatchEvent(new CustomEvent('bps:outlook-connection-changed'));
       }
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      if(request===mailRequest.current){setLoading(false);setLoadingMore(false);}
     }
   };
 
   useEffect(() => {
     if (!user?.id) return undefined;
     reloadSharedMailboxes();
-    const initializeMail = async () => {
+    let alive=true,initializing=false;
+    const initializeMail = async ({refresh=false}={}) => {
+      if(initializing||!alive)return;initializing=true;try{
       const companyResult = await base44.functions.invoke('companyImapMail', { action: 'status' }).catch(() => null);
       const companyPayload = companyResult?.data || companyResult || {};
       const assigned = (companyPayload.mailboxes || []).filter(item => item.active !== false && item.approved_by_company !== false && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(item.mailbox_email || ''))).filter((item,index,rows) => rows.findIndex(other => String(other.mailbox_email).toLowerCase() === String(item.mailbox_email).toLowerCase()) === index).map(item => ({ ...item, _source: 'imap' }));
+      if(!alive)return;
       setCompanyMailboxes(assigned);
       const status = await getOutlookConnectionStatus(user.id, user?.email || '').catch(() => ({ connected: false }));
       setConnection(status);
-      if (assigned[0]) {
-        setActiveMailbox(assigned[0]);
-        await loadCompanyMailbox(assigned[0], 'INBOX');
-      } else if (status?.connected) await loadMailbox('inbox', false, null, '');
-      else {
-        setLoading(false);
-        setFolders([]);
-        setMessages([]);
-      }
+      if(!alive)return;
+      const current=mailboxRef.current;
+      const preferred=assigned.find(item=>String(item.mailbox_email).toLowerCase()===String(user.email||'').toLowerCase())||assigned[0];
+      if(refresh&&current?._source==='imap'&&assigned.some(item=>item.id===current.id)){
+        if(Date.now()-lastRefresh.current>60000)await loadCompanyMailbox(current,folderRef.current||'INBOX');
+      }else if(refresh&&current?._source!=='imap'&&status?.connected){
+        if(Date.now()-lastRefresh.current>60000)await loadMailbox(folderRef.current||'inbox',false,null,current?.mailbox_email||'');
+      }else if(preferred){setActiveMailbox(preferred);await loadCompanyMailbox(preferred,'INBOX');}
+      else if(status?.connected){setActiveMailbox(null);await loadMailbox('inbox',false,null,'');}
+      else{setLoading(false);setFolders([]);setMessages([]);}
+      }finally{initializing=false;}
     };
     initializeMail();
-    const refreshShared = () => { reloadSharedMailboxes(); initializeMail(); };
+    const refreshShared = () => { reloadSharedMailboxes(); initializeMail({refresh:true}); };
     const refreshOnReturn = () => { if(document.visibilityState==='visible')refreshShared(); };
     const refreshFromStorage=event=>{if(event.key===`bps:outlook-token:${user.id}`)refreshShared();};
     window.addEventListener('storage',refreshFromStorage);
@@ -312,6 +330,7 @@ export default function OutlookMail() {
     window.addEventListener('bps:outlook-connection-changed', refreshShared);
     window.addEventListener('bps:outlook-shared-mailboxes-changed', refreshShared);
     return () => {
+      alive=false;mailRequest.current++;readerRequest.current++;
       window.removeEventListener('storage',refreshFromStorage);
       window.removeEventListener('focus',refreshOnReturn);
       document.removeEventListener('visibilitychange',refreshOnReturn);
@@ -343,13 +362,14 @@ export default function OutlookMail() {
 
   const filteredMessages = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return messages;
-    return messages.filter(message => [message.subject, senderOf(message), message.bodyPreview]
+    const candidates=unreadOnly?messages.filter(message=>!message.isRead):messages;
+    if (!q) return candidates;
+    return candidates.filter(message => [message.subject, senderOf(message), message.bodyPreview]
       .some(value => String(value || '').toLowerCase().includes(q)));
-  }, [messages, search]);
+  }, [messages, search,unreadOnly]);
 
   const chooseFolder = async folder => {
-    setFolderId(folder.id);
+    readerRequest.current++;setReaderOpen(false);setFoldersOpen(false);setReaderLoading(false);setFolderUnread(null);setMessages([]);setSearch('');setFolderId(folder.id);
     setFolderName(folder.displayName || 'Mail');
     setSelected(null);
     setAttachments([]);
@@ -358,26 +378,27 @@ export default function OutlookMail() {
   };
 
   const openMessage = async message => {
+    const request=++readerRequest.current;setSelected(message);setAttachments([]);setReplyText('');setReaderOpen(false);setReaderLoading(true);
     try {
       if (isCompanyImap) {
         const result = await invokeCompanyMail('message', { folder: folderId || 'INBOX', uid: Number(message.uid || message.id) });
         const full = result.message || message;
-        setSelected(full);
-        setReaderOpen(true);
+        if(request!==readerRequest.current)return;setSelected(full);
         setAttachments([]);
         if (!message.isRead) {
           await invokeCompanyMail('mark_read', { folder: folderId || 'INBOX', uid: Number(message.uid || message.id), read: true });
-          setSelected(current => current ? { ...current, isRead: true } : current);
+          if(request!==readerRequest.current)return;setSelected(current => current ? { ...current, isRead: true } : current);
+          setFolderUnread(current=>typeof current==='number'?Math.max(0,current-1):current);
           setMessages(current => current.map(item => item.id === message.id ? { ...item, isRead: true } : item));
         }
         return;
       }
       const full = await getOutlookMessage(user.id, message.id, activeMailboxEmail);
-      setSelected(full || message);
-      setReaderOpen(true);
+      if(request!==readerRequest.current)return;setSelected(full || message);
       setAttachments([]);
       if (!message.isRead) {
         await setOutlookMessageRead(user.id, message.id, true, activeMailboxEmail);
+        if(request!==readerRequest.current)return;setSelected(current=>current?{...current,isRead:true}:current);setFolderUnread(current=>typeof current==='number'?Math.max(0,current-1):current);
         setMessages(current => current.map(item => item.id === message.id ? { ...item, isRead: true } : item));
         window.dispatchEvent(new CustomEvent('bps-outlook-refresh')); 
       }
@@ -392,11 +413,11 @@ export default function OutlookMail() {
             return file;
           }
         }));
-        setAttachments(hydrated);
+        if(request===readerRequest.current)setAttachments(hydrated);
       }
     } catch (error) {
-      toast.error(error?.message || 'Unable to open this email.');
-    }
+      if(request===readerRequest.current)toast.error(error?.message || 'Unable to open this email.');
+    }finally{if(request===readerRequest.current)setReaderLoading(false);}
   };
 
   const sendMessage = async () => {
@@ -505,6 +526,7 @@ export default function OutlookMail() {
       else await setOutlookMessageRead(user.id, selected.id, next, activeMailboxEmail);
       setSelected(current => ({ ...current, isRead: next }));
       setMessages(current => current.map(item => item.id === selected.id ? { ...item, isRead: next } : item));
+      setFolderUnread(current=>typeof current==='number'?Math.max(0,current+(next?-1:1)):current);
       window.dispatchEvent(new CustomEvent('bps-outlook-refresh'));
     } catch (error) {
       toast.error(error?.message || 'Unable to update email.');
@@ -512,6 +534,7 @@ export default function OutlookMail() {
   };
 
   const switchMailbox = async mailbox => {
+    readerRequest.current++;setReaderLoading(false);setReaderOpen(false);setFoldersOpen(false);setFolderUnread(null);setSearch('');
     const mailboxEmail = mailbox?.mailbox_email || '';
     setActiveMailbox(mailbox || null);
     setFolders([]);
@@ -628,36 +651,37 @@ export default function OutlookMail() {
   };
 
   return (
-    <div className="min-h-full bg-[#07101b] text-slate-100">
-      <div className="border-b border-[#1f3851] bg-[#091522] px-4 py-3 md:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="pf-mail-center text-slate-100" data-reading={Boolean(selected)} data-folders-open={foldersOpen}>
+      <header className="pf-mail-header">
+        <div className="pf-mail-heading">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-blue-500/40 bg-blue-950/40"><Mail className="h-5 w-5 text-blue-300" /></div>
             <div className="min-w-0">
-              <h1 className="text-lg font-black">MAIL CENTER</h1>
-              <p className="truncate text-xs text-slate-400">{activeMailbox ? `${activeMailbox.display_name || (isCompanyImap ? 'Company Mailbox' : 'Shared Mailbox')} · ${activeMailbox.mailbox_email}` : (connection?.email || connection?.profile?.displayName || 'Company mail')}</p>
+              <h1 className="pf-mail-title">Mail Center</h1>
+              <p className="pf-mail-address">{activeMailbox?.mailbox_email||connection?.email||'No mailbox connected'}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => isCompanyImap ? loadCompanyMailbox(activeMailbox, folderId || 'INBOX') : loadMailbox(folderId)} className="flex h-10 items-center gap-2 rounded-lg border border-[#2a4662] bg-[#0d1d2d] px-3 text-xs font-bold hover:bg-[#122a42]"><RefreshCw className="h-4 w-4" /> Refresh</button>
-            <button type="button" onClick={() => setComposeOpen(true)} className="flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-xs font-black text-white hover:bg-blue-500"><PenLine className="h-4 w-4" /> New Email</button>
+          <div className="pf-mail-actions">
+            <button type="button" className="pf-mail-folder-toggle" aria-expanded={foldersOpen} onClick={()=>setFoldersOpen(v=>!v)}><Menu size={17}/> Folders</button>
+            <button type="button" disabled={loading} onClick={() => isCompanyImap ? loadCompanyMailbox(activeMailbox, folderId || 'INBOX') : loadMailbox(folderId)} className="flex h-10 items-center gap-2 rounded-lg border border-[#2a4662] bg-[#0d1d2d] px-3 text-xs font-bold hover:bg-[#122a42]"><RefreshCw className="h-4 w-4" /> Refresh</button>
+            <button type="button" onClick={() => setComposeOpen(true)} className="flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-xs font-black text-white hover:bg-blue-500"><PenLine className="h-4 w-4" /> Compose</button>
           </div>
         </div>
-      </div>
-
-      <div className="grid min-h-[calc(100vh-7.5rem)] md:grid-cols-[220px_360px_minmax(0,1fr)]">
-        <aside className="border-b border-[#1d344b] bg-[#08131f] p-3 md:border-b-0 md:border-r">
-          <button type="button" onClick={() => setComposeOpen(true)} className="mb-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 text-sm font-black text-white hover:bg-blue-500"><PenLine className="h-4 w-4" /> COMPOSE</button>
+      </header>
+      {mailError&&<div className="pf-mail-error" role="alert"><span>{mailError}</span><button type="button" onClick={()=>isCompanyImap?loadCompanyMailbox(activeMailbox,folderId):loadMailbox(folderId)}>Retry</button></div>}
+      <div className="pf-mail-grid">
+        <aside className="pf-mail-folders" aria-label="Mailboxes and folders">
+          <h2 className="pf-mail-subheading"><Folder size={16}/> Mailboxes</h2>
 
           <div className="mb-4 rounded-xl border border-[#213b53] bg-[#07111d] p-2">
-            <div className="mb-2 px-1 text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">Mailboxes</div>
+            
             {connection?.connected && <button type="button" onClick={() => switchMailbox(null)} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs ${!activeMailbox ? 'bg-[#163a5a] text-white' : 'text-slate-300 hover:bg-[#0d2236]'}`}>
               <Mail className="h-4 w-4" /><span className="min-w-0 flex-1 truncate">My Microsoft Mailbox</span>
             </button>}
             {companyMailboxes.map(mailbox => (
               <button key={`imap-${mailbox.id}`} type="button" onClick={() => switchMailbox(mailbox)} className={`mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs ${activeMailbox?.id === mailbox.id && isCompanyImap ? 'bg-emerald-950/70 text-white' : 'text-slate-300 hover:bg-[#0d2236]'}`}>
                 <Building2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                <span className="min-w-0 flex-1"><span className="block truncate font-bold">{mailbox.display_name || 'Company Mailbox'}</span><span className="block truncate text-[10px] text-slate-500">{mailbox.mailbox_email}</span><span className="mt-0.5 block text-[9px] font-bold text-emerald-400">Company IMAP</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-bold">{mailbox.display_name || 'Company Mailbox'}</span><span className="block truncate text-[10px] text-slate-500">{mailbox.mailbox_email}</span><span className="mt-0.5 block text-[10px] font-semibold text-emerald-300">Company email</span></span>
               </button>
             ))}
             {sharedMailboxes.map(mailbox => (
@@ -678,18 +702,18 @@ export default function OutlookMail() {
             </div>
           </div>
 
-          <div className="space-y-1">
+          <h2 className="pf-mail-subheading"><Inbox size={16}/> Folders</h2><nav className="space-y-1" aria-label="Mail folders">
             {folders.map(folder => {
               const active = folder.id === folderId || (folderId === 'inbox' && String(folder.displayName).toLowerCase() === 'inbox');
               return (
-                <button key={folder.id} type="button" onClick={() => chooseFolder(folder)} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${active ? 'bg-[#163a5a] text-white' : 'text-slate-300 hover:bg-[#0d2236]'}`}>
+                <button key={folder.id} type="button" aria-current={active?'page':undefined} onClick={() => chooseFolder(folder)} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${active ? 'bg-[#163a5a] text-white' : 'text-slate-300 hover:bg-[#0d2236]'}`}>
                   {String(folder.displayName).toLowerCase().includes('inbox') ? <Inbox className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
                   <span className="min-w-0 flex-1 truncate">{folder.displayName}</span>
                   {!!folder.unreadItemCount && <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-black text-white">{folder.unreadItemCount}</span>}
                 </button>
               );
             })}
-          </div>
+          </nav>
           {connection?.connected ? (
             <button type="button" onClick={disconnect} className="mt-6 w-full rounded-lg border border-red-900/60 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-950/30">Disconnect Microsoft 365</button>
           ) : (
@@ -697,16 +721,16 @@ export default function OutlookMail() {
           )}
         </aside>
 
-        <section className={`${selected ? 'hidden md:block' : 'block'} border-b border-[#1d344b] bg-[#0a1623] md:border-b-0 md:border-r`}>
-          <div className="border-b border-[#1d344b] p-3">
+        <section className="pf-mail-list" aria-label="Message list">
+          <div className="pf-mail-list-head"><div className="pf-mail-folder-heading"><div><h2>{folderName}</h2><p>{folderUnread===null?messages.filter(m=>!m.isRead).length:folderUnread} unread {folderUnread===null?'in loaded messages':''}</p></div><div className="pf-mail-filter"><button type="button" aria-pressed={!unreadOnly} onClick={()=>setUnreadOnly(false)}>All</button><button type="button" aria-pressed={unreadOnly} onClick={()=>setUnreadOnly(true)}>Unread</button></div></div>
             <label className="flex items-center gap-2 rounded-lg border border-[#29435d] bg-[#07111d] px-3 py-2">
               <Search className="h-4 w-4 text-slate-500" />
               <input value={search} onChange={event => setSearch(event.target.value)} placeholder={`Search ${folderName}`} className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-slate-600" />
             </label>
           </div>
-          <div className="max-h-[calc(100vh-11rem)] overflow-auto">
+          <div className="pf-mail-message-scroll">
             {loading ? <div className="flex items-center justify-center py-16"><Loader2 className="h-7 w-7 animate-spin text-blue-300" /></div> : filteredMessages.length ? filteredMessages.map(message => (
-              <button key={message.id} type="button" onClick={() => openMessage(message)} className={`block w-full border-b border-[#182c40] px-4 py-3 text-left hover:bg-[#102338] ${selected?.id === message.id ? 'bg-[#12304a]' : ''}`}>
+              <button key={message.id} type="button" onClick={() => openMessage(message)} aria-pressed={selected?.id===message.id} data-unread={!message.isRead} className="pf-mail-message-row">
                 <div className="flex items-start gap-2">
                   <div className={`mt-1 h-2 w-2 shrink-0 rounded-full ${message.isRead ? 'bg-transparent' : 'bg-blue-400'}`} />
                   <div className="min-w-0 flex-1">
@@ -722,24 +746,26 @@ export default function OutlookMail() {
           </div>
         </section>
 
-        <section className={`${selected ? 'block' : 'hidden lg:flex'} min-w-0 flex-col bg-[#07101b]`}>
+        <section className="pf-mail-reader" aria-label="Reading pane">
           {selected ? (
             <>
-              <div className="flex items-center gap-2 border-b border-[#1d344b] px-3 py-2 md:px-5">
-                <button type="button" onClick={() => setSelected(null)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#29435d] lg:hidden"><ArrowLeft className="h-4 w-4" /></button>
+              <div className="pf-mail-reader-toolbar">
+                <button type="button" onClick={() => {readerRequest.current++;setSelected(null);setReaderLoading(false);}} className="pf-mail-back rounded-lg border border-[#29435d] p-2" aria-label="Back to messages"><ArrowLeft className="h-4 w-4" /></button>
+                <button type="button" className="pf-mail-expand" onClick={()=>setReaderOpen(true)} title="Expand email"><Maximize2 size={16}/> Expand</button>
                 <button type="button" onClick={toggleRead} className="flex h-9 items-center gap-2 rounded-lg border border-[#29435d] px-3 text-xs font-bold hover:bg-[#102338]">{selected.isRead ? <Mail className="h-4 w-4" /> : <MailOpen className="h-4 w-4" />}{selected.isRead ? 'Unread' : 'Read'}</button>
                 <button type="button" onClick={() => setForwardOpen(true)} className="flex h-9 items-center gap-2 rounded-lg border border-[#29435d] px-3 text-xs font-bold hover:bg-[#102338]"><Forward className="h-4 w-4" /> Forward</button>
                 <button type="button" onClick={removeMessage} className="ml-auto flex h-9 items-center gap-2 rounded-lg border border-red-900/60 px-3 text-xs font-bold text-red-300 hover:bg-red-950/30"><Trash2 className="h-4 w-4" /> Delete</button>
               </div>
-              <div className="min-h-0 flex-1 overflow-auto px-4 py-5 md:px-7">
-                <h2 className="text-xl font-black text-white">{selected.subject || '(No subject)'}</h2>
-                <div className="mt-4 rounded-xl border border-[#203a52] bg-[#0b1928] p-4">
+              <div className="pf-mail-reader-scroll">
+                {readerLoading&&<p role="status" className="pf-mail-loading"><Loader2 size={16} className="animate-spin"/> Loading full message…</p>}
+                <h2 className="pf-mail-subject">{selected.subject || '(No subject)'}</h2>
+                <div className="pf-mail-envelope">
                   <div className="text-sm font-black text-white">{senderOf(selected)}</div>
                   <div className="mt-1 text-xs text-slate-500">{selected?.from?.emailAddress?.address}</div>
                   <div className="mt-1 text-xs text-slate-500">{formatDate(selected.receivedDateTime || selected.sentDateTime)} ET</div>
                 </div>
                 {attachments.length > 0 && <div className="mt-4"><AttachmentViewer files={attachments} /></div>}
-                <div className="mt-5 h-[62vh] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-inner">
+                <div className="pf-mail-body">
                   <iframe
                     title={`Email preview: ${selected.subject || 'Message'}`}
                     className="h-full w-full border-0 bg-white"
@@ -747,7 +773,7 @@ export default function OutlookMail() {
                     srcDoc={emailReaderDocument(selected?.body?.content || selected.bodyPreview, attachments)}
                   />
                 </div>
-                <div className="mt-7 border-t border-[#1d344b] pt-5">
+                <div className="pf-mail-reply">
                   <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-400"><Reply className="h-4 w-4" /> Reply</div>
                   <AIRewriteField value={replyText} onChange={event => setReplyText(event.target.value)} rows={5} placeholder="Write a reply…" className="w-full rounded-xl border border-[#29435d] bg-[#081522] p-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-blue-500" />
                   <button type="button" disabled={replying || !replyText.trim()} onClick={submitReply} className="mt-3 flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-xs font-black text-white hover:bg-blue-500 disabled:opacity-50"><Send className="h-4 w-4" />{replying ? 'Sending…' : 'Send Reply'}</button>
@@ -758,7 +784,7 @@ export default function OutlookMail() {
         </section>
       </div>
 
-      {readerOpen && selected && <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/75 p-3 sm:p-6">
+      {readerOpen && selected && createPortal(<div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/75 p-3 sm:p-6">
         <div className="flex h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-[#294867] bg-[#07101b] shadow-2xl">
           <div className="flex shrink-0 items-center gap-3 border-b border-[#1d344b] bg-[#0b1928] px-4 py-3 sm:px-6">
             <div className="min-w-0 flex-1">
@@ -780,11 +806,11 @@ export default function OutlookMail() {
             />
           </div>
         </div>
-      </div>}
+      </div>,document.body)}
 
-      {composeOpen && <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4">
+      {composeOpen && createPortal(<div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4">
         <div className="w-full max-w-2xl rounded-t-2xl border border-[#294867] bg-[#0b1725] shadow-2xl sm:rounded-2xl">
-          <div className="flex items-center justify-between border-b border-[#29435d] px-4 py-3"><div><div className="text-sm font-black">NEW OUTLOOK EMAIL</div><div className="mt-0.5 text-[10px] text-slate-500">From: {activeMailbox?.mailbox_email || connection?.email || 'Your Microsoft mailbox'}</div></div><button type="button" onClick={() => setComposeOpen(false)} className="rounded-lg p-2 hover:bg-[#13283e]"><X className="h-4 w-4" /></button></div>
+          <div className="flex items-center justify-between border-b border-[#29435d] px-4 py-3"><div><div className="text-sm font-black">New email</div><div className="mt-0.5 text-[10px] text-slate-500">From: {activeMailbox?.mailbox_email || connection?.email || 'Your authorized mailbox'}</div></div><button type="button" onClick={() => setComposeOpen(false)} className="rounded-lg p-2 hover:bg-[#13283e]"><X className="h-4 w-4" /></button></div>
           <div className="space-y-3 p-4">
             {['to','cc','bcc','subject'].map(field => <label key={field} className="block"><span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">{field}</span><input value={compose[field]} onChange={event => setCompose(current => ({ ...current, [field]: event.target.value }))} className="w-full rounded-lg border border-[#29435d] bg-[#07111d] px-3 py-2 text-sm text-white outline-none focus:border-blue-500" /></label>)}
             <label className="block"><span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">Message</span><AIRewriteField value={compose.body} onChange={event => setCompose(current => ({ ...current, body: event.target.value }))} rows={9} className="w-full rounded-lg border border-[#29435d] bg-[#07111d] p-3 text-sm text-white outline-none focus:border-blue-500" /></label>
@@ -792,9 +818,9 @@ export default function OutlookMail() {
           </div>
           <div className="flex justify-end gap-2 border-t border-[#29435d] p-4"><button type="button" onClick={() => setComposeOpen(false)} className="rounded-lg border border-[#36516b] px-4 py-2 text-xs font-bold">Cancel</button><button type="button" disabled={sending} onClick={sendMessage} className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2 text-xs font-black text-white hover:bg-blue-500 disabled:opacity-50"><Send className="h-4 w-4" />{sending ? 'Sending…' : 'Send'}</button></div>
         </div>
-      </div>}
+      </div>,document.body)}
 
-      {forwardOpen && selected && <div className="fixed inset-0 z-[125] flex items-center justify-center bg-black/65 p-4"><div className="w-full max-w-lg rounded-2xl border border-[#294867] bg-[#0b1725] p-5 shadow-2xl"><div className="flex items-center justify-between"><h3 className="font-black">FORWARD EMAIL</h3><button onClick={() => setForwardOpen(false)}><X className="h-4 w-4" /></button></div><label className="mt-4 block"><span className="mb-1 block text-xs font-bold text-slate-400">To</span><input value={forwardTo} onChange={event => setForwardTo(event.target.value)} className="w-full rounded-lg border border-[#29435d] bg-[#07111d] px-3 py-2 text-sm text-white" /></label><label className="mt-3 block"><span className="mb-1 block text-xs font-bold text-slate-400">Comment</span><AIRewriteField rows={4} value={forwardComment} onChange={event => setForwardComment(event.target.value)} className="w-full rounded-lg border border-[#29435d] bg-[#07111d] p-3 text-sm text-white" /></label><button type="button" disabled={replying} onClick={submitForward} className="mt-4 flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-black text-white"><Forward className="h-4 w-4" />Forward</button></div></div>}
+      {forwardOpen && selected && createPortal(<div className="fixed inset-0 z-[125] flex items-center justify-center bg-black/65 p-4"><div className="w-full max-w-lg rounded-2xl border border-[#294867] bg-[#0b1725] p-5 shadow-2xl"><div className="flex items-center justify-between"><h3 className="font-black">FORWARD EMAIL</h3><button onClick={() => setForwardOpen(false)}><X className="h-4 w-4" /></button></div><label className="mt-4 block"><span className="mb-1 block text-xs font-bold text-slate-400">To</span><input value={forwardTo} onChange={event => setForwardTo(event.target.value)} className="w-full rounded-lg border border-[#29435d] bg-[#07111d] px-3 py-2 text-sm text-white" /></label><label className="mt-3 block"><span className="mb-1 block text-xs font-bold text-slate-400">Comment</span><AIRewriteField rows={4} value={forwardComment} onChange={event => setForwardComment(event.target.value)} className="w-full rounded-lg border border-[#29435d] bg-[#07111d] p-3 text-sm text-white" /></label><button type="button" disabled={replying} onClick={submitForward} className="mt-4 flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-black text-white"><Forward className="h-4 w-4" />Forward</button></div></div>,document.body)}
     </div>
   );
 }

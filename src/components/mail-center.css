@@ -1,0 +1,56 @@
+/* Pathfinder Mail Center: a single contained reading workflow with explicit
+   pane changes at the workspace's logical width, not browser media width. */
+.pf-mail-center{--mail-bg:#0d1726;--mail-sidebar:#111f31;--mail-list:#132136;--mail-line:#30435b;--mail-muted:#a4b5ca;display:flex;flex-direction:column;width:100%;max-width:100%;min-width:0;height:100%;min-height:430px;box-sizing:border-box;overflow:hidden;background:var(--mail-bg);container-type:inline-size;color:#edf4fd}
+.pf-mail-header{flex:none;padding:13px 18px;background:#111e30;border-bottom:1px solid var(--mail-line)}
+.pf-mail-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.pf-mail-title{font-size:23px;font-weight:750;line-height:1.25;letter-spacing:-.02em;margin:0}
+.pf-mail-address{font-size:13px;line-height:1.35;color:var(--mail-muted);overflow-wrap:anywhere;margin-top:3px}
+.pf-mail-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}
+.pf-mail-actions button,.pf-mail-reader-toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;font-weight:650}
+.pf-mail-folder-toggle{display:none!important;background:#24364c;border:1px solid #4a637f;border-radius:7px;padding:6px 10px}
+.pf-mail-grid{display:grid;grid-template-columns:minmax(188px,230px) minmax(280px,360px) minmax(0,1fr);grid-template-areas:"folders messages reader";flex:1 1 0;min-height:0;min-width:0;width:100%;overflow:hidden}
+.pf-mail-folders{grid-area:folders;overflow:auto;background:var(--mail-sidebar);border-right:1px solid var(--mail-line);padding:14px 10px;min-width:0;min-height:0;overscroll-behavior:contain}
+.pf-mail-subheading{display:flex;align-items:center;gap:7px;margin:6px 4px 11px;font-size:13px;font-weight:700;color:#dbe7f5}
+.pf-mail-folders button[aria-current=page]{background:#253e60!important;color:#edf6ff!important;box-shadow:inset 3px 0 #9cbfeb}
+.pf-mail-list{grid-area:messages;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;border-right:1px solid var(--mail-line);background:var(--mail-list)}
+.pf-mail-list-head{flex:none;background:#142337;border-bottom:1px solid var(--mail-line);padding:12px;display:flex;flex-direction:column;gap:11px}
+.pf-mail-folder-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pf-mail-folder-heading h2{margin:0;font-size:19px;font-weight:750}.pf-mail-folder-heading p{margin:2px 0 0;font-size:12px;color:var(--mail-muted)}
+.pf-mail-filter{display:flex;border:1px solid #435875;border-radius:6px;padding:2px;gap:2px}
+.pf-mail-filter button{padding:5px 11px;font-size:12px;font-weight:650;color:#bacce3;border-radius:4px;min-height:30px}
+.pf-mail-filter button[aria-pressed=true]{background:#c3d8f4;color:#102943}
+.pf-mail-message-scroll{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain}
+.pf-mail-message-row{display:block;width:100%;min-width:0;text-align:left;padding:13px 12px;background:none;border-bottom:1px solid #283b53;box-sizing:border-box;border-inline-start:3px solid transparent}
+.pf-mail-message-row:hover{background:#20344c}.pf-mail-message-row[data-unread=true]{background:#1b304a;border-inline-start-color:#7caeeb}
+.pf-mail-message-row[aria-pressed=true]{background:#274669;border-inline-start-color:#b7d5ff;box-shadow:inset 0 0 0 1px #57779c}
+.pf-mail-reader{grid-area:reader;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--mail-bg)}
+.pf-mail-reader-toolbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:10px 15px;border-bottom:1px solid var(--mail-line);background:#122034}
+.pf-mail-expand{padding:6px 10px;border:1px solid #435b78;border-radius:6px;color:#e5effb;font-size:12px}
+.pf-mail-back{display:none!important}
+.pf-mail-reader-scroll{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;padding:20px clamp(12px,2.5cqi,28px)}
+.pf-mail-subject{font-size:23px;line-height:1.3;font-weight:750;margin:0 0 12px;overflow-wrap:anywhere}
+.pf-mail-envelope{padding:13px 15px;border:1px solid #344b64;background:#17283c;border-radius:8px;overflow-wrap:anywhere}
+.pf-mail-body{margin:16px 0;min-height:320px;height:clamp(320px,52vh,640px);border:1px solid #9eb1c5;border-radius:7px;background:#fff;overflow:hidden}
+.pf-mail-reply{padding-top:14px;border-top:1px solid var(--mail-line)}
+.pf-mail-error{flex:none;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:8px 15px;color:#ffd3c8;background:#4b2630;border-bottom:1px solid #a76067;font-size:13px}
+.pf-mail-error button{font-weight:bold;text-decoration:underline}
+.pf-mail-loading{display:flex;align-items:center;gap:7px;color:var(--mail-muted);font-size:13px;margin-bottom:12px}
+@container(max-width:1100px){
+ .pf-mail-grid{grid-template-columns:minmax(180px,220px) minmax(0,1fr);grid-template-areas:"folders messages"}
+ .pf-mail-reader{display:none}
+ .pf-mail-center[data-reading=true] .pf-mail-grid{grid-template-areas:"folders reader"}
+ .pf-mail-center[data-reading=true] .pf-mail-list{display:none}
+ .pf-mail-center[data-reading=true] .pf-mail-reader{display:flex}
+ .pf-mail-back{display:inline-flex!important}
+}
+@container(max-width:680px){
+ .pf-mail-header{padding:10px}.pf-mail-title{font-size:19px}
+ .pf-mail-folder-toggle{display:inline-flex!important}
+ .pf-mail-grid{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"messages"!important}
+ .pf-mail-folders{display:none}
+ .pf-mail-center[data-reading=true] .pf-mail-grid{grid-template-areas:"reader"!important}
+ .pf-mail-center[data-folders-open=true] .pf-mail-grid{grid-template-areas:"folders"!important}
+ .pf-mail-center[data-folders-open=true] .pf-mail-folders{display:block}
+ .pf-mail-center[data-folders-open=true] :is(.pf-mail-list,.pf-mail-reader){display:none!important}
+ .pf-mail-reader-scroll{padding:12px}
+}
