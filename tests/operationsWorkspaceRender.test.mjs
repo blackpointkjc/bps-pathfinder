@@ -80,7 +80,7 @@ test('full-page home renders functional cards for combined roles, and the all-to
  const roleChecks=[
   ['officer','Officer workspace','TimeClock'],
   ['admin','Admin workspace','AdminDashboard'],
-  ['supervisor','Supervisor workspace','SupervisorTasks'],
+  ['supervisor','Supervisor workspace','SupervisorOverview'],
   ['trainer','Trainer workspace','AdminTrainingCompliance'],
   ['student','Student workspace','StudentPortal'],
   ['visitor','Visitor workspace','VisitorPortal'],
