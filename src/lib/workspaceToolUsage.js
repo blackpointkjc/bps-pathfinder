@@ -5,7 +5,7 @@ const DAY=86400000;
 const MAX_TOOLS=180;
 export const usageStorageKey=account=>'pf-workspace-tool-usage:v1:'+account;
 const deviceKey=account=>'pf-workspace-tool-device:v1:'+account;
-const ignored=new Set(['Home','NotificationCenter','StudentPortal','VisitorPortal','OAuthConsent']);
+const ignored=new Set(['Home','NotificationCenter','OAuthConsent']);
 const validPage=page=>validFavoritePage(page)&&!ignored.has(page);
 export const usageStorage=()=>{try{return typeof localStorage==='undefined'?null:localStorage}catch{return null}};
 export function normalizeToolUsage(value){

@@ -11,7 +11,7 @@ import '@/components/workspace/operations-workspace.css';
 import WorkspaceToolSwitcher from '@/components/workspace/WorkspaceToolSwitcher';
 import {WorkspaceUnreadContext,UnreadBadge,noticePage} from '@/lib/workspaceUnread.js';
 import { PAGE_TO_CENTERS, DESKTOP_CENTER_PAGE, pageLabel } from '@/lib/workspaceCatalog';
-import { allowedCenters, canAccessPage, hasOperationalAccess, workspaceHome, workspaceTitle } from '@/lib/workspaceAccess';
+import { allowedCenters, canAccessPage, hasOperationalAccess, workspaceHome, workspaceTitle, exclusiveIdentity } from '@/lib/workspaceAccess';
 import { cadDestination, roleCallDestination } from '@/lib/cadNavigation';
 import {isCompactCadAccount} from '@/lib/cadDisplaySettings';
 import OfficerAwayMode from '@/components/OfficerAwayMode';
@@ -65,6 +65,7 @@ import AcceptableUseGate from '@/components/AcceptableUseGate';
 import WelcomeBriefing from '@/components/WelcomeBriefing';
 import PerformanceReviewTaskGate from '@/components/PerformanceReviewTaskGate';
 import AdminClientPreviewBar from '@/components/AdminClientPreviewBar';
+import RestrictedWorkspaceLayout from '@/components/workspace/RestrictedWorkspaceLayout';
 import ForcedOOSOverlay from '@/components/ForcedOOSOverlay';
 import MicrosoftMailSetupGate from '@/components/MicrosoftMailSetupGate';
 import OutlookNotificationMonitor from '@/components/OutlookNotificationMonitor';
@@ -233,7 +234,13 @@ function defaultPageForUser(user) {
   return workspaceHome(user);
 }
 
-export default function Layout({ children, currentPageName }) {
+export default function Layout(props) {
+  const {user,logout}=useAuth();
+  if(['student','visitor'].includes(exclusiveIdentity(user)))return <RestrictedWorkspaceLayout {...props} user={user} logout={logout}/>;
+  return <StaffWorkspaceLayout {...props}/>;
+}
+
+function StaffWorkspaceLayout({ children, currentPageName }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   useAbsenceReconciliation(user);
@@ -904,19 +911,6 @@ export default function Layout({ children, currentPageName }) {
   const workspaceUnreadPages = Object.keys(combinedUnreadCounts).filter(p=>canAccessPage(user,p));
 
   // Keep OAuth completion listeners available without blocking any workspace.
-
-  // Student accounts have their own shell. Do not mount operational overlays,
-  // GPS, CAD audio, refresh controls, duty briefings, or field menus at all.
-  if (allowedCenters(user).length === 1 && allowedCenters(user)[0] === 'student') {
-    return <AcceptableUseGate user={user}><div className="fixed inset-0 flex flex-col overflow-hidden bg-[#f5f3ff] text-slate-900">
-      <header className="flex min-h-16 items-center justify-between border-b border-violet-200 bg-white px-4 shadow-sm md:px-8">
-        <Link to={createPageUrl('StudentPortal')} className="flex items-center gap-3 text-violet-900"><GraduationCap className="h-7 w-7"/><span className="text-base font-black">Black Point Student Portal</span></Link>
-        <div className="flex items-center gap-3"><span className="hidden text-sm text-slate-600 sm:inline">{user?.first_name || 'Student'}</span><button type="button" onClick={() => logout(true)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100">Sign Out</button></div>
-      </header>
-      <main className="min-h-0 flex-1 overflow-y-auto pb-20">{currentPageName === 'StudentPortal' ? children : <div className="mx-auto max-w-xl p-8 text-center"><h1 className="text-xl font-bold">Student access only</h1><p className="mt-2 text-sm text-slate-500">Your account is assigned to the Student Portal.</p><Link to={createPageUrl('StudentPortal')} className="mt-5 inline-block rounded-lg bg-violet-700 px-4 py-3 text-sm font-bold text-white">Go to Student Portal</Link></div>}</main>
-      <nav className="fixed inset-x-0 bottom-0 flex justify-center border-t border-violet-200 bg-white p-2" aria-label="Student navigation"><Link to={createPageUrl('StudentPortal')} className="flex min-h-12 w-full max-w-sm items-center justify-center gap-2 rounded-xl bg-violet-700 text-sm font-black text-white"><GraduationCap className="h-5 w-5"/>Student Portal</Link></nav>
-    </div></AcceptableUseGate>;
-  }
 
   return <WorkspaceUnreadContext.Provider value={{counts:combinedUnreadCounts,visit:visitTool}}><AcceptableUseGate user={user}><MicrosoftMailSetupGate user={user} enabled={false}><div data-mobile-field={mobileField?'true':undefined} data-popup-fit-account={isCompactCadAccount(user?.id)?'true':undefined} data-cad-fit-account={!mobileField&&isCompactCadAccount(user?.id)&&isCadWorkspace(currentPageName)?'true':undefined} className="fixed inset-0 flex overflow-hidden bg-[#050a12] text-white cad-app"><PerformanceReviewTaskGate user={user} />{backgroundServicesReady && !isCadWorkspace(currentPageName) && <NotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <OutlookNotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <TeamsNotificationMonitor user={user} />}<SupervisorOperationsMonitor user={user} enabled={backgroundServicesReady} />{hasOperationalAccess(user)&&<CadSourceSyncMonitor user={user} />}<GlobalMessageBanner user={user} />{hasOperationalAccess(user) && <OfficerDistressBanner currentUser={user} isDispatchOrAdmin={user?.role==='admin'||user?.role==='dispatch'||normalizedRoles(user).has('dispatch')||normalizedRoles(user).has('supervisor')||hasWholeAppAccess(user)} />}{hasOperationalAccess(user)&&<CadVoiceBroadcastMonitor user={user} />}{hasOperationalAccess(user) && <WelcomeBriefing user={user} />}<MandatoryReadGate user={user} /><ForcedOOSOverlay /><OfficerAwayMode key={user?.id} user={user} alertActive={!!propertyAlert} />
     {typeof document !== 'undefined' ? createPortal(<AnimatePresence>{propertyAlert && (

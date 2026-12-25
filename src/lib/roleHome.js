@@ -11,9 +11,9 @@ const HOME={
  cad:{center:'cad',page:'CADCenter',label:'CAD Main'},
  support:{center:'support',page:'AdminSupportStaffClock',label:'Support Main'},
  ia:{center:'standards',page:'ProfessionalStandards',label:'Professional Standards Main'},
- student:{center:'student',page:'StudentPortal',label:'Student Main'},
+ student:{center:'student',page:'Home',label:'Student workspace'},
  client:{center:'client',page:'ClientCenter',label:'Client Main'},
- visitor:{center:'visitor',page:'VisitorPortal',label:'Visitor Main'}
+ visitor:{center:'visitor',page:'Home',label:'Visitor workspace'}
 };
 export function getRoleHome(user){
  const roles=new Set([user?.role,...(user?.additional_roles||[])].filter(Boolean).map(r=>String(r).trim().toLowerCase()));

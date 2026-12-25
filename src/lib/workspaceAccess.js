@@ -43,7 +43,7 @@ export function allowedCenters(user){
 }
 export const hasCadAccess=user=>allowedCenters(user).includes('cad');
 export const hasOperationalAccess=user=>allowedCenters(user).some(center=>['officer','supervisor','cad','dispatch','admin'].includes(center));
-export const workspaceHome=user=>{const identity=exclusiveIdentity(user);return identity==='student'?'StudentPortal':identity==='visitor'?'VisitorPortal':'Home';};
+export const workspaceHome=()=> 'Home';
 
 // The route policy is an explicit allowlist, independent of what happens to be visible in the UI.
 // Personal field tools and the assigned call queue are officer functions; the full CAD console is a separate grant.
@@ -69,7 +69,7 @@ export function canAccessPage(user,pageName){
  if(!activeWorkspaceAccount(user)||!pageName||permanentlyUnavailable.has(pageName))return false;
  const centers=allowedCenters(user);
  const identity=exclusiveIdentity(user);
- if(identity)return routes[identity].has(pageName)||(identity==='client'&&pageName==='Home');
+ if(identity)return routes[identity].has(pageName)||pageName==='Home';
  if(!centers.length)return false;
  if (pageName === 'ProfessionalStandards') return hasIAAccess(user);
  if (pageName === 'HRCenter'||pageName === 'ManageTimeEntries') return canManageEmployeeTime(user);
@@ -86,7 +86,7 @@ export function canAccessPage(user,pageName){
 const WORKSPACE_TITLES=[
  ['admin','Admin'],['supervisor','Supervisor'],['officer','Officer'],
  ['dispatch','Dispatch'],['cad','CAD'],['hr','Human Resources'],
- ['training','Training'],['accounting','Accounting'],['standards','Professional Standards'],
+ ['training','Trainer'],['accounting','Accounting'],['standards','Professional Standards'],
  ['support','Support Staff'],['client','Client'],['student','Student'],['visitor','Visitor'],
 ];
 export function workspaceTitle(user){
