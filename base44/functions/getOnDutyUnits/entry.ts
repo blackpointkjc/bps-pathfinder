@@ -1,3 +1,4 @@
+import {isDispatchDuty} from "../../shared/dispatchDuty.ts";
 import { resolveDutyStatus } from "./dutyStatus.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { isOutOfOffice } from './absencePolicy.ts';
@@ -441,7 +442,8 @@ Deno.serve(async (req) => {
         last_name: user.last_name || '',
         rank: user.rank || '',
         unit_number: user.unit_number || active.unit_number || '',
-        status: active.status || user.status || 'Out of Service',
+        status: isDispatchDuty(user)?'Dispatch':active.status || user.status || 'Out of Service',
+        dispatch_duty_active: isDispatchDuty(user),
         latitude: hasReliableGps ? active.latitude : null,
         longitude: hasReliableGps ? active.longitude : null,
         heading: hasReliableGps ? active.heading : null,
@@ -601,7 +603,7 @@ Deno.serve(async (req) => {
         // live shift, no signed-in session and no confirmed call the officer is
         // not on duty, so the CAD bar, unit board and dispatch lists agree.
         const staleDuty = !clockedIn && !signedInRetained && !confirmedDispatch;
-        const resolvedStatus = staleDuty ? 'Out of Service' : duty.status;
+        const resolvedStatus = isDispatchDuty(user)?'Dispatch':staleDuty ? 'Out of Service' : duty.status;
         const confirmedCallId = confirmedDispatch?.call?.id || '';
         const confirmedCallInfo = confirmedDispatch?.call ? [confirmedDispatch.call.incident||'Call for service',confirmedDispatch.call.location].filter(Boolean).join(' · ').slice(0,500) : '';
         const gpsTs = new Date(active?.gps_updated_at || 0).getTime();
@@ -665,6 +667,8 @@ Deno.serve(async (req) => {
           profile_photo_url: user.profile_photo_url || '',
           unit_number: user.unit_number || active?.unit_number || '',
           status: resolvedStatus,
+          dispatch_duty_active: isDispatchDuty(user),
+          dispatch_duty_locked: user.dispatch_duty_locked===true,
           status_source: staleDuty ? 'abandoned_shift' : duty.source,
           status_since: duty.at || (Date.parse(user.last_updated||'')>Date.parse(user.status_since||'')?user.last_updated:user.status_since||user.last_updated||''),
           additional_roles: user.additional_roles || [],
@@ -714,7 +718,7 @@ Deno.serve(async (req) => {
           clock_in_time: openEntry?.clock_in || active?.clock_in_time || '',
         };
       });
-    const liveUsers = onDutyUsers.filter((row: any) => row.session_active === true);
+    const liveUsers = onDutyUsers.filter((row: any) => row.session_active === true&&!isDispatchDuty(row));
     const dispatchReadyUsers = liveUsers.filter((row: any) => lower(row.status) !== 'out of service');
 
     return liveResponse({
@@ -723,10 +727,10 @@ Deno.serve(async (req) => {
       // officers and profile fields (including photos) remain visible. Live maps
       // consume `users`, which now contains every signed-in session including OOS;
       // dispatch action lists apply their own non-OOS filter.
-      units: onDutyUsers,
+      units: onDutyUsers.filter((row:any)=>!isDispatchDuty(row)),
       users: liveUsers,
       open_count: openByEmail.size,
-      signed_in_count: onDutyUsers.filter((row: any) => row.session_active === true).length,
+      signed_in_count: liveUsers.length,
       dispatch_ready_count: dispatchReadyUsers.length,
       roster_count: onDutyUsers.length,
       clocked_in_without_session: clockedInWithoutSession,

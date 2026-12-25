@@ -19,7 +19,8 @@
         "On Scene",
         "Busy",
         "Distress",
-        "Out of Service"
+        "Out of Service",
+        "Dispatch"
       ],
       "default": "Available",
       "description": "Current operational status"

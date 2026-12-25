@@ -1,3 +1,4 @@
+import {isDispatchDuty,dispatchDutyConflict} from "../../shared/dispatchDuty.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
@@ -70,6 +71,7 @@ Deno.serve(async (req) => {
     const canonicalUnitId = resolvedOfficer?.id || unit_id;
 
     if (action === 'assign') {
+      if(isDispatchDuty(resolvedOfficer))return dispatchDutyConflict();
       if(resolvedOfficer?.dispatch_hold_new_calls===true)return Response.json({error:`Dispatch has blocked new calls for ${[resolvedOfficer.rank,resolvedOfficer.last_name].filter(Boolean).join(' ')}. Clear the hold in Dispatch Center before assigning.`,code:'OFFICER_NEW_CALLS_ON_HOLD'},{status:409});
       if (!assigned.map((id: any) => String(id)).includes(String(canonicalUnitId))) {
         const assignedOfficer = resolvedOfficer;

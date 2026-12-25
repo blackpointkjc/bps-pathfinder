@@ -1,11 +1,12 @@
+import {canAccessDispatchCenter} from '@/lib/dispatchPermissions';
 import { normalizeRank } from '@/utils/rankPolicy';
 
 export function officerDutyStatuses(user) {
     const roles = new Set((user?.additional_roles || []).map(r => String(r).trim().toLowerCase()));
     const fieldRank = ['Colonel','Lt Colonel','Major','Captain','Lieutenant','First Sergeant','Sergeant','Corporal','Senior officer','Officer','Unarmed Officer'].includes(normalizeRank(user?.rank));
     const fieldAccess = user?.role === 'admin' || user?.role === 'officer' || user?.is_supervisor || fieldRank || ['full_access','supervisor','officer','cad_access'].some(r => roles.has(r));
-    const dispatchAccess = user?.role === 'dispatch' || user?.dispatch_role || roles.has('dispatch');
-    return fieldAccess ? ['Available','Enroute','On Scene','Busy','Out of Service', ...(dispatchAccess ? ['Dispatch'] : [])] : ['Dispatch','Available','Out of Service'];
+    const dispatchAccess = canAccessDispatchCenter(user);
+    return fieldAccess ? ['Available','Enroute','On Scene','Busy','Out of Service', ...(dispatchAccess ? ['Dispatch'] : [])] : dispatchAccess?['Dispatch','Out of Service']:['Out of Service'];
 }
 
 const badges = {
@@ -19,7 +20,7 @@ const badges = {
 
 export default function OfficerDutyStatusControl({ user, status, onChange, saving = false, statuses, inline = false, compact = false }) {
     if (!user) return null;
-    const options = statuses || officerDutyStatuses(user);
+    const options = user.dispatch_duty_locked&&user.dispatch_duty_active?['Dispatch']:(statuses || officerDutyStatuses(user));
     const selected = status || 'Out of Service';
     const name = inline && user.unit_number ? 'Unit ' + user.unit_number : user.rank && user.last_name ? [normalizeRank(user.rank),user.last_name].join(' ') : user.unit_number ? 'Unit ' + user.unit_number : user.full_name || 'My';
     if (compact) return <label className="pf-duty-select"><span>{user.unit_number?'Unit '+user.unit_number:'My status'}</span><select aria-label="My duty status" value={selected} disabled={saving} onChange={event=>onChange(event.target.value)}>{options.map(option=><option key={option} value={option}>{option==='Enroute'?'En route':option}</option>)}</select></label>;

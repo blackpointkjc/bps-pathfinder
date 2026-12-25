@@ -1,3 +1,4 @@
+import {isDispatchDuty} from './dispatchDuty.js';
 // Pure CAD presentation helpers; never change the underlying call records.
 export const isFieldInitiated = call => /officer|field|mdt|helpm|self|patrol/i.test([call?.source,call?.source_channel].filter(Boolean).join(' '));
 export const isOpenIncident = call => !!call&&call.property_closed!==true&&!call.manual_dismissed&&!call.time_cleared&&!call.time_closed&&!['cleared','cancelled','canceled','closed','completed','resolved'].includes(String(call?.status||'').trim().toLowerCase());
@@ -22,7 +23,7 @@ export function splitCadIncidents(calls=[],fieldOnly=false,propertyIds=null,ownI
  }
  return {pending,active};
 }
-export const cadDisplayUnitState = unit => unit?.connection_stale||unit?.presence_state==='stale'?'stale':unit?.dispatch_hold_new_calls?'hold':!(unit?.presence_online===true||unit?.session_active===true)||unit?.session_active===false||unit?.presence_state==='offline'?'offline':String(unit?.status||'unknown').toLowerCase();
+export const cadDisplayUnitState = unit => isDispatchDuty(unit)?'dispatch':unit?.connection_stale||unit?.presence_state==='stale'?'stale':unit?.dispatch_hold_new_calls?'hold':!(unit?.presence_online===true||unit?.session_active===true)||unit?.session_active===false||unit?.presence_state==='offline'?'offline':String(unit?.status||'unknown').toLowerCase();
 
 export function recentPropertyRows(rows=[],now=Date.now()){
  const stamp=c=>{const raw=String(c?.time_received||'').trim();return raw?Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)?raw:raw+'Z'):NaN;};

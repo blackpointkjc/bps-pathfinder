@@ -1,3 +1,4 @@
+import {isDispatchDuty,dispatchDutyConflict} from "../../shared/dispatchDuty.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
@@ -76,7 +77,7 @@ Deno.serve(async (req) => {
 
     const candidates:any[] = [];
     for (const u of users || []) {
-      if (!hasOrigin || !isSupervisor(u) || String(u.id) === String(me.id) || !u.email || u.termination_date || already.has(String(u.id)) || busyIds.has(String(u.id))) continue;
+      if (isDispatchDuty(u) || !hasOrigin || !isSupervisor(u) || String(u.id) === String(me.id) || !u.email || u.termination_date || already.has(String(u.id)) || busyIds.has(String(u.id))) continue;
       const session = activeByEmail.get(lower(u.email));
       const gpsAt = new Date(session?.gps_updated_at || 0).getTime();
       const lat = Number(session?.latitude), lon = Number(session?.longitude);
@@ -142,6 +143,7 @@ Deno.serve(async (req) => {
     const nowIso = new Date().toISOString();
     const existing = await base44.asServiceRole.entities.CallAssignment.filter({ call_id: callId, unit_id: chosen.user.id }, '-assigned_at', 5).catch(()=>[]);
     let assignment = (existing || []).find((a:any)=>!['cleared','cancelled'].includes(lower(a.status)));
+    if (!assignment&&isDispatchDuty(await base44.asServiceRole.entities.User.get(chosen.user.id)))return dispatchDutyConflict();
     if (!assignment) assignment = await base44.asServiceRole.entities.CallAssignment.create({
       call_id: callId, unit_id: chosen.user.id, role:'backup', assigned_at:nowIso, status:'pending',
       description:`Supervisor requested by ${me.full_name || me.email}. Automatically assigned as closest eligible supervisor.`

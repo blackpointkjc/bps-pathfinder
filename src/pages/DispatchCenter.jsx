@@ -1,3 +1,4 @@
+import {isDispatchDuty} from '@/lib/dispatchDuty';
 import {useCadFitScale} from '@/hooks/useCadFitScale';
 import GracFeedIndicator from '@/components/dispatch/cad/GracFeedIndicator';
 import { CAD_MANUAL_RECOVERY } from '@/lib/cadRequestPolicy';
@@ -202,7 +203,7 @@ function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inApp
             // and do not immediately follow the event with another getOnDutyUnits
             // network request; that duplicate read was a major source of 429s.
             setUnits(current => applyOfficerLocationEvent(current, event)
-                .filter(unit => unit?.id && (unit.email || unit.officer_email))
+                .filter(unit => !isDispatchDuty(unit) && unit?.id && (unit.email || unit.officer_email))
                 .map(unit => ({
                     ...unit,
                     email: unit.email || unit.officer_email,
@@ -243,9 +244,9 @@ function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inApp
             if (detail.email && detail.status) {
                 setUnits(current => current
                     .map(unit => String(unit.email || unit.officer_email || '').toLowerCase() === String(detail.email).toLowerCase()
-                        ? { ...unit, status: detail.status, last_updated: detail.last_updated || new Date().toISOString() }
+                        ? { ...unit, status: detail.status, dispatch_duty_active: detail.dispatch_duty_active ?? unit.dispatch_duty_active, last_updated: detail.last_updated || new Date().toISOString() }
                         : unit)
-                    .filter(unit => unit?.id && (unit.email || unit.officer_email)));
+                    .filter(unit => !isDispatchDuty(unit) && unit?.id && (unit.email || unit.officer_email)));
             }
             // Realtime status event already updated the visible row. The two-minute
             // fallback reconciliation below will recover any missed related fields.
@@ -360,7 +361,7 @@ function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inApp
                 roster.push({ ...person, session_active: false, presence_online: false, connection_stale: true, roster_source: 'directory_fallback', status: person.status || 'Status unconfirmed' });
             }
             const eligibleUnits = roster
-                .filter(unit => unit?.id && unit.status)
+                .filter(unit => !isDispatchDuty(unit) && unit?.id && unit.status)
                 .map(unit => ({
                     ...unit,
                     email: unit.email || unit.officer_email,
@@ -383,7 +384,7 @@ function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inApp
                     ]);
                     const recovered = (live.units || []).map(session => {
                         const user = findDirectoryUser(directory.users || [], session.officer_email || session.email);
-                        if (!user?.id) return null;
+                        if (!user?.id||isDispatchDuty(user)) return null;
                         return {
                             ...user, ...session, id: user.id, user_id: user.id,
                             active_officer_id: session.id,
@@ -397,7 +398,7 @@ function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inApp
                             status: session.status || user.status || 'Status pending',
                             label: session.unit_number || user.unit_number ? `Unit ${session.unit_number || user.unit_number}` : [user.rank||'Officer',user.last_name||String(user.full_name||'').split(/\s+/).pop()].filter(Boolean).join(' '),
                         };
-                    }).filter(unit => unit?.id && unit.email);
+                    }).filter(unit => !isDispatchDuty(unit) && unit?.id && unit.email);
                     if (recovered.length || !(live.units || []).some(session => session.session_active && session.status !== 'Out of Service')) {
                         setUnits(recovered);
                         setUnitLoadStatus('ready');

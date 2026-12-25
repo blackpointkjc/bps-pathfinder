@@ -61,7 +61,7 @@ export const AuthProvider = ({ children }) => {
         if(id&&seenPortraits.get(id)!==signature){seenPortraits.set(id,signature);window.dispatchEvent(new CustomEvent('bps-personnel-photo-updated',{detail:{userId:id,profile_photo_url:record.profile_photo_url,profile_photo_original_url:record.profile_photo_original_url ?? record.profile_photo_url}}));}
       }
       if (String(event?.id || record?.id || '') !== String(user.id) || !record) return;
-      const fields = ['role','additional_roles','ps_role','portal_approved','account_status','disabled','termination_date','employment_status','rank','unit_number','hourly_rate','first_name','last_name','full_name','profile_photo_url','profile_photo_original_url','division','platoon','oversight_platoon','status','status_since','last_updated','current_call_id','current_call_info'];
+      const fields = ['role','additional_roles','ps_role','portal_approved','account_status','disabled','termination_date','employment_status','rank','unit_number','hourly_rate','first_name','last_name','full_name','profile_photo_url','profile_photo_original_url','division','platoon','oversight_platoon','status','dispatch_duty_active','dispatch_duty_locked','dispatch_role','status_since','last_updated','current_call_id','current_call_info'];
       const patch = Object.fromEntries(fields.filter(key => record[key] !== undefined).map(key => [key,record[key]]));
       if(record.disabled||record.termination_date||['suspended','terminated','denied'].includes(String(record.account_status||record.employment_status||'').toLowerCase()))window.dispatchEvent(new Event('bps:session-reauthentication-required'));
       if (Object.keys(patch).length) {

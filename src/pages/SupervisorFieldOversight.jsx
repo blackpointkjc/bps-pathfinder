@@ -1,3 +1,5 @@
+import DispatchDutyManager from '@/components/dispatch/DispatchDutyManager';
+import {isDispatchDuty} from '@/lib/dispatchDuty';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
@@ -75,7 +77,7 @@ export default function SupervisorFieldOversight() {
   const allowedOfficerEmails = useMemo(() => new Set(welfarePayload.visible_officer_emails || []), [welfarePayload.visible_officer_emails]);
   const onlineUnits = useMemo(() => {
     const byOfficer = new Map();
-    for (const unit of (locationPayload.users || []).filter(item => item?.session_active === true && allowedOfficerEmails.has(lower(item.officer_email || item.email)))) {
+    for (const unit of (locationPayload.users || []).filter(item => !isDispatchDuty(item)&&item?.session_active === true && allowedOfficerEmails.has(lower(item.officer_email || item.email)))) {
       const key = lower(unit?.officer_email || unit?.email || unit?.id);
       if (!key) continue;
       const current = byOfficer.get(key);
@@ -190,6 +192,7 @@ export default function SupervisorFieldOversight() {
     </div>
 
     <main className="mx-auto max-w-[1700px] space-y-5 p-4 md:p-6">
+      <DispatchDutyManager user={supervisorUser} onChange={refreshAll}/>
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Metric icon={Users} label="Signed-In Units" value={onlineUnits.length}/><Metric icon={MapPin} label="Units on Map" value={mappedUnits.length}/><Metric icon={Clock3} label="Active Calls" value={activeCalls.length}/><Metric icon={Users} label="Officers Assigned" value={uniqueOfficers}/><Metric icon={AlertTriangle} label="Needs Attention" value={attentionCount} tone={attentionCount?'red':''}/><Metric icon={Signal} label="GPS Missing" value={missingGps.length} tone={missingGps.length?'amber':''}/>
       </section>

@@ -1,3 +1,4 @@
+import {isDispatchDuty} from './dispatchDuty.js';
 import {cadDisplayUnitState,isOpenIncident,assignedCadUnitIds} from './cadWorkspaceModel.js';
 const norm=v=>String(v||'').trim().toLowerCase();
 export function unitPresence(u){
@@ -57,5 +58,5 @@ export function unitOpenCalls(u,calls=[]){
 // Sign-in and duty are different. A retained stale session still represents
 // a signed-in officer, while a clocked-in but signed-out officer does not.
 export function signedInCommandUnits(units=[]){
- return units.filter(u=>u?.session_active===true&&u.presence_state!=='offline');
+ return units.filter(u=>!isDispatchDuty(u)&&u?.session_active===true&&u.presence_state!=='offline');
 }

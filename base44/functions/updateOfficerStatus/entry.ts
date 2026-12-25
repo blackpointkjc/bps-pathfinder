@@ -1,3 +1,4 @@
+import {hasDispatchRole,hasActiveFieldAssignments} from "../../shared/dispatchDuty.ts";
 import { portalSessionState } from "../../shared/portalLoginGuard.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { isOutOfOffice } from './absencePolicy.ts';
@@ -39,6 +40,9 @@ Deno.serve(async (req) => {
         if(!['Available','Enroute','On Scene','Busy','Out of Service','Dispatch'].includes(status))return Response.json({error:'Invalid duty status'},{status:400});
 
         const authoritative=await base44.asServiceRole.entities.User.get(user.id);
+        if(authoritative.dispatch_duty_locked===true&&authoritative.dispatch_duty_active===true&&status!=='Dispatch')return Response.json({error:'A supervisor assigned your dispatch duty. Ask a supervisor to release it.'},{status:403});
+        if(status==='Dispatch'&&!hasDispatchRole(authoritative))return Response.json({error:'Dispatch role required'},{status:403});
+        if(status==='Dispatch'&&!authoritative.dispatch_duty_active&&await hasActiveFieldAssignments(base44.asServiceRole.entities,authoritative))return Response.json({error:'Clear or transfer active field calls before entering dispatch duty.'},{status:409});
         if(isOutOfOffice(authoritative)&&status!=='Out of Service')return Response.json({error:'Approved leave or out-of-office coverage is active. Duty status is Out of Service until return.'},{status:409});
         if (!status) {
             return Response.json({ error: 'Status is required' }, { status: 400 });
@@ -86,14 +90,15 @@ Deno.serve(async (req) => {
         const updateData: Record<string, any> = {
             status,
             last_updated: now,
-            status_since: now
+            status_since: now,
+            ...(status==='Dispatch'||authoritative.dispatch_duty_active===true?{dispatch_duty_active:status==='Dispatch',dispatch_duty_locked:status==='Dispatch'&&authoritative.dispatch_duty_locked===true,dispatch_duty_assigned_by:status==='Dispatch'?(authoritative.dispatch_duty_assigned_by||user.id):'',dispatch_duty_at:now}:{})
         };
 
         if (estimated_return) {
             updateData.estimated_return = estimated_return;
         }
 
-        if (status === 'Available' || status === 'Out of Service') {
+        if (status === 'Available' || status === 'Out of Service' || status === 'Dispatch') {
             updateData.current_call_id = null;
             updateData.current_call_info = null;
         }
@@ -150,7 +155,7 @@ Deno.serve(async (req) => {
                 // live tracking: an Out of Service officer who is still signed in
                 // keeps GPS and movement history flowing, with the OOS status
                 // displayed, until they actually sign out.
-                ...(status === 'Available' || status === 'Out of Service' ? { current_call_id: '', current_call_info: '', show_lights: false } : {}),
+                ...(status === 'Available' || status === 'Out of Service' || status === 'Dispatch' ? { current_call_id: '', current_call_info: '', show_lights: false } : {}),
             }).catch(() => null)),
         ]);
 

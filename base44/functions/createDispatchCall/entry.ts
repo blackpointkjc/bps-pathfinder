@@ -1,3 +1,4 @@
+import {isDispatchDuty,dispatchDutyConflict} from "../../shared/dispatchDuty.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 import { tomtomGeocode } from './tomtomGeocode.ts';
@@ -109,6 +110,7 @@ Deno.serve(async (req) => {
         }
       }
 
+      if(isDispatchDuty(selectedOfficer))return dispatchDutyConflict();
       const canonicalUnitId = String(selectedOfficer?.id || rawUnitId);
       if (!selectedUnits.includes(canonicalUnitId)) selectedUnits.push(canonicalUnitId);
       if (!selectedOfficer?.email) continue; // Spare/non-user unit records remain supported.

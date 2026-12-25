@@ -1,3 +1,5 @@
+import {isDispatchDuty} from '@/lib/dispatchDuty';
+import DispatchDutyManager from '@/components/dispatch/DispatchDutyManager';
 import {useCadFitScale} from '@/hooks/useCadFitScale';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -113,7 +115,7 @@ function CadShell({ embedded = false }) {
   const [display, setDisplay] = useState(() => readCadDisplaySettings(user?.id));
   const monitorOpen=display.monitor;
 
-  const units = useMemo(() => rows.filter(isOperationalOfficer), [rows]);
+  const units = useMemo(() => rows.filter(u=>isOperationalOfficer(u)&&!isDispatchDuty(u)), [rows]);
   const params = new URLSearchParams(location.search);
   const detached = params.get('detached') === '1';
   const rawSection=params.get(embedded ? 'cad_section' : 'section') || 'live';
@@ -140,7 +142,8 @@ function CadShell({ embedded = false }) {
   });
   const scale = useCadFitScale(display.scale,user?.id);
   const [viewportHeight,setViewportHeight]=useState(null);
-  const shellStyle={'--cad-scale':scale,zoom:scale,width:scale<1?100/scale+'%':undefined,maxWidth:scale<1?'none':undefined,'--cad-scaled-height':viewportHeight?viewportHeight/scale+'px':undefined};
+  const [viewportWidth,setViewportWidth]=useState(null);
+  const shellStyle={'--cad-scale':scale,zoom:scale,width:'var(--cad-measured-width,100%)',maxWidth:'var(--cad-measured-width,100%)','--cad-measured-width':viewportWidth?viewportWidth/scale+'px':undefined,'--cad-scaled-height':viewportHeight?viewportHeight/scale+'px':undefined};
 
   const select = (nextSection, tool, extra = {}) => {
     if(tool==='dispatch')return;
@@ -218,6 +221,8 @@ function CadShell({ embedded = false }) {
     const host = hostRef.current;
     const measure = () => {
       const viewport = host.closest('main[data-page]');
+      const parent=host.parentElement;
+      if(parent){const rect=parent.getBoundingClientRect(),css=getComputedStyle(parent);const width=Math.floor(Math.min(parent.clientWidth,window.innerWidth-Math.max(0,rect.left))-parseFloat(css.paddingLeft||'0')-parseFloat(css.paddingRight||'0'));if(width>0)setViewportWidth(old=>old===width?old:width);}
       const bottom = Math.min(window.innerHeight, window.visualViewport?.height||window.innerHeight, viewport?.getBoundingClientRect().bottom || window.innerHeight);
       const height = Math.max(0, Math.floor(bottom - Math.max(0, host.getBoundingClientRect().top, viewport?.getBoundingClientRect().top || 0) - 2));
       if (height > 0) setViewportHeight(previous=>previous===height?previous:height);
@@ -329,7 +334,7 @@ function CadShell({ embedded = false }) {
           <Search size={16} aria-hidden="true" /><span>Find</span>
         </button>
       </div>
-      {allowedCenters(user).some(center=>['officer','supervisor'].includes(center))&&<CadMyStatus key={user?.id} user={user} />}
+      {(dispatchAllowed||allowedCenters(user).some(center=>['officer','supervisor'].includes(center)))&&<CadMyStatus key={user?.id} user={user} />}
 
     </div>;
 
@@ -349,6 +354,7 @@ function CadShell({ embedded = false }) {
     />}
     <div className={'cad-active-screen cad-terminal-screen cad-screen-' + active.id} role="region" aria-label={active.label}>
       <CadHeaderTarget.Provider value={null}>
+      {active.id==='units'&&<DispatchDutyManager user={user} onChange={()=>refreshRoster(true)}/>}
       <Suspense fallback={<CadToolLoading label={active.label}/>}>{active.id === 'overview' ? <CadOperations calls={calls} units={units} propertyIds={propertyIds}
           loading={loading} propertyLog={propertyLog} rosterLoading={rosterLoading} rosterError={rosterError||directoryError} lastRosterVerifiedAt={lastVerifiedAt} rateLimited={rateLimited}
           dispatchAllowed={dispatchAllowed} onRefresh={()=>{refreshAll();propertyLog.refresh?.()}} onNewIncident={()=>openDispatch(null,true)} onDispatchCall={call=>openDispatch(call)} onDispatch={()=>openDispatch()}

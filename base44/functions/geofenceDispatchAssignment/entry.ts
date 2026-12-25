@@ -1,3 +1,4 @@
+import {isDispatchDuty} from "../../shared/dispatchDuty.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
@@ -76,6 +77,7 @@ function clockedAtProperty(entry:any,property:any){
  return Boolean((entryId&&entryId===id)||(location&&(location===id||location===site||location===address||(site&&address&&location===site+' - '+address)||(site&&location.split(/\s+-\s+|:\s+/)[0]===site))));
 }
 function isFieldOfficer(user: any) {
+  if(isDispatchDuty(user))return false;
   const rank = lower(user?.rank);
   if (!user?.email || user?.termination_date || user.disabled || ['suspended','terminated','inactive','denied'].includes(lower(user.account_status)) || ['suspended','terminated'].includes(lower(user.employment_status))) return false;
   if (hasRole(user, 'client') || hasRole(user, 'student') || hasRole(user, 'pending')) return false;
@@ -512,6 +514,7 @@ Deno.serve(async (req) => {
         // but realtime/refresh reevaluation cannot recreate the cleared assignment.
         const wasPreviouslyCleared = (existingAssignments || []).some((item: any) => lower(item.status) === 'cleared');
         if (!hasActiveAssignment && (wasPreviouslyCleared || recommendation.already_assigned)) continue;
+        if(!hasActiveAssignment&&isDispatchDuty(await base44.asServiceRole.entities.User.get(unitId)))continue;
         nextAssignedIds.add(unitId);
         if (!hasActiveAssignment && !wasPreviouslyCleared && !recommendation.already_assigned) {
           await base44.asServiceRole.entities.CallAssignment.create({

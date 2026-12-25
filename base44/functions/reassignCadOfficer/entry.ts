@@ -1,3 +1,4 @@
+import {isDispatchDuty,dispatchDutyConflict} from "../../shared/dispatchDuty.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import {createClientFromRequest} from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
@@ -38,6 +39,7 @@ Deno.serve(async req=>{
       db.DispatchCall.get(sourceId).catch(()=>null),db.DispatchCall.get(targetId).catch(()=>null),db.User.get(officerId).catch(()=>null)
     ]);
     if(!source||!target||!officer?.email)return Response.json({error:'Both CAD calls and the selected officer must exist'},{status:404});
+    if(isDispatchDuty(officer))return dispatchDutyConflict();
     if(terminal(target))return Response.json({error:'Destination CAD call is closed or canceled'},{status:409});
     if(terminal(source))return Response.json({error:'Officer current call is already closed. Refresh assignments.'},{status:409});
     const [oldAssignments,newAssignments]=await Promise.all([

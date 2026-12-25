@@ -92,6 +92,8 @@ function safeUser(entry: any, full = false, includePrivateSelf = false) {
     role: entry.role || 'user',
     is_supervisor: entry.is_supervisor === true,
     dispatch_role: entry.dispatch_role === true,
+    dispatch_duty_active: entry.dispatch_duty_active===true,
+    dispatch_duty_locked: entry.dispatch_duty_locked===true,
     user_type: entry.user_type || '',
     account_type: entry.account_type || '',
     portal_type: entry.portal_type || '',

@@ -1,6 +1,6 @@
 /* The CAD shell is one measured viewport. Each page owns its local header,
    filters and scrolling content rather than portaling them into a hidden menu. */
-.cad-terminal-shell[data-cad-shell=operations]{display:flex!important;flex-direction:column;min-width:0;max-width:none!important;gap:0;background:#0a1422}
+.cad-terminal-shell[data-cad-shell=operations]{display:flex!important;flex-direction:column;min-width:0;width:var(--cad-measured-width,100%)!important;max-width:var(--cad-measured-width,100%)!important;box-sizing:border-box;gap:0;background:#0a1422}
 .cad-terminal-shell[data-cad-shell=operations]>.cad-terminal-screen{width:100%;min-width:0;flex:1 1 0!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;container-type:inline-size}
 .cad-terminal-shell[data-cad-shell=operations]>.cad-terminal-screen>:is(.tac-console,.cad-resource-board,.ra-root,.cad-map-terminal){width:100%;max-width:none;flex:1 0 360px!important;height:auto!important;min-height:360px!important;min-width:0;box-sizing:border-box}
 .cad-terminal-shell[data-cad-shell=operations]>.cad-screen-command>.cc-command-host{flex:1 0 395px!important;min-height:395px!important}
@@ -33,3 +33,6 @@
  .cad-secondary-header-slot .pf-cad-console-controls .cad-workstation-tools button span{display:none}
  .cad-secondary-header-slot .pf-cad-console-controls .cad-shared-duty{overflow-x:auto}
 }
+
+.cad-secondary-header-slot .pf-cad-console-controls .cad-terminal-nav button:is([aria-pressed=true],[aria-current=page]){background:#b4d3ff!important;color:#102942!important}
+.cad-terminal-shell,.cad-terminal-shell .cad-terminal-screen{box-sizing:border-box;min-width:0}

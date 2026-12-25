@@ -138,6 +138,10 @@
         "write": false
       }
     },
+    "dispatch_duty_active": {"type":"boolean","default":false,"description":"Authoritative dispatch-only duty; excludes field response.","rls":{"write":false}},
+    "dispatch_duty_locked": {"type":"boolean","default":false,"description":"Supervisor-assigned dispatch duty cannot be released by the officer.","rls":{"write":false}},
+    "dispatch_duty_assigned_by": {"type":"string","rls":{"write":false}},
+    "dispatch_duty_at": {"type":"string","format":"date-time","rls":{"write":false}},
     "dispatch_hold_new_calls": {
       "type": "boolean",
       "default": false,

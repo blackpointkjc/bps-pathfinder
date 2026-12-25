@@ -1,3 +1,4 @@
+import {isDispatchDuty,dispatchDutyConflict} from "../../shared/dispatchDuty.ts";
 import { releaseClosedCall } from './releaseClosedCall.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { isOutOfOffice } from './absencePolicy.ts';
@@ -77,6 +78,7 @@ Deno.serve(async (req) => {
     const assignmentStatus = status === 'Acknowledged' ? 'accepted' : status === 'Enroute' ? 'enroute' : status === 'On Scene' ? 'on_scene' : 'cleared';
     const activeOwn=(assignments || []).filter((row:any)=>!['cleared','cancelled','canceled'].includes(String(row.status||'').toLowerCase()));
     if(!activeOwn.length && assignedIds.some((id:string)=>aliases.includes(id))) {
+      if(isDispatchDuty(officerRecord))return dispatchDutyConflict();
       await base44.asServiceRole.entities.CallAssignment.create({call_id,unit_id:user.id,role:(allForCall||[]).some((a:any)=>!aliases.includes(String(a.unit_id))&&!['cleared','cancelled','canceled'].includes(String(a.status).toLowerCase()))?'backup':'primary',assigned_at:call.time_dispatched||call.created_date||now,status:assignmentStatus,...(status==='Acknowledged'?{accepted_at:now}:{}),...(status==='Cleared'?{cleared_at:now,description:String(disposition).trim().slice(0,1000)}:{})});
     }
     await Promise.all(activeOwn.map(async (assignment:any) => {
