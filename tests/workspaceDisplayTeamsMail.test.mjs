@@ -31,3 +31,11 @@ test('home loads from the application graph and mail panes reflow with workspace
  assert.match(mail,/readerOpen && selected && createPortal/);
  assert.match(mail,/data-reading=/);
 });
+test('renamed unread module remains available at the previous Vite URL and uses a single context',()=>{
+ const compat=readFileSync('src/lib/workspaceUnread.jsx','utf8');
+ assert.match(compat,/export \* from ['"]\.\/workspaceUnread\.js['"]/);
+ assert.ok(!compat.includes('createContext('));
+ for(const file of ['src/Layout.jsx','src/pages/Home.jsx','src/pages/CADCenter.jsx','src/components/NotificationCenter.jsx','src/components/workspace/WorkspaceNav.jsx']){
+  assert.match(readFileSync(file,'utf8'),/from ['"]@\/lib\/workspaceUnread\.js['"]/);
+ }
+});
