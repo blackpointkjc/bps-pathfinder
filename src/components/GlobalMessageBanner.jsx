@@ -17,7 +17,7 @@ import { mayReceivePropertyAlarm } from '@/lib/clockedPropertyAlarm';
 import { getLocalReadAnnouncementIds, markAnnouncementsReadLocally } from '@/lib/announcementReadState';
 
 const SOURCES = [
-  { entity:'Notification',label:'Platoon / command reassignment',page:'OfficerInbox',kind:'assignment',targeted:'system_issue',sourceName:'Platoon Command' },
+  { entity:'Notification',label:'Platoon / command reassignment',page:'Home',kind:'assignment',targeted:'system_issue',sourceName:'Platoon Command' },
   // Microsoft Teams is the source of truth for Officer/Supervisor chat. Those
   // notifications are owned by TeamsNotificationMonitor so the local metadata
   // cache cannot produce a second banner/unread count for the same Teams message.

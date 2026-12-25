@@ -379,12 +379,21 @@ export async function syncAllTeamsDirectChats(userId, currentPathfinderUserId, {
   return { chats, imported };
 }
 
+const directChatRequests=new Map();
 export async function listTeamsDirectChats(userId, { limit = 25 } = {}) {
-  const [me, chatsPayload, identities] = await Promise.all([
+ const key=String(userId)+':'+limit;
+ if(directChatRequests.has(key))return directChatRequests.get(key);
+ const request=readDirectChats(userId,limit).finally(()=>directChatRequests.delete(key));
+ directChatRequests.set(key,request);return request;
+}
+async function readDirectChats(userId,limit){
+  const [me, chatsPayload, identities,readPayload] = await Promise.all([
     graphRequest(userId, '/me?$select=id,displayName,mail,userPrincipalName'),
     listMyTeamsChats(userId),
     base44.entities.MicrosoftTeamsIdentity.list('-updated_at', 500).catch(() => []),
+    graphRequest(userId,'/me/chats?$expand=lastMessagePreview').catch(()=>null),
   ]);
+  const readById=new Map((readPayload?.value||[]).map(row=>[String(row.id),row]));
   const identityByMicrosoftId = new Map((identities || []).filter(item => item.microsoft_user_id).map(item => [String(item.microsoft_user_id), item]));
   const meId = String(me?.id || '');
   const chats = [];
@@ -399,6 +408,8 @@ export async function listTeamsDirectChats(userId, { limit = 25 } = {}) {
       topic: chat.topic || '',
       createdDateTime: chat.createdDateTime || '',
       lastUpdatedDateTime: chat.lastUpdatedDateTime || chat.createdDateTime || '',
+      viewpoint:readById.get(String(chat.id))?.viewpoint||chat.viewpoint||null,
+      lastMessagePreview:readById.get(String(chat.id))?.lastMessagePreview||null,
       participantIds: [userId, ...otherMembers.map(member => memberPathfinderId(member, identityByMicrosoftId))],
       participantNames: [me?.displayName || 'You', ...otherMembers.map(member => memberDisplayName(member, identityByMicrosoftId))],
       members: otherMembers.map(member => ({
@@ -411,6 +422,11 @@ export async function listTeamsDirectChats(userId, { limit = 25 } = {}) {
   return { me, chats };
 }
 
+export async function markTeamsChatRead(userId,chatId,microsoftId){
+ if(!chatId||!microsoftId)return false;
+ await graphRequest(userId,'/chats/'+encodeURIComponent(chatId)+'/markChatReadForUser',{method:'POST',body:JSON.stringify({user:{id:microsoftId}})});
+ return true;
+}
 export async function getTeamsDirectChatMessages(userId, chatId, { limit = 100 } = {}) {
   if (!chatId) return [];
   const wanted = Math.min(200, Math.max(20, Number(limit) || 100));

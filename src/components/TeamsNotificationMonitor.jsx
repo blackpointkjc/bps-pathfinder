@@ -1,3 +1,5 @@
+import {canAccessPage} from '@/lib/workspaceAccess';
+import {publishTeamsUnread} from '@/lib/teamsUnread';
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { getTeamsChannelMessages, listTeamsDirectChats } from '@/lib/teamsGraph';
@@ -15,7 +17,8 @@ export default function TeamsNotificationMonitor({ user }) {
     const roles = rolesFor(user);
     const canOfficer = user.role === 'admin' || roles.has('officer') || roles.has('full_access');
     const canSupervisor = user.role === 'admin' || roles.has('supervisor') || roles.has('full_access');
-    if (!canOfficer && !canSupervisor) return undefined;
+    if(!canAccessPage(user,'OfficerInbox')&&!canOfficer&&!canSupervisor)return undefined;
+    seenRef.current={};initializedRef.current=false;lastPollRef.current={};
 
     const tokenKey = `bps:outlook-token:${String(user.id).trim()}`;
     let timer = null;
@@ -30,7 +33,7 @@ export default function TeamsNotificationMonitor({ user }) {
       if (cancelled || runningRef.current) return;
       let token = null;
       try { token = JSON.parse(localStorage.getItem(tokenKey) || 'null'); } catch {}
-      if (!token?.access_token) return;
+      if (!token?.access_token) {publishTeamsUnread(user.id,[],null);return;}
       runningRef.current = true;
       try {
         const currentPage = window.location.pathname.split('/').filter(Boolean).pop() || '';
@@ -45,28 +48,9 @@ export default function TeamsNotificationMonitor({ user }) {
             const directResult = await listTeamsDirectChats(user.id, { limit: 25 });
             const directChats = directResult?.chats || [];
             window.dispatchEvent(new CustomEvent('bps:teams-direct-chats-data', { detail: { chats: directChats, me: directResult?.me || null } }));
-            const directSeenKey = `pathfinder-teams-chat-seen:${String(user.id)}`;
-            let directSeen = {};
-            try { directSeen = JSON.parse(localStorage.getItem(directSeenKey) || '{}') || {}; } catch {}
-            if (!Object.keys(directSeen).length && directChats.length) {
-              directSeen = Object.fromEntries(directChats.map(chat => [chat.id, chat.lastUpdatedDateTime || chat.createdDateTime || new Date().toISOString()]));
-              localStorage.setItem(directSeenKey, JSON.stringify(directSeen));
-            }
-            if (currentPage === 'OfficerInbox') {
-              directChats.forEach(chat => {
-                directSeen[chat.id] = chat.lastUpdatedDateTime || chat.createdDateTime || new Date().toISOString();
-              });
-              localStorage.setItem(directSeenKey, JSON.stringify(directSeen));
-              window.dispatchEvent(new CustomEvent('bps-unread-notification', { detail: { page: 'OfficerInbox', count: 0, absolute: true } }));
-            } else {
-              const directUnread = directChats.filter(chat => {
-                const changed = new Date(chat.lastUpdatedDateTime || chat.createdDateTime || 0).getTime();
-                const seen = new Date(directSeen[chat.id] || 0).getTime();
-                return Number.isFinite(changed) && changed > (Number.isFinite(seen) ? seen : 0);
-              }).length;
-              window.dispatchEvent(new CustomEvent('bps-unread-notification', { detail: { page: 'OfficerInbox', count: directUnread, absolute: true } }));
-            }
+            if(!cancelled)publishTeamsUnread(user.id,directChats,directResult?.me?.id);
           } catch (error) {
+            if(/connection required|authorization expired|reconnect|not connected|sign.in|authentication required/i.test(String(error?.message||'')))publishTeamsUnread(user.id,[],null);
             if (!/rate limit|429|too many requests/i.test(String(error?.message || ''))) console.warn('[Teams] Direct-message notification check failed:', error?.message);
           }
         }

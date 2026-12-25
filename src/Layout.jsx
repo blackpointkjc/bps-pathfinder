@@ -440,13 +440,12 @@ export default function Layout({ children, currentPageName }) {
 
   useEffect(() => {
     try {
-      setUnreadCounts(JSON.parse(localStorage.getItem(unreadStorageKey) || '{}'));
+      const stored=JSON.parse(localStorage.getItem(unreadStorageKey)||'{}');
+      delete stored.OfficerInbox;setUnreadCounts(stored);
     } catch {
       setUnreadCounts({});
     }
-    // Keep persisted Teams unread counts until the Teams monitors publish a
-    // verified replacement. Resetting OfficerInbox here hid unread messages
-    // every time Layout remounted or the user signed back in.
+    // Old counters were accumulated from unrelated events. Wait for Graph's verified read receipt.
   }, [unreadStorageKey, user?.id]);
 
   // Notification records are account-scoped, so unread markers survive signing out.
@@ -491,6 +490,7 @@ export default function Layout({ children, currentPageName }) {
     const onUnread = event => {
       const page = event.detail?.page;
       if (!page || (page === currentPageName && !event.detail?.absolute)) return;
+      if(page==='OfficerInbox'&&(event.detail?.source!=='teams-direct'||String(event.detail?.userId)!==String(user?.id)))return;
       setUnreadCounts(current => {
         const nextValue = event.detail?.absolute ? Math.max(0, Number(event.detail?.count) || 0) : (Number(current[page]) || 0) + Math.max(1, Number(event.detail?.count) || 1);
         const next = { ...current, [page]: nextValue };
@@ -500,7 +500,7 @@ export default function Layout({ children, currentPageName }) {
     };
     window.addEventListener('bps-unread-notification', onUnread);
     return () => window.removeEventListener('bps-unread-notification', onUnread);
-  }, [currentPageName, unreadStorageKey]);
+  }, [currentPageName, unreadStorageKey,user?.id]);
 
   useEffect(() => {
     if (!user?.id || !user?.email) return;
@@ -587,7 +587,7 @@ export default function Layout({ children, currentPageName }) {
       mainScrollRef.current?.scrollTo({ top: savedPosition, behavior: 'auto' });
     });
     setUnreadCounts(current => {
-      if (currentPageName === 'OutlookMail' || !current[currentPageName]) return current;
+      if (['OutlookMail','OfficerInbox'].includes(currentPageName) || !current[currentPageName]) return current;
       const next = { ...current, [currentPageName]: 0 };
       localStorage.setItem(unreadStorageKey, JSON.stringify(next));
       return next;

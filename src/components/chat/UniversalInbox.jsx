@@ -1,7 +1,8 @@
+import {teamsChatUnread,readTeamsReceipts,recordTeamsReceipt,publishTeamsUnread} from '@/lib/teamsUnread';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, MessageCircle, Plus, Search, Send, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { getTeamsDirectChatMessages, listTeamsDirectChats, sendTeamsDirectMessage } from '@/lib/teamsGraph';
+import { getTeamsDirectChatMessages, listTeamsDirectChats, sendTeamsDirectMessage,markTeamsChatRead } from '@/lib/teamsGraph';
 import { beginOutlookConnection, getOutlookConnectionStatus } from '@/lib/outlookGraph';
 
 const nameOf = user => [user?.rank, user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.full_name || user?.email || 'User';
@@ -35,41 +36,20 @@ export default function UniversalInbox({ currentUser, users = [] }) {
 
   const activeUsers = useMemo(() => users.filter(user => !user.termination_date && user.id !== currentUser.id && user.email !== currentUser.email), [users, currentUser.id, currentUser.email]);
   const selected = chats.find(chat => chat.id === selectedChatId) || null;
-  const seenStorageKey = `pathfinder-teams-chat-seen:${String(currentUser?.id || '')}`;
-
-  const readSeenMap = () => {
-    try { return JSON.parse(localStorage.getItem(seenStorageKey) || '{}') || {}; } catch { return {}; }
-  };
-
-  const writeSeenMap = value => {
-    try { localStorage.setItem(seenStorageKey, JSON.stringify(value || {})); } catch {}
-  };
-
-  const publishUnreadCount = nextChats => {
-    if (!Array.isArray(nextChats)) return;
-    const seen = readSeenMap();
-    // First Teams Inbox load establishes a baseline instead of labeling the user's
-    // entire historical Teams mailbox as unread in Pathfinder.
-    if (!Object.keys(seen).length && nextChats.length) {
-      const baseline = Object.fromEntries(nextChats.map(chat => [chat.id, chat.lastUpdatedDateTime || chat.createdDateTime || new Date().toISOString()]));
-      writeSeenMap(baseline);
-      window.dispatchEvent(new CustomEvent('bps-unread-notification', { detail: { page: 'OfficerInbox', count: 0, absolute: true } }));
-      return;
-    }
-    const count = nextChats.filter(chat => {
-      const changed = new Date(chat.lastUpdatedDateTime || chat.createdDateTime || 0).getTime();
-      const lastSeen = new Date(seen[chat.id] || 0).getTime();
-      return Number.isFinite(changed) && changed > (Number.isFinite(lastSeen) ? lastSeen : 0);
-    }).length;
-    window.dispatchEvent(new CustomEvent('bps-unread-notification', { detail: { page: 'OfficerInbox', count, absolute: true } }));
-  };
-
-  const markChatSeen = chat => {
-    if (!chat?.id) return;
-    const seen = readSeenMap();
-    seen[chat.id] = chat.lastUpdatedDateTime || new Date().toISOString();
-    writeSeenMap(seen);
-    publishUnreadCount(chats);
+  const chatsRef=useRef([]),meRef=useRef(null),selectedRef=useRef('');
+  chatsRef.current=chats;meRef.current=microsoftMe;selectedRef.current=selectedChatId;
+  const [receiptRevision,setReceiptRevision]=useState(0);
+  const publishUnreadCount=(nextChats,meId=meRef.current?.id)=>publishTeamsUnread(currentUser.id,nextChats,meId);
+  const markChatSeen=async(chatId,rows)=>{
+    if(!chatId||!rows?.length||selectedRef.current!==chatId)return;
+    const latest=rows.reduce((date,message)=>Date.parse(message.created_date||'')>Date.parse(date||0)?message.created_date:date,'1970-01-01T00:00:00Z');
+    const chat=chatsRef.current.find(item=>item.id===chatId);
+    const alreadyRead=readTeamsReceipts(currentUser.id)[chatId];
+    if(Date.parse(alreadyRead||'')>=Date.parse(latest))return;
+    recordTeamsReceipt(currentUser.id,chatId,latest);
+    setReceiptRevision(count=>count+1);
+    publishUnreadCount(chatsRef.current);
+    if(teamsChatUnread(chat,meRef.current?.id,{}))try{await markTeamsChatRead(currentUser.id,chatId,meRef.current?.id);}catch{/* local read receipt remains valid when Graph write access is unavailable */}
   };
 
   const chatName = chat => {
@@ -99,7 +79,7 @@ export default function UniversalInbox({ currentUser, users = [] }) {
       const nextChats = [...(result?.chats || [])].sort((a, b) => new Date(b.lastUpdatedDateTime || 0) - new Date(a.lastUpdatedDateTime || 0));
       setMicrosoftMe(result?.me || null);
       setChats(nextChats);
-      publishUnreadCount(nextChats);
+      publishUnreadCount(nextChats,result?.me?.id);
       setSyncError('');
       setMicrosoftConnected(true);
       setSelectedChatId(current => {
@@ -125,7 +105,9 @@ export default function UniversalInbox({ currentUser, users = [] }) {
     if (showLoading) setLoadingMessages(true);
     try {
       const rows = await getTeamsDirectChatMessages(currentUser.id, chatId, { limit: 100 });
+      if(selectedRef.current!==chatId)return;
       setChatMessages(rows || []);
+      void markChatSeen(chatId,rows);
       setSyncError('');
       scrollMessagesToBottom();
     } catch (error) {
@@ -169,10 +151,10 @@ export default function UniversalInbox({ currentUser, users = [] }) {
   useEffect(() => {
     const onDirectChats = event => {
       const nextChats = Array.isArray(event.detail?.chats) ? event.detail.chats : [];
-      if (!nextChats.length) return;
+      if(!Array.isArray(event.detail?.chats))return;
       setMicrosoftMe(event.detail?.me || null);
       setChats([...nextChats].sort((a, b) => new Date(b.lastUpdatedDateTime || 0) - new Date(a.lastUpdatedDateTime || 0)));
-      publishUnreadCount(nextChats);
+      publishUnreadCount(nextChats,event.detail?.me?.id);
     };
     window.addEventListener('bps:teams-direct-chats-data', onDirectChats);
     return () => window.removeEventListener('bps:teams-direct-chats-data', onDirectChats);
@@ -198,13 +180,8 @@ export default function UniversalInbox({ currentUser, users = [] }) {
     };
   }, [selectedChatId, currentUser?.id]);
 
-  const isChatUnread = chat => {
-    const seen = readSeenMap();
-    const changed = new Date(chat?.lastUpdatedDateTime || chat?.createdDateTime || 0).getTime();
-    const lastSeen = new Date(seen[chat?.id] || 0).getTime();
-    return Number.isFinite(changed) && changed > (Number.isFinite(lastSeen) ? lastSeen : 0);
-  };
-
+  const isChatUnread=chat=>teamsChatUnread(chat,microsoftMe?.id,readTeamsReceipts(currentUser.id));
+  const unreadCount=chats.filter(isChatUnread).length;
   const visibleChats = chats.filter(chat => chatName(chat).toLowerCase().includes(search.toLowerCase()));
 
   const send = async () => {
@@ -230,10 +207,8 @@ export default function UniversalInbox({ currentUser, users = [] }) {
       };
       setChatMessages(current => [...current.filter(item => item.id !== optimistic.id), optimistic]);
       scrollMessagesToBottom('smooth');
-      const seen = readSeenMap();
-      seen[selected.id] = optimistic.created_date;
-      writeSeenMap(seen);
-      window.dispatchEvent(new CustomEvent('bps-unread-notification', { detail: { page: 'OfficerInbox', count: 0, absolute: true } }));
+      recordTeamsReceipt(currentUser.id,selected.id,optimistic.created_date);
+      setReceiptRevision(count=>count+1);publishUnreadCount(chatsRef.current);
       setText('');
       window.setTimeout(() => loadChatMessages(selected.id), 700);
       window.setTimeout(() => loadChats(), 1200);
@@ -272,7 +247,7 @@ export default function UniversalInbox({ currentUser, users = [] }) {
       <aside className={`${selected ? 'hidden lg:flex' : 'flex'} w-full flex-col border-r border-slate-700 lg:w-[340px]`}>
         <div className="shrink-0 border-b border-slate-700 p-3 sm:p-4">
           <div className="flex items-center justify-between">
-            <div><h1 className="text-xl font-black">Teams Messages</h1><p className="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Microsoft Teams only</p></div>
+            <div><h1 className="text-xl font-black">Teams Messages</h1><p className="mt-0.5 text-xs text-slate-400">Microsoft Teams only {unreadCount>0&&<span className="ml-1 text-red-200"> · {unreadCount} unread conversations</span>}</p></div>
             <button onClick={() => setNewThread(true)} className="rounded-full bg-blue-600 p-2 hover:bg-blue-500"><Plus className="h-4 w-4" /></button>
           </div>
           <div className="mt-3 flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2"><Search className="h-4 w-4 text-slate-400" /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search Teams conversations" className="w-full bg-transparent text-sm outline-none" /></div>
@@ -294,7 +269,7 @@ export default function UniversalInbox({ currentUser, users = [] }) {
           {loadingChats && <div className="flex items-center justify-center gap-2 p-8 text-sm text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading Teams conversations…</div>}
           {!loadingChats && visibleChats.map(chat => {
             const unread = isChatUnread(chat);
-            return <button key={chat.id} onClick={() => { setSelectedChatId(chat.id); markChatSeen(chat); }} className={`flex w-full min-w-0 items-center gap-3 border-b border-slate-800 p-3 sm:p-4 text-left hover:bg-slate-800 ${selectedChatId === chat.id ? 'bg-slate-800' : ''}`}>
+            return <button key={chat.id} onClick={() => { setSelectedChatId(chat.id); }} className={`flex w-full min-w-0 items-center gap-3 border-b border-slate-800 p-3 sm:p-4 text-left hover:bg-slate-800 ${selectedChatId === chat.id ? 'bg-slate-800' : ''}`}>
               <div className="relative flex h-11 w-11 items-center justify-center rounded-full bg-blue-600/30"><MessageCircle className="h-5 w-5 text-blue-300" />{unread && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-slate-950 bg-red-500" />}</div>
               <div className="min-w-0 flex-1"><div className={`truncate text-sm ${unread ? 'font-black text-white' : 'font-bold text-slate-300'}`}>{chatName(chat)}</div><div className="truncate text-xs text-slate-500">{chat.chatType === 'group' ? 'Teams group chat' : 'Teams direct message'}</div></div>
               {unread && <span className="rounded-full bg-red-500 px-2 py-1 text-[9px] font-black text-white">NEW</span>}
