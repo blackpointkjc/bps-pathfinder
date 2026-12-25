@@ -13,7 +13,7 @@ test('full-page home renders functional cards for combined roles, and the all-to
   builder.onLoad({filter:/^auth$/,namespace:'mock'},()=>({contents:'export const useAuth=()=>globalThis.__testOperationsAuth;'}));
   builder.onResolve({filter:/\.css$/},()=>({path:'css',namespace:'mock'}));
   builder.onLoad({filter:/^css$/,namespace:'mock'},()=>({contents:''}));
-  builder.onResolve({filter:/^@\//},args=>{const relative=args.path.slice(2);const file=relative==='utils'?'src/utils/index.ts':'src/'+relative+'.js';return {path:path.resolve(file)}});
+  builder.onResolve({filter:/^@\//},args=>{const relative=args.path.slice(2);const file=relative==='utils'?'src/utils/index.ts':'src/'+relative+(path.extname(relative)?'':'.js');return {path:path.resolve(file)}});
  }}]});
  const mod={exports:{}};new Function('require','module','exports',result.outputFiles[0].text)(require,mod,mod.exports);
  const render=(user,entry='/Home')=>{globalThis.__testOperationsAuth={user,logout:()=>{}};return renderToStaticMarkup(React.createElement(MemoryRouter,{initialEntries:[entry]},React.createElement(mod.exports.default)))};
