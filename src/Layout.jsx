@@ -3,7 +3,7 @@ import {readCadDisplaySettings} from '@/lib/cadDisplaySettings';
 import '@/workspace-viewport.css';
 import NotificationCenter from '@/components/NotificationCenter';
 import '@/components/workspace/operations-workspace.css';
-import {WorkspaceUnreadContext,UnreadBadge,noticePage} from '@/lib/workspaceUnread';
+import {WorkspaceUnreadContext,UnreadBadge,noticePage} from '@/lib/workspaceUnread.js';
 import { PAGE_TO_CENTERS, DESKTOP_CENTER_PAGE, pageLabel } from '@/lib/workspaceCatalog';
 import { allowedCenters, canAccessPage, hasOperationalAccess, workspaceHome } from '@/lib/workspaceAccess';
 import { cadDestination, roleCallDestination } from '@/lib/cadNavigation';

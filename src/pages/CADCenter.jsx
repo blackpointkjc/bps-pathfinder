@@ -1,4 +1,4 @@
-import {UnreadBadge,useWorkspaceUnread,CAD_NOTICE_PAGES} from '@/lib/workspaceUnread';
+import {UnreadBadge,useWorkspaceUnread,CAD_NOTICE_PAGES} from '@/lib/workspaceUnread.js';
 import {isDispatchDuty} from '@/lib/dispatchDuty';
 import DispatchDutyManager from '@/components/dispatch/DispatchDutyManager';
 import { createPortal } from 'react-dom';

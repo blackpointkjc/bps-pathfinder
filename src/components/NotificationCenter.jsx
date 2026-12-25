@@ -1,4 +1,4 @@
-import {noticePage,useWorkspaceUnread} from '@/lib/workspaceUnread';
+import {noticePage,useWorkspaceUnread} from '@/lib/workspaceUnread.js';
 import {canAccessPage} from '@/lib/workspaceAccess';
 import {createPageUrl} from '@/utils';
 import {Link} from 'react-router-dom';

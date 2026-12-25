@@ -1,4 +1,4 @@
-import {UnreadBadge} from '@/lib/workspaceUnread';
+import {UnreadBadge} from '@/lib/workspaceUnread.js';
 import { useMemo, useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, LayoutGrid, LogOut, RadioTower, Search, Shield, Star, X } from 'lucide-react';
