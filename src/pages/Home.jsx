@@ -7,8 +7,7 @@ import {useMemo,useState,useEffect} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
 import {ArrowRight,ArrowUpRight,ChevronLeft,ChevronRight,LayoutGrid,LogOut,RadioTower,Search,Shield,Star,X,History,Clock3,ScanLine,FileText,Calendar,Map as MapIcon} from 'lucide-react';
 import {useAuth} from '@/lib/AuthContext';
-import {searchOperations} from '@/lib/operationsWorkspace';
-import {consolidatedOperationsModules,consolidatedFavorites,consolidatedUsage,familyToolIndex,familyPages} from '@/lib/operationsToolFamilies';
+import {consolidatedOperationsModules,consolidatedFavorites,consolidatedUsage,familyToolIndex,familyPages,searchConsolidatedOperations} from '@/lib/operationsToolFamilies';
 import {useWorkspaceFavorites} from '@/lib/useWorkspaceFavorites';
 import {canAccessPage,workspaceTitle} from '@/lib/workspaceAccess';
 import {createPageUrl} from '@/utils';
@@ -24,7 +23,7 @@ function FavoriteButton({tool,selected,onToggle}){
 }
 function ToolTile({tool,selected,onToggle}){
  const Icon=tool.icon;
- return <article className="ops-tool-tile" data-favorite={selected}><Link to={href(tool)} title={tool.detail?tool.label+' · '+tool.detail:tool.label}><span className="ops-tool-icon"><Icon size={17}/></span><strong>{tool.label} <UnreadBadge pages={familyPages(tool)}/></strong></Link><FavoriteButton tool={tool} selected={selected} onToggle={onToggle}/></article>;
+ return <article className="ops-tool-tile" data-favorite={selected}><Link to={href(tool)} title={tool.detail?tool.label+' · '+tool.detail:tool.label}><span className="ops-tool-icon"><Icon size={17}/></span><strong>{tool.label}{tool.matchedLabel&&tool.matchedLabel!==tool.label?<small className="ops-search-match">{tool.matchedLabel}</small>:null} <UnreadBadge pages={familyPages(tool)}/></strong></Link><FavoriteButton tool={tool} selected={selected} onToggle={onToggle}/></article>;
 }
 function ModuleShortcut({tool,selected,onToggle}){
  return <div className="ops-module-shortcut"><Link to={href(tool)}>{tool.label}<UnreadBadge pages={familyPages(tool)}/></Link><FavoriteButton tool={tool} selected={selected} onToggle={onToggle}/></div>;
@@ -49,7 +48,7 @@ export default function Home(){
  const quick=[...new Set(PRIORITY.map(p=>byPage.get(p)).filter(Boolean))].slice(0,6);
  const q=search.trim();
  const selected=modules.find(m=>m.id===category);
- const results=q?searchOperations(modules,q):category==='all'?modules:selected?[selected]:[];
+ const results=q?searchConsolidatedOperations(modules,q):category==='all'?modules:selected?[selected]:[];
  const overview=!q&&(!category||category==='overview'||(!selected&&category!=='all'));
  const choose=id=>{setSearch('');navigate({pathname:createPageUrl('Home'),search:id==='overview'?'':'?module='+id});};
  const cad=canAccessPage(user,'CADCenter'),dispatch=canAccessPage(user,'DispatchCenter');
@@ -71,7 +70,7 @@ export default function Home(){
       {frequent.length>0&&<div className="ops-frequent-tools" aria-label="Frequently used tools"><div className="ops-section-title"><h3><History size={15}/> Frequently used</h3></div><div className="ops-quick-grid">{frequent.map(renderTile)}</div></div>}
       {!favorites.length&&!frequent.length&&quick.length>0&&<div className="ops-frequent-tools"><div className="ops-section-title"><h3>Quick access</h3></div><div className="ops-quick-grid">{quick.map(renderTile)}</div></div>}
     </section>
-    {overview?<section className="ops-functions" aria-label="Department functions"><div className="ops-section-title"><h2>Department functions</h2><span>{tools.length} tools · {modules.length} functions</span></div><div className="ops-module-grid">{modules.map(module=>{const Icon=module.icon;return <article className="ops-module" key={module.id}><button type="button" className="ops-module-heading" onClick={()=>choose(module.id)} title={module.description}><span className="ops-module-icon"><Icon size={19}/></span><span><h3>{module.title} <UnreadBadge pages={module.tools.flatMap(familyPages)}/></h3><small>{module.tools.length} tools</small></span><ChevronRight size={16}/></button><div className="ops-module-shortcuts">{module.tools.slice(0,2).map(tool=><ModuleShortcut key={tool.page} tool={tool} selected={starred.has(tool.page)} onToggle={pin}/>)}</div>{module.tools.length>2&&<button className="ops-module-more" type="button" onClick={()=>choose(module.id)}>View {module.tools.length} tools <ArrowRight size={13}/></button>}</article>})}</div></section>
+    {overview?<section className="ops-functions" aria-label="Department functions"><div className="ops-section-title"><h2>Department functions</h2><span>{tools.length} tools · {modules.length} functions</span></div><div className="ops-module-grid">{modules.map(module=>{const Icon=module.icon;return <article className="ops-module" key={module.id}><button type="button" className="ops-module-heading" onClick={()=>choose(module.id)} title={module.description}><span className="ops-module-icon"><Icon size={19}/></span><span><h3>{module.title} <UnreadBadge pages={module.tools.flatMap(familyPages)}/></h3><small>{module.tools.length} tools</small></span><ChevronRight size={16}/></button><div className="ops-module-shortcuts">{module.tools.map(tool=><ModuleShortcut key={tool.page} tool={tool} selected={starred.has(tool.page)} onToggle={pin}/>)}</div></article>})}</div></section>
    :<section className="ops-tool-directory"><nav className="ops-directory-tabs" aria-label="Department functions"><button type="button" onClick={()=>choose('overview')}><ChevronLeft size={15}/> Overview</button><button type="button" aria-pressed={!q&&category==='all'} onClick={()=>choose('all')}>All tools</button>{modules.map(m=><button key={m.id} type="button" aria-pressed={!q&&category===m.id} onClick={()=>choose(m.id)}>{m.title} <UnreadBadge pages={m.tools.flatMap(familyPages)}/></button>)}</nav>
     <div className="ops-section-title"><h2>{q?'Search results':selected?.title||'All tools'}</h2><span>{results.reduce((n,m)=>n+m.tools.length,0)} results</span></div>
     {!results.length&&<div className="ops-directory-empty">No authorized tools match this search.</div>}

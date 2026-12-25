@@ -15,7 +15,6 @@ export const OPERATIONS_MODULES=[
   item('CallsForService','Calls for service',Radio),
   item('BOLOAlerts','BOLO & alerts',AlertTriangle,'Be-on-the-lookout notices'),
   item('CallHistory','CAD call history',Clock3,'Search historical calls'),
-  item('CadResponseAnalytics','Response analytics',Activity,'CAD response and clearance metrics','section=analysis&tool=response','CADCenter'),
   item('AdminLocationTracker','Live location tracker',MapPin),
   item('ActiveTracker','Active unit tracker',MapPin),
   item('AdminAutoDispatchControls','Auto-dispatch configuration',Settings,'Configure automatic call-assignment rules'),

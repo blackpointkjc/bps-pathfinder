@@ -1,6 +1,7 @@
 // One authorized launch point per function. Existing pages remain valid deep links.
 // Entries are ordered by the preferred landing page; only granted pages are used.
-import {operationsModules} from './operationsWorkspace.js';
+import {operationsModules,searchOperations} from './operationsWorkspace.js';
+import {canAccessPage} from './workspaceAccess.js';
 const family=(id,label,pages,aliases={},native=false)=>({id,label,pages,aliases,native});
 export const TOOL_FAMILIES=[
  family('cad','CAD command console',['CADCenter','CommandDashboard','Navigation','UnitStatus','BOLOAlerts','CallHistory','CadResponseAnalytics'],{},true),
@@ -52,12 +53,20 @@ export function consolidatedOperationsModules(user){
  for(const f of TOOL_FAMILIES){
   // Keep BOLO available as its own tool to dispatch-only staff. CAD already contains its own navigation.
   if(f.native&&!all.has('CADCenter'))continue;
-  const memberPages=[...f.pages,...Object.keys(f.aliases)].filter(p=>all.has(p));
-  const tabs=f.pages.filter(p=>all.has(p)&&!(f.aliases[p]&&all.has(f.aliases[p]))).map(p=>({...all.get(p),tabLabel:tabLabels[p]||all.get(p).label}));
+  const aliases={...f.aliases};
+  // The same employee editor already supports HR-scoped and general directory data.
+  // Prefer HR scope for HR staff; general authorized directory for administrators.
+  if(f.id==='personnel'&&all.has('HRManageCompanyEmployees')&&all.has('ManageCompanyEmployees')){
+   if(user?.role==='admin')aliases.HRManageCompanyEmployees='ManageCompanyEmployees';
+   else aliases.ManageCompanyEmployees='HRManageCompanyEmployees';
+  }
+  const memberPages=[...new Set([...f.pages,...Object.keys(aliases)])].filter(p=>all.has(p));
+  if(f.native&&canAccessPage(user,'CadResponseAnalytics'))memberPages.push('CadResponseAnalytics');
+  const tabs=f.pages.filter(p=>all.has(p)&&!(aliases[p]&&all.has(aliases[p]))).map(p=>({...all.get(p),tabLabel:tabLabels[p]||all.get(p).label}));
   if(!tabs.length)continue;
   const primary=tabs[0];
   // Existing CAD page handles its own tabs; alternative legacy routes remain accessible.
-  const entry={...primary,label:tabs.length>1||f.id==='messages'?f.label:primary.label,detail:tabs.map(t=>t.label).join(' · '),familyId:f.id,memberPages,sections:tabs,native:f.native,aliases:f.aliases};
+  const entry={...primary,label:tabs.length>1||f.id==='messages'?f.label:primary.label,detail:tabs.map(t=>t.label).join(' · '),familyId:f.id,memberPages,sections:tabs,native:f.native,aliases};
   groups.set(f.id,entry);
   for(const page of memberPages)claimed.set(page,f.id);
  }
@@ -76,7 +85,10 @@ export function familyToolIndex(tools){
  return new Map(tools.flatMap(t=>familyPages(t).map(page=>[page,t])));
 }
 function memberDestination(tool,page){
+ if(tool.native&&page==='CadResponseAnalytics')return {...tool,targetPage:'CADCenter',query:'section=analysis&tool=response'};
  const destination=tool.sections?.find(t=>t.page===page)||tool.sections?.find(t=>t.page===tool.aliases?.[page]);
+ if(tool.native&&page==='BOLOAlerts')return {...tool,targetPage:'CADCenter',query:'section=alerts&tool=bolo'};
+ if(tool.native&&page==='CallHistory')return {...tool,targetPage:'CADCenter',query:'section=history&tool=history'};
  return destination?{...tool,targetPage:destination.targetPage||destination.page,query:destination.query}:tool;
 }
 export function consolidatedFavorites(pins,tools){
@@ -98,4 +110,15 @@ export function consolidatedUsage(usage,tools){
 export function familyForRoute(user,page){
  const tools=consolidatedOperationsModules(user).flatMap(m=>m.tools);
  return familyToolIndex(tools).get(page);
+}
+
+// Search the consolidated directory, but jump directly to a specifically
+// requested authorized subsection rather than making staff open another menu.
+export function searchConsolidatedOperations(modules,query){
+ const words=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
+ return searchOperations(modules,query).map(m=>({...m,tools:m.tools.map(tool=>{
+  const matches=(t)=>words.every(w=>[t.label,t.tabLabel,t.page,t.detail].join(' ').toLowerCase().includes(w));
+  const matching=tool.sections?.filter(matches)||[];
+  return matching.length===1?{...memberDestination(tool,matching[0].page),matchedLabel:matching[0].label}:tool;
+ })}));
 }

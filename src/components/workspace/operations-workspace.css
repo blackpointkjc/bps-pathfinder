@@ -71,3 +71,8 @@ html:is([data-pf-text=large],[data-pf-text=extra-large]) .ops-workspace-compact 
 
 .ops-tool-directory{min-width:0}
 @container(max-width:700px){.ops-overview-grid[data-overview=false] .ops-favorites{display:none}}
+
+.ops-search-match{display:block;color:var(--ops-muted);font-size:10px;font-weight:500;margin-top:2px}
+.ops-module-grid{align-items:start}
+.cad-app[data-mobile-field=true] .ops-workspace-compact .ops-module-shortcut>a{min-height:44px;font-size:14px}
+.cad-app[data-mobile-field=true] .ops-workspace-compact .ops-module-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}

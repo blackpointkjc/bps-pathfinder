@@ -72,7 +72,7 @@
   html:is([data-pf-profile=field],[data-pf-profile=compact]) .dispatch-v3 .dispatch-v4-queue-lanes{display:block!important}
  }
  @media(min-width:800px) and (max-width:1100px){
-  html:is([data-pf-profile=field],[data-pf-profile=compact]) .cad-app .pf-field-home>span,html:is([data-pf-profile=field],[data-pf-profile=compact]) .cad-app .pf-field-search>span{display:none}
+  html:is([data-pf-profile=field],[data-pf-profile=compact]) .cad-app .pf-field-search>span:not(.pf-tool-unread){display:none}
   html:is([data-pf-profile=field],[data-pf-profile=compact]) .cad-app .pf-field-home,html:is([data-pf-profile=field],[data-pf-profile=compact]) .cad-app .pf-field-search{min-width:36px;justify-content:center}
  }
  @media(max-height:650px){

@@ -613,3 +613,6 @@ html.pf-map-fullscreen .live-map-toolbar {
   .cad-app .pathfinder-header > div:last-child::-webkit-scrollbar { display: none; }
   .cad-app .pathfinder-header > div:last-child > * { flex-shrink: 0; }
 }
+
+/* After removing duplicate Tools/Home fallback buttons, distribute only the actual destinations. */
+@media(max-width:1279px){.cad-app>section>nav.pf-phone-navigation{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
