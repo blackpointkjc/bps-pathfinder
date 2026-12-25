@@ -3,7 +3,7 @@ import {canAccessPage} from '@/lib/workspaceAccess';
 import {createPageUrl} from '@/utils';
 import {Link} from 'react-router-dom';
 import { useState } from "react";
-import { DEPARTMENT_NOTICE_PAGE_SIZE, visibleDepartmentNotices, applyDepartmentNoticeChange, deletableDepartmentNotice, requiresNoticeAcknowledgment, deleteAllDepartmentNotices } from "@/lib/departmentNotificationInbox";
+import { DEPARTMENT_NOTICE_PAGE_SIZE, historicalDepartmentNotices, historyDepartmentNoticeQuery, applyDepartmentNoticeChange, deletableDepartmentNotice, requiresNoticeAcknowledgment, deleteAllDepartmentNotices } from "@/lib/departmentNotificationInbox";
 import { toast } from "sonner";
 import { base44, clearBase44ReadCacheMatching } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -17,20 +17,22 @@ import { Card } from "@/components/ui/card";
 export default function NotificationCenter({ user, inbox }) {
   const [open, setOpen] = useState(false);
   const [historyPage,setHistoryPage]=useState(0);
+  const [recentLimit,setRecentLimit]=useState(DEPARTMENT_NOTICE_PAGE_SIZE);
   const [deleteProgress,setDeleteProgress]=useState(null);
   const queryClient = useQueryClient();
   const {visit}=useWorkspaceUnread();
-  const historyKey=['department-notification-history',inbox.userId,inbox.email,historyPage];
+  const historyKey=['department-notification-history',inbox.userId,inbox.email,historyPage,inbox.cutoff];
   const history=useQuery({
     queryKey:historyKey,
-    queryFn:()=>base44.entities.Notification.filter({recipient_email:inbox.email},'-created_date',DEPARTMENT_NOTICE_PAGE_SIZE,historyPage*DEPARTMENT_NOTICE_PAGE_SIZE),
+    queryFn:()=>base44.entities.Notification.filter(historyDepartmentNoticeQuery(inbox.email,inbox.now),'-created_date',DEPARTMENT_NOTICE_PAGE_SIZE+1,(historyPage-1)*DEPARTMENT_NOTICE_PAGE_SIZE),
     enabled:open&&historyPage>0&&!!inbox.email,
     staleTime:30000,
     retry:false,
   });
   // The bell and the "new" label always derive from the same recent inbox.
   const unreadCount=inbox.unreadCount;
-  const visible=historyPage>0?visibleDepartmentNotices(history.data,inbox.email):inbox.recent;
+  const visible=historyPage>0?historicalDepartmentNotices((history.data||[]).slice(0,DEPARTMENT_NOTICE_PAGE_SIZE),inbox.email,inbox.now):inbox.recent.slice(0,recentLimit);
+  const hasOlderPage=Array.isArray(history.data)&&history.data.length>DEPARTMENT_NOTICE_PAGE_SIZE;
   const isLoading=historyPage>0?history.isLoading:!inbox.loaded&&inbox.loading;
   const loadError=historyPage>0?history.error:inbox.error;
   const refresh=()=>historyPage>0?history.refetch():inbox.refresh();
@@ -73,7 +75,7 @@ export default function NotificationCenter({ user, inbox }) {
   const deleteNotificationMutation = useMutation({
     mutationFn: (id) => base44.entities.Notification.delete(id),
     onMutate:cancelReads,
-    onSuccess: (_result,id) => updateConfirmed([id],{deleted:true}),
+    onSuccess: (_result,id) => {updateConfirmed([id],{deleted:true});void queryClient.invalidateQueries({queryKey:['department-notification-history',inbox.userId,inbox.email]});},
     onError:onWriteError,
   });
 
@@ -119,7 +121,7 @@ export default function NotificationCenter({ user, inbox }) {
     if(window.confirm('Delete all notifications from your inbox, including older history? Future reminders and notices requiring acknowledgment will be kept.'))deleteAllMutation.mutate();
   };
 
-  const toggleOpen=next=>{setOpen(next);if(next){setHistoryPage(0);inbox.refresh();}};
+  const toggleOpen=next=>{setOpen(next);if(next){setHistoryPage(0);setRecentLimit(DEPARTMENT_NOTICE_PAGE_SIZE);inbox.refresh();}};
   const busy=markAsReadMutation.isPending||markAllAsReadMutation.isPending||deleteNotificationMutation.isPending||deleteAllMutation.isPending||acknowledgeNoticeMutation.isPending;
   const getNotificationIcon = (type) => {
     switch (type) {
@@ -147,7 +149,7 @@ export default function NotificationCenter({ user, inbox }) {
         <Button variant="ghost" size="icon" className="relative h-9 w-9 shrink-0 border border-slate-700 text-slate-200" aria-label={unreadCount?`Department notifications: ${unreadCount} new`:"Department notifications"}>
           <Bell className="w-5 h-5" />
           {unreadCount > 0 && (
-            <Badge className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 bg-red-600 text-white text-xs">
+            <Badge className="absolute -top-1 -right-1 h-5 min-w-5 w-auto flex items-center justify-center px-1 bg-red-600 text-white text-xs">
               {unreadCount}
             </Badge>
           )}
@@ -180,11 +182,11 @@ export default function NotificationCenter({ user, inbox }) {
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs">
           <div className="flex items-center gap-2">
-            <button type="button" className={historyPage===0?'font-bold text-blue-600':'text-slate-500'} onClick={()=>setHistoryPage(0)}>Recent</button>
+            <button type="button" className={historyPage===0?'font-bold text-blue-600':'text-slate-500'} onClick={()=>setHistoryPage(0)} aria-label="Recent notifications, less than seven days old">Recent (7 days)</button>
             <span className="text-slate-400">/</span>
-            <button type="button" className={historyPage>0?'font-bold text-blue-600':'text-slate-500'} onClick={()=>setHistoryPage(1)}>History</button>
+            <button type="button" className={historyPage>0?'font-bold text-blue-600':'text-slate-500'} onClick={()=>setHistoryPage(1)} aria-label="Notification history, seven days old or older">History (7+ days)</button>
           </div>
-          {historyPage>0&&<div className="flex items-center gap-2"><button type="button" disabled={historyPage<=1} className="disabled:opacity-40" onClick={()=>setHistoryPage(p=>p-1)}>Previous</button><span>Page {historyPage}</span><button type="button" disabled={(history.data||[]).length<DEPARTMENT_NOTICE_PAGE_SIZE} className="disabled:opacity-40" onClick={()=>setHistoryPage(p=>p+1)}>Next</button></div>}
+          {historyPage>0&&<div className="flex items-center gap-2"><button type="button" disabled={historyPage<=1} className="disabled:opacity-40" onClick={()=>setHistoryPage(p=>p-1)}>Previous</button><span>Page {historyPage}</span><button type="button" disabled={!hasOlderPage||history.isFetching} className="disabled:opacity-40" onClick={()=>setHistoryPage(p=>p+1)}>Next</button></div>}
         </div>
         {loadError&&<div className="flex items-center justify-between gap-2 bg-red-50 px-4 py-2 text-xs text-red-700"><span>Notifications could not refresh.</span><button type="button" className="font-bold underline" onClick={refresh}>Retry</button></div>}
         <ScrollArea className="h-96">
@@ -251,9 +253,10 @@ export default function NotificationCenter({ user, inbox }) {
           ) : (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Bell className="w-12 h-12 text-slate-300 mb-3" />
-              <p className="text-sm text-slate-500">{isLoading||(!inbox.loaded&&!loadError&&historyPage===0)?'Loading notifications…':historyPage>0?'No older notifications on this page':'No recent notifications'}</p>
+              <p className="text-sm text-slate-500">{isLoading||(!inbox.loaded&&!loadError&&historyPage===0)?'Loading notifications…':historyPage>0?'No older notifications on this page':'No notifications in the last 7 days'}</p>
             </div>
           )}
+          {historyPage===0&&inbox.recent.length>recentLimit&&<div className="p-3"><Button type="button" variant="outline" className="w-full min-h-10" onClick={()=>setRecentLimit(limit=>limit+DEPARTMENT_NOTICE_PAGE_SIZE)}>Load more · {visible.length} of {inbox.recent.length}</Button></div>}
         </ScrollArea>
       </PopoverContent>
     </Popover>

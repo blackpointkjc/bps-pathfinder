@@ -2,6 +2,13 @@
 // Older records remain accessible in the history pages; opening the bell does
 // not mark an older or a mandatory notification as read.
 export const DEPARTMENT_NOTICE_PAGE_SIZE=50;
+export const DEPARTMENT_NOTICE_RECENT_MS=7*24*60*60*1000;
+export const departmentNoticeCutoff=(now=Date.now())=>new Date(now-DEPARTMENT_NOTICE_RECENT_MS).toISOString();
+// Both tabs use complementary server predicates: exactly seven days old is
+// history, even when the user has fewer or more than 50 recent notices.
+export const recentDepartmentNoticeQuery=(email,now=Date.now())=>({recipient_email:notificationEmail(email),created_date:{$gt:departmentNoticeCutoff(now),$lte:new Date(now).toISOString()}});
+export const historyDepartmentNoticeQuery=(email,now=Date.now())=>({recipient_email:notificationEmail(email),created_date:{$lte:departmentNoticeCutoff(now)}});
+
 export const notificationEmail=value=>String(value||'').trim().toLowerCase();
 export const departmentNotificationKey=(userId,email)=>['department-notifications',String(userId||''),notificationEmail(email)];
 export function visibleDepartmentNotices(rows,email,now=Date.now()){
@@ -15,8 +22,31 @@ export function visibleDepartmentNotices(rows,email,now=Date.now()){
  });
 }
 export function recentDepartmentNotices(rows,email,now=Date.now()){
- // Use the same latest page that the Notifications panel has always shown.
- return visibleDepartmentNotices((Array.isArray(rows)?rows:[]).slice(0,DEPARTMENT_NOTICE_PAGE_SIZE),email,now);
+ const cutoff=now-DEPARTMENT_NOTICE_RECENT_MS;
+ return visibleDepartmentNotices(rows,email,now).filter(row=>{
+  const created=Date.parse(row.created_date);
+  return Number.isFinite(created)&&created>cutoff&&created<=now;
+ });
+}
+export function historicalDepartmentNotices(rows,email,now=Date.now()){
+ const cutoff=now-DEPARTMENT_NOTICE_RECENT_MS;
+ return visibleDepartmentNotices(rows,email,now).filter(row=>Number.isFinite(Date.parse(row.created_date))&&Date.parse(row.created_date)<=cutoff);
+}
+// Query all recent pages for the shared bell/list count. The UI displays
+// them in chunks, but no notice inside the seven-day window is lost at row 51.
+export async function loadRecentDepartmentNotices(entity,email,now=Date.now()){
+ const filter=recentDepartmentNoticeQuery(email,now),rows=[];
+ const seenCursors=new Set();let cursor;
+ for(;;){
+  const page=await entity.filter(filter,{sort:'-created_date',limit:200,...(cursor?{cursor}:{})});
+  if(!Array.isArray(page?.items))throw Error('Recent notification list could not be verified.');
+  rows.push(...page.items);
+  if(!page.has_more)break;
+  const next=page.next_cursor;
+  if(!next||seenCursors.has(next))throw Error('Recent notification list could not be fully loaded.');
+  seenCursors.add(next);cursor=next;
+ }
+ return recentDepartmentNotices(rows,email,now);
 }
 export const countDepartmentUnread=notices=>(notices||[]).filter(n=>n.is_read!==true).length;
 export function applyDepartmentNoticeChange(rows,ids,{deleted=false,acknowledgedAt}={}){

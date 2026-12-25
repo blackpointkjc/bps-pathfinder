@@ -1,24 +1,28 @@
-import {useCallback,useEffect,useMemo} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {base44,getBase44RequestHealth} from '@/api/base44Client';
-import {DEPARTMENT_NOTICE_PAGE_SIZE,departmentNotificationKey,notificationEmail,recentDepartmentNotices,countDepartmentUnread} from '@/lib/departmentNotificationInbox';
+import {departmentNotificationKey,notificationEmail,recentDepartmentNotices,countDepartmentUnread,loadRecentDepartmentNotices,departmentNoticeCutoff} from '@/lib/departmentNotificationInbox';
 
 // One recipient-scoped query feeds the bell, its panel and tool unread badges.
 export function useDepartmentNotificationInbox(user){
  const email=notificationEmail(user?.email),userId=user?.id;
+ const [now,setNow]=useState(()=>Date.now());
+ const nowRef=useRef(now);
+ const advanceClock=useCallback(()=>{const value=Date.now();nowRef.current=value;setNow(value);return value;},[]);
  const queryKey=useMemo(()=>departmentNotificationKey(userId,email),[userId,email]);
  const query=useQuery({
   queryKey,
-  queryFn:()=>base44.entities.Notification.filter({recipient_email:email},'-created_date',DEPARTMENT_NOTICE_PAGE_SIZE),
+  queryFn:()=>loadRecentDepartmentNotices(base44.entities.Notification,email,nowRef.current),
   enabled:false,
   staleTime:30000,
   retry:false,
  });
  const refetch=query.refetch;
  const refresh=useCallback(()=>{
+  advanceClock();
   if(!email||document.hidden||!navigator.onLine||getBase44RequestHealth().rateLimitedUntil)return;
   return refetch({cancelRefetch:false});
- },[email,refetch]);
+ },[email,refetch,advanceClock]);
  useEffect(()=>{
   if(!email)return;
   let timer;
@@ -31,11 +35,12 @@ export function useDepartmentNotificationInbox(user){
   });}catch{}
   schedule(5500);
   const interval=setInterval(refresh,90000);
+  const expiryClock=setInterval(advanceClock,60000);
   window.addEventListener('bps-unread-refresh',onRefresh);
   window.addEventListener('online',onRefresh);
   document.addEventListener('visibilitychange',onVisible);
-  return()=>{clearTimeout(timer);clearInterval(interval);if(typeof unsubscribe==='function')unsubscribe();window.removeEventListener('bps-unread-refresh',onRefresh);window.removeEventListener('online',onRefresh);document.removeEventListener('visibilitychange',onVisible);};
- },[email,userId,refresh]);
- const recent=useMemo(()=>recentDepartmentNotices(query.data,email),[query.data,query.dataUpdatedAt,email]);
- return {queryKey,recent,unreadCount:countDepartmentUnread(recent),loaded:query.data!==undefined,loading:query.isFetching,error:query.error,refresh,email,userId};
+  return()=>{clearTimeout(timer);clearInterval(interval);clearInterval(expiryClock);if(typeof unsubscribe==='function')unsubscribe();window.removeEventListener('bps-unread-refresh',onRefresh);window.removeEventListener('online',onRefresh);document.removeEventListener('visibilitychange',onVisible);};
+ },[email,userId,refresh,advanceClock]);
+ const recent=useMemo(()=>recentDepartmentNotices(query.data,email,now),[query.data,query.dataUpdatedAt,email,now]);
+ return {queryKey,recent,unreadCount:countDepartmentUnread(recent),loaded:query.data!==undefined,loading:query.isFetching,error:query.error,refresh,email,userId,now,cutoff:departmentNoticeCutoff(now)};
 }
