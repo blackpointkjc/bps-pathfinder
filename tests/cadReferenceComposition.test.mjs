@@ -157,7 +157,11 @@ test('Operations renders real property and agency totals, ranked unit status and
  assert.match(html, /Archived property alarm/);
  assert.match(html, /Property <b>2<\/b>/);
  assert.match(html, /Government Agency <b>1<\/b>/);
- assert.match(html, /Open incident REFERENCE PENDING/);
+ assert.match(html, /Select incident REFERENCE PENDING/);
  assert.match(html, /Sergeant Example/);
  assert.match(html, /Live operations map/);
+ assert.match(html, /Waiting for assignment/);
+ assert.match(html, /Incident details/);
+ assert.match(html, /Unit status/);
+ assert.doesNotMatch(html, /New incident/);
 });

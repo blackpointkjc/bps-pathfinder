@@ -1,4 +1,4 @@
-import { CENTER_CONFIG, PAGE_TO_CENTERS, DESKTOP_CENTER_PAGE, pageLabel, workspaceSections } from '@/lib/workspaceCatalog';
+import { PAGE_TO_CENTERS, DESKTOP_CENTER_PAGE, pageLabel } from '@/lib/workspaceCatalog';
 import { allowedCenters, canAccessPage, hasOperationalAccess, workspaceHome } from '@/lib/workspaceAccess';
 import WorkspaceNav from '@/components/workspace/WorkspaceNav';
 import { cadDestination, roleCallDestination } from '@/lib/cadNavigation';
@@ -223,88 +223,11 @@ function defaultPageForUser(user) {
   return workspaceHome(user);
 }
 
-function Sidebar({ collapsed, mobile, mobileSection, user, activeCenter, setActiveCenter, currentPageName, search, setSearch, unreadCounts = {}, onCloseMobile, onToggleCollapsed, onLogout }) {
-  const [showDeleteAccountDialog, setShowDeleteAccountDialog] = useState(false);
-  return (
-    <div className={`flex h-full flex-col bg-gradient-to-b from-[#071321] via-[#081522] to-[#050d17] ${mobile ? 'mobile-tool-library' : 'border-r border-[#183049] shadow-[12px_0_40px_rgba(0,0,0,.25)]'}`}>
-      <div className="border-b border-[#1b3048] bg-[#091827]/90 px-3 py-2.5 backdrop-blur-xl">
-        <div className={`flex items-center ${collapsed && !mobile ? 'justify-center' : 'gap-3'}`}>
-          {(!collapsed || mobile) && <div className="min-w-0 flex-1">
-            <div className="text-[12px] font-black tracking-[0.16em] text-white">{mobile ? (mobileSection==='reports'?'REPORTS':'PATHFINDER TOOLS') : 'BPS PATHFINDER'}</div>
-            <div className="text-[9px] tracking-[0.16em] text-[#7290ad]">{'YOUR WORKSPACE'}</div>
-          </div>}
-          {mobile && (
-            <button type="button" onClick={onCloseMobile} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#31506d] bg-[#13263a] text-white" aria-label="Close menu">
-              <X className="h-5 w-5" />
-            </button>
-          )}
-          {!mobile && onToggleCollapsed && (
-            <button
-              type="button"
-              onClick={onToggleCollapsed}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#31506d] bg-[#13263a] text-[#8cc7ff] hover:bg-[#19334e] hover:text-white"
-              title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-              aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-            >
-              {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-            </button>
-          )}
-        </div>
-
-      </div>
-      <WorkspaceNav user={user} page={currentPageName} search={search} setSearch={setSearch} unreadCounts={unreadCounts} onNavigate={onCloseMobile} reportsOnly={mobileSection==='reports'}/>
-      <div className={`border-t border-[#1b3048] bg-[#06101b]/95 backdrop-blur ${mobile ? 'mobile-tool-footer' : 'p-2.5'}`}>
-        {(!collapsed || mobile) && <div className={`${mobile ? 'mobile-account-card' : 'mb-2'} rounded-lg border border-[#25435e] bg-gradient-to-br from-[#0e2033] to-[#0a1726] px-3 py-2.5 shadow-inner`}>
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[#3d6281] bg-[#13263a] shadow-inner">
-              {user?.profile_photo_url
-                ? <img src={user.profile_photo_url} alt="User profile" className="h-full w-full object-cover" />
-                : <div className="flex h-full w-full items-center justify-center text-[#7895b2]"><UserCheck className="h-4 w-4" /></div>}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[9px] tracking-widest text-[#597491]">{roleName(user)}</div>
-              <div className="truncate text-[11px] font-bold leading-tight text-white">{user?.rank || user?.full_name || user?.email || 'AUTHORIZED USER'}</div>
-              {user?.rank && user?.last_name && <div className="truncate text-[10px] leading-tight text-[#9fb6cc]">{user.last_name}</div>}
-              <div className="secure-session mt-1 text-[9px] text-emerald-400">● SECURE SESSION</div>
-            </div>
-          </div>
-        </div>}
-        <button onClick={() => onLogout?.()} className={`mobile-session-action flex h-10 w-full items-center gap-3 rounded px-3 text-[#8399b0] hover:bg-red-950/30 hover:text-red-300 ${collapsed && !mobile ? 'justify-center px-0' : ''}`} title="Sign out" aria-label="Sign out">
-          <LogOut className="h-4 w-4" />{(!collapsed || mobile) && <span className="text-[11px] font-bold">SIGN OUT</span>}
-        </button>
-        <button type="button" onClick={() => setShowDeleteAccountDialog(true)} className={`mobile-session-action flex h-10 w-full items-center gap-3 rounded px-3 text-[#8399b0] hover:bg-red-950/30 hover:text-red-300 ${collapsed && !mobile ? 'justify-center px-0' : ''}`} title="Delete account" aria-label="Request account deletion">
-          <Trash2 className="h-4 w-4" />{(!collapsed || mobile) && <span className="text-[11px] font-bold">DELETE ACCOUNT</span>}
-        </button>
-      </div>
-
-      <AnimatePresence>{showDeleteAccountDialog && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4" onClick={() => setShowDeleteAccountDialog(false)}>
-          <motion.div initial={{ scale: 0.95, y: 12 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, y: 8 }} role="dialog" aria-modal="true" aria-labelledby="delete-account-title" className="w-full max-w-sm rounded-2xl border border-red-800/70 bg-[#0c1724] p-5 shadow-2xl" onClick={event => event.stopPropagation()}>
-            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-red-950/70 text-red-300"><Trash2 className="h-5 w-5" /></div>
-            <h2 id="delete-account-title" className="mt-4 text-lg font-black text-white">Request account deletion?</h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#a9bbcc]">This will sign you out and submit an account deletion request to Human Resources for processing.</p>
-            <div className="mt-5 flex gap-2">
-              <button type="button" onClick={() => setShowDeleteAccountDialog(false)} className="min-h-11 flex-1 rounded-lg border border-[#36516b] bg-[#122236] px-4 text-sm font-bold text-white">CANCEL</button>
-              <button type="button" onClick={() => {
-                setShowDeleteAccountDialog(false);
-                toast.success('Your account deletion request has been submitted to HR for processing.');
-                window.setTimeout(() => onLogout?.(), 650);
-              }} className="min-h-11 flex-1 rounded-lg bg-red-700 px-4 text-sm font-black text-white hover:bg-red-600">CONFIRM</button>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}</AnimatePresence>
-    </div>
-  );
-}
-
 export default function Layout({ children, currentPageName }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   useAbsenceReconciliation(user);
   useFleetScheduling(user);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [mobileSection, setMobileSection] = useState(null);
   const [isMobileViewport, setIsMobileViewport] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1279px)').matches);
   const [activeAlert, setActiveAlert] = useState(null);
   const [propertyAlert, setPropertyAlert] = useState(null);
@@ -319,7 +242,6 @@ export default function Layout({ children, currentPageName }) {
   const [serialPortRequest, setSerialPortRequest] = useState(null);
   const gpsMenuRef = useRef(null);
   const gpsPopupRef = useRef(null);
-  const [search, setSearch] = useState('');
   const [recordsSearchOpen,setRecordsSearchOpen]=useState(false);
   // The user's primary role owns the initial workspace. Do not bootstrap from a
   // stale browser-wide CAD selection left by a previous page or role.
@@ -350,7 +272,6 @@ export default function Layout({ children, currentPageName }) {
 
   const setActiveCenter = center => {
     setActiveCenterState(center);
-    setSearch('');
     localStorage.setItem('bps-active-center', center);
   };
 
@@ -453,26 +374,6 @@ export default function Layout({ children, currentPageName }) {
       }
     } catch (error) {
       toast.error(error?.message || 'Unable to change the GPS antenna lock.');
-    }
-  };
-
-  const switchCenter = center => {
-    const available = allowedCenters(user);
-    if (!available.includes(center)) return;
-
-    setActiveCenter(center);
-    setMobileSection(null);
-    setMobileOpen(false);
-
-    const remembered = centerLastPagesRef.current?.[center];
-    const rememberedCenters = remembered ? (PAGE_TO_CENTERS[remembered] || []) : [];
-    const desktopDefault = DESKTOP_CENTER_PAGE[center];
-    const target = desktopDefault || (remembered && rememberedCenters.includes(center) && canAccessPage(user, remembered)
-      ? remembered
-      : defaultPageForCenter(center));
-
-    if (target && target !== currentPageName) {
-      navigate(createPageUrl(target));
     }
   };
 
@@ -1216,6 +1117,7 @@ export default function Layout({ children, currentPageName }) {
           )}
           {hasOperationalAccess(user)&&<CadAudioToggle />}
 
+          {canAccessPage(user,'OfficerInbox')&&<Link to={createPageUrl('OfficerInbox')} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-700" aria-label="Open department messages" title="Messages"><Mail size={16}/>{Number(unreadCounts.OfficerInbox||0)>0&&<span className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-bold text-white">{Math.min(unreadCounts.OfficerInbox,99)}</span>}</Link>}
           <HeaderClock />
           <button type="button" onClick={()=>logout(true)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-700" title="Sign out" aria-label="Sign out"><LogOut size={16}/></button>
 
@@ -1255,7 +1157,7 @@ export default function Layout({ children, currentPageName }) {
       ) : (
         <Link to={createPageUrl(userHomePage)} className="pf-phone-nav-item"><FileText aria-hidden="true" /><span>Workspace</span></Link>
       )}
-      <button type="button" className="pf-phone-nav-item" onClick={openMobileToolsMenu} aria-label="Open all Pathfinder tools" ><Layers aria-hidden="true" /><span>Tools</span></button>
+      <button type="button" className="pf-phone-nav-item" onClick={openMobileToolsMenu} aria-label="Open all Pathfinder tools"><Layers aria-hidden="true" /><span>Tools</span></button>
     </nav>
     </section>
     {canAccessPage(user,'RecordsAssistant')&&<RecordsSearchDialog open={recordsSearchOpen} onOpenChange={setRecordsSearchOpen}/>}

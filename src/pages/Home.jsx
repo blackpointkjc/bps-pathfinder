@@ -8,7 +8,7 @@ import { createPageUrl } from '@/utils';
 import '@/components/workspace/operations-workspace.css';
 
 const PRIORITY=['OfficerDispatchQueue','TimeClock','Schedule','DispatchCenter','IncidentReports','SupervisorTasks','HRManageCompanyEmployees','AdminDashboard','AdminTrainingCompliance','OfficerInbox','ClientDashboard','AdminSupportStaffClock','ProfessionalStandards','AccountingPayroll'];
-const href=tool=>createPageUrl(tool.page)+(tool.query?'?'+tool.query:'');
+const href=tool=>createPageUrl(tool.targetPage||tool.page)+(tool.query?'?'+tool.query:'');
 const nameOf=user=>[user?.rank,user?.last_name].filter(Boolean).join(' ')||user?.full_name||user?.email||'Pathfinder user';
 
 export default function Home(){
@@ -21,7 +21,7 @@ export default function Home(){
  const byPage=useMemo(()=>new Map(tools.map(tool=>[tool.page,tool])),[tools]);
  const storageKey='pf-workspace-pins:'+String(user?.id||user?.email||'none');
  const [pins,setPins]=useState([]);
- useEffect(()=>{try{setPins(JSON.parse(localStorage.getItem(storageKey)||'[]'))}catch{setPins([])}},[storageKey]);
+ useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(storageKey)||'[]');setPins(Array.isArray(saved)?saved.filter(page=>typeof page==='string'):[])}catch{setPins([])}},[storageKey]);
  const pin=page=>setPins(previous=>{const next=previous.includes(page)?previous.filter(p=>p!==page):[...previous,page].slice(-8);try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{}return next});
  const quick=[...new Set([...pins,...PRIORITY])].map(p=>byPage.get(p)).filter(Boolean).slice(0,6);
  const q=search.trim();
@@ -31,7 +31,7 @@ export default function Home(){
  const choose=id=>{setSearch('');navigate({pathname:createPageUrl('Home'),search:id==='overview'?'':'?module='+id});};
  const cad=canAccessPage(user,'CADCenter');const dispatch=canAccessPage(user,'DispatchCenter');
  const ToolTile=({tool})=>{const Icon=tool.icon;return <article className="ops-tool-tile"><Link to={href(tool)}><span className="ops-tool-icon"><Icon size={19}/></span><span><strong>{tool.label}</strong>{tool.detail&&<small>{tool.detail}</small>}</span><ChevronRight className="ops-tile-arrow" size={17}/></Link><button type="button" className="ops-pin" aria-label={(pins.includes(tool.page)?'Unpin ':'Pin ')+tool.label} aria-pressed={pins.includes(tool.page)} onClick={()=>pin(tool.page)} title={pins.includes(tool.page)?'Remove from quick access':'Pin to quick access'}><Star size={16} fill={pins.includes(tool.page)?'currentColor':'none'}/></button></article>};
- return <main className="ops-workspace" aria-label="Pathfinder department workspace">
+ return <div className="ops-workspace" aria-label="Pathfinder department workspace">
   <div className="ops-workspace-inner">
    <header className="ops-welcome">
     <div className="ops-welcome-heading"><span className="ops-brand-mark"><Shield size={26}/></span><div><h1>Department workspace</h1><p>Pathfinder · Black Point Security</p></div></div>
@@ -51,5 +51,5 @@ export default function Home(){
     {results.map(module=><section key={module.id} className="ops-directory-group">{(!selected||q)&&<h3>{module.title}</h3>}<div className="ops-directory-grid">{module.tools.map(tool=><ToolTile key={tool.page} tool={tool}/>)}</div></section>)}
    </section>}
   </div>
- </main>;
+ </div>;
 }

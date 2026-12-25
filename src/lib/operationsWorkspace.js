@@ -2,11 +2,14 @@
 // Each destination is independently authorized by workspaceAccess.
 import { Activity, AlertTriangle, BookOpen, Building2, CalendarDays, Car, ClipboardCheck, ClipboardList, Clock3, FileText, GraduationCap, Landmark, MapPin, MessageSquare, Radio, Search, Settings, Shield, ShieldCheck, UserCheck, Users, Wallet, Wrench } from 'lucide-react';
 import {canAccessPage} from './workspaceAccess.js';
-const item=(page,label,icon,detail='',query='')=>({page,label,icon,detail,query});
+const item=(page,label,icon,detail='',query='',targetPage)=>({page,label,icon,detail,query,targetPage});
 const group=(id,title,description,icon,tools)=>({id,title,description,icon,tools});
 export const OPERATIONS_MODULES=[
  group('response','Incident operations','Dispatch, live assignments, incident records and alerts.',Radio,[
   item('CADCenter','CAD command console',Radio,'Live incident picture and unit board'),
+  item('CommandDashboard','Command board',Activity,'Full incident detail and active calls','section=live&tool=command','CADCenter'),
+  item('Navigation','Tactical navigation',MapPin,'Map and incident navigation','section=live&tool=map','CADCenter'),
+  item('UnitStatus','Unit board',Users,'Detailed officer status','section=live&tool=units','CADCenter'),
   item('DispatchCenter','Dispatch workstation',Radio,'Intake, assignment and incident management'),
   item('OfficerDispatchQueue','My call assignments',ClipboardList,'Respond, update and clear assigned calls'),
   item('BOLOAlerts','BOLO & alerts',AlertTriangle,'Be-on-the-lookout notices'),
@@ -21,6 +24,7 @@ export const OPERATIONS_MODULES=[
   item('QRPatrolScan','Patrol checkpoint scan',MapPin,'Record verified patrol checkpoints'),
   item('ShiftHandover','Shift handover',ClipboardCheck),
   item('VirginiaFieldLawAssistant','Virginia field law',Landmark),
+  item('VAContactSheet','Virginia contact sheet',BookOpen),
   item('VATrespassNotices','Virginia trespass notices',Shield),
   item('VACriminalComplaints','Virginia criminal complaints',FileText),
   item('Summons','Summons',FileText),
@@ -53,6 +57,14 @@ export const OPERATIONS_MODULES=[
   item('HRManageCompanyEmployees','Employee records',Users),
   item('ManageCompanyEmployees','Company directory',Users),
   item('OfficerRoster','Officer roster',Users),
+  item('AdminOfficerRoster','Managed officer roster',Users),
+  item('AdminPromotions','Promotions & rank changes',Shield),
+  item('AdminSupervisorCodes','Supervisor codes',Shield),
+  item('SupervisorOverview','Command overview',Activity),
+  item('SupervisorCommandBoard','Supervisory command board',Activity),
+  item('SupervisorShiftHandover','Supervisor handover',ClipboardCheck),
+  item('HROverview','Workforce overview',Users),
+  item('AdminAIScheduling','Scheduling assistant',CalendarDays),
   item('AdminDutyAttendance','Duty attendance',Clock3),
   item('AdminScheduling','Scheduling & coverage',CalendarDays),
   item('AdminPlannedShifts','Planned shifts',CalendarDays),
@@ -85,6 +97,7 @@ export const OPERATIONS_MODULES=[
  ]),
  group('training','Training & qualifications','Courses, certifications, policies and rank responsibilities.',GraduationCap,[
   item('OfficerTraining','My training',GraduationCap),
+  item('TrainerOverview','Training overview',GraduationCap),
   item('RankStructure','Rank structure',Shield),
   item('RankDuties','Rank duties',BookOpen),
   item('AdminTraining','Build & assign training',BookOpen),
@@ -99,6 +112,8 @@ export const OPERATIONS_MODULES=[
  ]),
  group('sites','Locations, fleet & equipment','Property coverage, assets, geofences and patrol infrastructure.',Building2,[
   item('AdminLocations','Sites & locations',MapPin),
+  item('AdminPropertyDutyRules','Site duty rules',Shield),
+  item('AdminAutoDispatchControls','Auto-dispatch configuration',Settings),
   item('AdminLocationTracker','Live location tracker',MapPin),
   item('ActiveTracker','Active unit tracker',MapPin),
   item('AdminGeofenceAlerts','Geofence alerts',AlertTriangle),
@@ -123,6 +138,7 @@ export const OPERATIONS_MODULES=[
  group('finance','Payroll & finance','Pay dates, expenses, billing and financial reporting.',Wallet,[
   item('OfficerPayrollDates','My pay dates',CalendarDays),
   item('ExpenseReports','Submit expense report',Wallet),
+  item('AccountingOverview','Financial overview',Wallet),
   item('AccountingPayroll','Payroll',Wallet),
   item('AccountingInvoices','Invoices & billing',FileText),
   item('AccountingExpenses','Expenses & approvals',Wallet),
@@ -165,7 +181,7 @@ export const OPERATIONS_MODULES=[
 export function operationsModules(user){
  const seen=new Set();
  return OPERATIONS_MODULES.map(module=>({...module,tools:module.tools.filter(tool=>{
-  if(seen.has(tool.page)||!canAccessPage(user,tool.page))return false;
+  if(seen.has(tool.page)||!canAccessPage(user,tool.page)||(tool.targetPage&&!canAccessPage(user,tool.targetPage)))return false;
   seen.add(tool.page);return true;
  })})).filter(module=>module.tools.length);
 }
