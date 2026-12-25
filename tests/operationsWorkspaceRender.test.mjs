@@ -9,6 +9,8 @@ import path from 'node:path';
 const require=createRequire(import.meta.url);
 test('full-page home renders functional cards for combined roles, and the all-tools route renders consolidated tools',async()=>{
  const result=await build({entryPoints:['src/pages/Home.jsx'],bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime','react-dom','react-router-dom'],plugins:[{name:'mock-auth',setup(builder){
+  builder.onResolve({filter:/^@\/hooks\/useMobileFieldLayout$/},()=>({path:'field-layout',namespace:'mock'}));
+  builder.onLoad({filter:/^field-layout$/,namespace:'mock'},()=>({contents:'export const useMobileFieldLayout=()=>Boolean(globalThis.__testMobileField);'}));
   builder.onResolve({filter:/^@\/lib\/AuthContext$/},()=>({path:'auth',namespace:'mock'}));
   builder.onLoad({filter:/^auth$/,namespace:'mock'},()=>({contents:'export const useAuth=()=>globalThis.__testOperationsAuth;'}));
   builder.onResolve({filter:/\.css$/},()=>({path:'css',namespace:'mock'}));
@@ -39,15 +41,17 @@ test('full-page home renders functional cards for combined roles, and the all-to
  }
  const ops={id:'favorites-user',role:'admin',additional_roles:['officer','cad_access','dispatch']};
  globalThis.localStorage={getItem:key=>key==='pf-workspace-favorites:v1:favorites-user'?JSON.stringify(['CADCenter','DispatchCenter','OfficerDispatchQueue','Navigation','UnitStatus','BOLOAlerts','DispatcherShiftReports','TimeClock']):null};
- for(const entry of ['/Home','/Home?module=all','/Home?module=response','/Home?module=records']){
+ for(const mobile of [false,true])for(const entry of ['/Home','/Home?module=all','/Home?module=response','/Home?module=records']){
+  globalThis.__testMobileField=mobile;
   const html=render(ops,entry);
   assert.equal((html.match(/href="\/CADCenter"/g)||[]).length,1,entry);
   assert.equal((html.match(/href="\/DispatchCenter"/g)||[]).length,1,entry);
   assert.doesNotMatch(html,/href="\/(OfficerDispatchQueue|Navigation|UnitStatus|BOLOAlerts|DispatcherShiftReports|AdminLocationTracker|AdminAutoDispatchControls|CallsForService)(?:[?"\/])/);
   assert.doesNotMatch(html,/CAD &amp; dispatch|Dispatch shift reports|My call assignments/);
   const section=html.slice(html.indexOf('aria-label="Favorites"'),html.indexOf('</section>',html.indexOf('aria-label="Favorites"')));
-  assert.match(section,/1 saved tools/);
+  assert.match(section,/1 saved tool<\/span>/);
  }
+ delete globalThis.__testMobileField;
  globalThis.localStorage={getItem:key=>key==='bps-unread-counts:usage@example.test:visited'?JSON.stringify({Schedule:Date.now()-1000,TimeClock:Date.now()-5000,AdminDashboard:Date.now()}):null};
  const personalized=render({id:'usage',email:'usage@example.test',role:'officer'});
  const auto=personalized.slice(personalized.indexOf('aria-label="Frequently used tools"'),personalized.indexOf('</section>',personalized.indexOf('aria-label="Frequently used tools"')));

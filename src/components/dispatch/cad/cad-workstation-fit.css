@@ -38,3 +38,5 @@
 .cad-terminal-shell,.cad-terminal-shell .cad-terminal-screen{box-sizing:border-box;min-width:0}
 
 .cad-workstation-tools .cad-extra-tools{min-width:0;max-width:115px;min-height:32px;padding:0 6px;background:#202e41;color:#dbeafe;border:1px solid #526780;border-radius:5px;font:inherit;font-size:11px}
+
+.cad-app[data-mobile-field=true] .cad-workstation-tools .cad-extra-tools{min-height:44px;font-size:14px;max-width:130px;touch-action:manipulation}
