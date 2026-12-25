@@ -510,6 +510,7 @@ function invalidateReadCacheForWrite(meta = {}) {
       addFunction('getMyScheduleData');
       addFunction('getWelcomeBriefingData');
     }
+    if (name === 'manageDepartmentInbox') {addEntity('Notification');addFunction('getWelcomeBriefingData');}
     if (name === 'manageLocations') { addEntity('Location'); addFunction('getAppDirectory'); addFunction('getNavigationLocations'); }
     if (name === 'manageHRDivisions') { addEntity('Division'); addFunction('getAppDirectory'); }
     if (['updateUser','createPortalAccount','manageClientAssignments','manageOfficerCertifications','syncCertToOfficer'].includes(name)) {

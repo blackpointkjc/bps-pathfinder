@@ -1,3 +1,4 @@
+import {departmentNoticeCutoff} from '@/lib/departmentNotificationInbox';
 import {cadDestination,roleCallDestination} from '@/lib/cadNavigation';
 import {canAccessPage,hasOperationalAccess,allowedCenters} from '@/lib/workspaceAccess';
 import {canAccessDispatchCenter} from '@/lib/dispatchPermissions';
@@ -310,7 +311,7 @@ export default function GlobalMessageBanner({ user }) {
     const showBanner = (source, record, options = {}) => {
       const allowAudio = options.allowAudio !== false && isLiveAudioEvent(record);
       if (!record?.id) return;
-      if(source.entity==='Notification'&&(record.is_dismissed===true||record.dismissed_at))return;
+      if(source.entity==='Notification'&&(record.is_dismissed===true||record.dismissed_at||Date.parse(record.created_date)<Date.parse(departmentNoticeCutoff())))return;
       if (source.sourceName && record.source_name !== source.sourceName) return;
       const senderIdentity = normalized(record.created_by_id || record.sender_user_id || record.sender_id || record.sender_email || record.created_by);
       const isOwnRecord = myIds.includes(senderIdentity);
