@@ -310,6 +310,7 @@ export default function GlobalMessageBanner({ user }) {
     const showBanner = (source, record, options = {}) => {
       const allowAudio = options.allowAudio !== false && isLiveAudioEvent(record);
       if (!record?.id) return;
+      if(source.entity==='Notification'&&(record.is_dismissed===true||record.dismissed_at))return;
       if (source.sourceName && record.source_name !== source.sourceName) return;
       const senderIdentity = normalized(record.created_by_id || record.sender_user_id || record.sender_id || record.sender_email || record.created_by);
       const isOwnRecord = myIds.includes(senderIdentity);
@@ -979,11 +980,22 @@ export default function GlobalMessageBanner({ user }) {
       console.warn('Unable to subscribe to BOLO alerts:', error?.message);
     }
 
+    const removeDismissedNotices=ids=>{
+      const keys=new Set(ids.filter(Boolean).map(id=>'Notification:'+String(id)));
+      for(const key of keys)knownIds.current.add(key);
+      setBanners(current=>current.filter(entry=>!keys.has(entry.id)));
+    };
+    const onInboxDismissed=event=>{
+      if(normalized(event.detail?.recipientEmail)===normalized(user.email)&&Array.isArray(event.detail?.ids))removeDismissedNotices(event.detail.ids);
+    };
+    window.addEventListener('bps-notification-dismissed',onInboxDismissed);
+    unsubscribers.push(()=>window.removeEventListener('bps-notification-dismissed',onInboxDismissed));
     for (const source of SOURCES) {
       if(!canAccessPage(user,source.page))continue;
       if (source.supervisorOnly && !hasSupervisorAccess(user)) continue;
       try {
         const unsubscribe = base44.entities[source.entity].subscribe(event => {
+          if(source.entity==='Notification'&&event?.type==='update'&&event.data?.is_dismissed===true&&normalized(event.data?.recipient_email)===normalized(user.email)){removeDismissedNotices([event.data.id||event.id]);return;}
           if (source.mention && event?.type === 'update' && event.data?.read) {
             setBanners(current => current.filter(entry => entry.id !== `${source.entity}:${event.data.id}`));
             return;

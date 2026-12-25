@@ -16,7 +16,7 @@ export default function TopNotificationBanner({ user }) {
     queryKey: ['myNotifications', user?.email],
     queryFn: async () => {
       try {
-        return await base44.entities.Notification.filter({ recipient_email: user?.email }, '-created_date');
+        return await base44.entities.Notification.filter({ recipient_email: user?.email, is_dismissed:{$ne:true} }, '-created_date');
       } catch (e) {
         console.error('Error fetching notifications:', e);
         return [];
@@ -33,8 +33,8 @@ export default function TopNotificationBanner({ user }) {
 
   // Find the most recent unread notification that hasn't been dismissed
   useEffect(() => {
-    if (notifications && notifications.length > 0) {
-      const unreadNotifications = notifications.filter(n => !n.is_read && !dismissedIds.includes(n.id));
+    if (Array.isArray(notifications)) {
+      const unreadNotifications = notifications.filter(n => !n.is_read && !n.is_dismissed && !n.dismissed_at && !dismissedIds.includes(n.id));
       if (unreadNotifications.length > 0) {
         setVisibleNotification(unreadNotifications[0]);
       } else {
@@ -83,7 +83,7 @@ export default function TopNotificationBanner({ user }) {
     }
   };
 
-  const unreadCount = notifications?.filter(n => !n.is_read).length || 0;
+  const unreadCount = notifications?.filter(n => !n.is_read&&!n.is_dismissed&&!n.dismissed_at).length || 0;
 
   if (!visibleNotification && unreadCount === 0) return null;
 

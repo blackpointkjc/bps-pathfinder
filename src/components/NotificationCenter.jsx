@@ -42,7 +42,7 @@ export default function NotificationCenter({ user, inbox }) {
     queryClient.cancelQueries({queryKey:['department-notification-history',inbox.userId,inbox.email]}),
   ]);
   const updateConfirmed=(ids,options={})=>{
-    if(options.deleted){inbox.rememberDismissals(ids);clearBase44ReadCacheMatching('entity:Notification:');queryClient.invalidateQueries({queryKey:['myNotifications']});}
+    if(options.deleted){inbox.rememberDismissals(ids);clearBase44ReadCacheMatching('entity:Notification:');queryClient.invalidateQueries({queryKey:['myNotifications']});window.dispatchEvent(new CustomEvent('bps-notification-dismissed',{detail:{ids,recipientEmail:inbox.email}}));}
     // Only confirmed writes change read state. The top badge and current list
     // update together, including when a single item is read, deleted or opened.
     queryClient.setQueryData(inbox.queryKey,rows=>rows?applyDepartmentNoticeChange(rows,ids,options):rows);
@@ -113,7 +113,9 @@ export default function NotificationCenter({ user, inbox }) {
       void inbox.refresh();
       const retained=result.protectedCount?' '+result.protectedCount+' requiring acknowledgment kept.':'';
       if(result.failed)toast.error(result.deleted+' deleted; '+result.failed+' could not be confirmed. Retry to clear the remainder.'+retained);
-      else toast.success(result.deleted?result.deleted+' notification'+(result.deleted===1?'':'s')+' deleted.'+retained:'No deletable notifications remain.'+retained);
+      else if(result.deleted)toast.success(result.deleted+' notification'+(result.deleted===1?'':'s')+' deleted.'+retained);
+      else if(result.protectedCount)toast.info(result.protectedCount+' notification'+(result.protectedCount===1?' requires':'s require')+' acknowledgment before deletion.');
+      else toast.info('No deletable notifications remain.');
     },
     onError:onWriteError,
     onSettled:()=>setDeleteProgress(null),
