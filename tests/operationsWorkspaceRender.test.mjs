@@ -18,7 +18,7 @@ test('full-page home renders functional cards for combined roles, and the all-to
  const mod={exports:{}};new Function('require','module','exports',result.outputFiles[0].text)(require,mod,mod.exports);
  const render=(user,entry='/Home')=>{globalThis.__testOperationsAuth={user,logout:()=>{}};return renderToStaticMarkup(React.createElement(MemoryRouter,{initialEntries:[entry]},React.createElement(mod.exports.default)))};
  const officer=render({id:'test',rank:'Officer',last_name:'Example',role:'user',additional_roles:['officer']});
- assert.match(officer,/Department workspace/);assert.match(officer,/Quick access/);assert.match(officer,/Patrol &amp; site checks/);assert.doesNotMatch(officer,/Open CAD console|Dispatch workstation|Employee records|AccountingPayroll/);
+ assert.match(officer,/<h1>Officer workspace<\/h1>/);assert.match(officer,/Quick access/);assert.match(officer,/Patrol &amp; site checks/);assert.doesNotMatch(officer,/Open CAD console|Dispatch workstation|Employee records|AccountingPayroll/);
  const combined=render({id:'test',rank:'Sergeant',role:'user',additional_roles:['officer','cad_access','dispatch','hr']});
  assert.match(combined,/Open CAD console/);assert.match(combined,/Dispatch workstation/);assert.match(combined,/Personnel &amp; organization/);assert.match(combined,/Reports &amp; records/);
  const all=render({role:'user',id:'hr',additional_roles:['hr']},'/Home?module=all');
