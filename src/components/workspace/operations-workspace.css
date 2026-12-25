@@ -54,3 +54,9 @@
 .ops-favorite-retry{margin-left:5px;color:#c5ddff;text-decoration:underline;font-weight:650;background:transparent;border:0;padding:3px}
 
 .pf-tool-unread{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#c43d4c!important;color:#fff!important;font-size:10px!important;font-weight:800;line-height:1;vertical-align:middle;white-space:nowrap}
+/* Personal usage recommendations are visually distinct from pinned tools. */
+.ops-frequent-tools{margin-top:14px;padding-top:12px;border-top:1px solid #354a62;min-width:0}
+.ops-frequent-tools .ops-section-title h3{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;margin:0;color:#e2edfa}
+.ops-frequent-tools .ops-section-title h3 svg{color:#9cbce0}
+.ops-frequent-tools .ops-tool-tile{background:#15263a;border-color:#3a526d}
+.ops-frequent-tools .ops-tool-tile:hover{background:#203750;border-color:#749ac0}

@@ -1,3 +1,4 @@
+import {recordToolVisit,usageStorage} from '@/lib/workspaceToolUsage';
 import {useMobileFieldLayout} from '@/hooks/useMobileFieldLayout';
 import {fieldNavigation,mobileFieldZoom} from '@/lib/mobileFieldLayout';
 import {useCadFitScale} from '@/hooks/useCadFitScale';
@@ -460,6 +461,7 @@ export default function Layout({ children, currentPageName }) {
   // Visiting a destination clears its marker without acknowledging unrelated
   // messages or mandatory notifications.
   const visitTool=page=>{
+    if(page&&canAccessPage(user,page))recordToolVisit(usageStorage(),user,page);
     if(!page||['OutlookMail','OfficerInbox','OfficerChat','TeamChat','SupervisorChat','Announcements'].includes(page))return;
     noticeVisitsRef.current={...noticeVisitsRef.current,[page]:Date.now()};
     try{localStorage.setItem(unreadStorageKey+':visited',JSON.stringify(noticeVisitsRef.current));}catch{}
