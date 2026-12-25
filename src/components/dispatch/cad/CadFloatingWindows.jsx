@@ -13,6 +13,8 @@ function CadWindow({entry,active,onRaise,onClose,onMinimize,onMaximize,children}
  const [size,setSize]=useState(()=>viewport());
  const [bounds,setBounds]=useState(()=>{const v=viewport();return initialCadWindow(id,v.width,v.height)});
  const gesture=useRef(null);
+ const titleRef=useRef(null);
+ useEffect(()=>{if(!minimized&&active)titleRef.current?.focus({preventScroll:true})},[minimized]);
  useEffect(()=>{
   const resize=()=>{const v=viewport();setSize(v);setBounds(b=>clampCadWindow(b,v.width,v.height))};
   window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);
@@ -33,7 +35,7 @@ function CadWindow({entry,active,onRaise,onClose,onMinimize,onMaximize,children}
  const pointer={onPointerMove:move,onPointerUp:end,onPointerCancel:end,onLostPointerCapture:end};
  return <section role="dialog" aria-label={title} aria-modal={false} data-cad-window={id} data-focused={active} data-full={full} hidden={minimized} onPointerDown={onRaise} onFocusCapture={onRaise}
    className="pf-window" style={{...(full?{left:0,top:0,width:size.width,height:size.height}:bounds),zIndex:1600+order}}>
-   <header className="pf-window-titlebar" onPointerDown={e=>begin(e,'move')} {...pointer} onDoubleClick={e=>{if(!compact&&!e.target.closest('button'))onMaximize()}}>
+   <header ref={titleRef} tabIndex={-1} className="pf-window-titlebar" onPointerDown={e=>begin(e,'move')} {...pointer} onDoubleClick={e=>{if(!compact&&!e.target.closest('button'))onMaximize()}}>
      <div className="pf-window-title"><Icon size={18}/><strong>{title}</strong>{!full&&<Grip size={15} className="pf-window-grip"/>}</div>
      <div className="pf-window-controls">
        <button type="button" title="Minimize window" aria-label={'Minimize '+title} onClick={onMinimize}><Minus size={18}/></button>
@@ -52,8 +54,8 @@ export default function CadFloatingWindows({windows,active,onRaise,onClose,onMin
     onRaise={()=>onRaise(entry.id)} onClose={()=>onClose(entry.id)} onMinimize={()=>onMinimize(entry.id)} onMaximize={()=>onMaximize(entry.id)}>
     {renderWindow(entry,active===entry.id&&!entry.minimized)}
   </CadWindow>)}
-  {windows.some(entry=>entry.minimized)&&<nav className="pf-window-dock" aria-label="Minimized CAD windows">
-    {windows.filter(entry=>entry.minimized).map(entry=>{const Icon=icons[entry.id];return <button key={entry.id} type="button" onClick={()=>onRaise(entry.id)}><Icon size={16}/>{labels[entry.id]} <Maximize2 size={14}/></button>})}
+  {(windows.length>1||windows.some(entry=>entry.minimized))&&<nav className="pf-window-dock" aria-label="Switch CAD windows">
+    {windows.map(entry=>{const Icon=icons[entry.id];return <button key={entry.id} type="button" aria-pressed={active===entry.id&&!entry.minimized} onClick={()=>onRaise(entry.id)}><Icon size={16}/>{labels[entry.id]} {entry.minimized&&<Maximize2 size={14}/>}</button>})}
   </nav>}
  </>,document.body);
 }

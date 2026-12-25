@@ -15,3 +15,5 @@
 .pf-window-dock{position:fixed;bottom:10px;right:10px;z-index:1000000;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100vw - 20px);padding:5px;background:#15243a;border:1px solid #587595;border-radius:7px;box-shadow:0 6px 25px #0009}.pf-window-dock button{height:36px;font-size:12px}
 .pf-window button:focus-visible,.pf-window-dock button:focus-visible{outline:2px solid #c4ddff;outline-offset:-2px}
 .pf-window .pf-dispatch-map-overlay{padding:5px!important}.pf-window .pf-dispatch-map-overlay>[role=dialog]{max-width:none!important;width:100%!important;height:100%!important;min-height:0!important}
+
+.pf-window-dock button[aria-pressed=true]{background:#b5d1f7;color:#142d49;border-color:#b5d1f7;font-weight:650}
