@@ -3,11 +3,22 @@
 // not mark an older or a mandatory notification as read.
 export const DEPARTMENT_NOTICE_PAGE_SIZE=50;
 export const DEPARTMENT_NOTICE_RECENT_MS=7*24*60*60*1000;
-export const departmentNoticeCutoff=(now=Date.now())=>new Date(now-DEPARTMENT_NOTICE_RECENT_MS).toISOString();
-// Both tabs use complementary server predicates: exactly seven days old is
-// history, even when the user has fewer or more than 50 recent notices.
-export const recentDepartmentNoticeQuery=(email,now=Date.now())=>({recipient_email:notificationEmail(email),is_dismissed:{$ne:true},created_date:{$gt:departmentNoticeCutoff(now),$lte:new Date(now).toISOString()}});
-export const historyDepartmentNoticeQuery=(email,now=Date.now())=>({recipient_email:notificationEmail(email),is_dismissed:{$ne:true},created_date:{$lte:departmentNoticeCutoff(now)}});
+export const DEPARTMENT_NOTICE_TIMEZONE='America/New_York';
+const easternClock=new Intl.DateTimeFormat('en-US',{timeZone:DEPARTMENT_NOTICE_TIMEZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+const easternParts=ms=>Object.fromEntries(easternClock.formatToParts(ms).filter(p=>p.type!=='literal').map(p=>[p.type,Number(p.value)]));
+// Today and the previous six Eastern calendar days constitute Recent.
+// Convert the first day's local midnight to UTC, including DST transitions.
+export function departmentNoticeCutoff(now=Date.now()){
+ const p=easternParts(now),midnight=Date.UTC(p.year,p.month-1,p.day-6);
+ let instant=midnight;
+ for(let i=0;i<3;i++){
+  const local=easternParts(instant),represented=Date.UTC(local.year,local.month-1,local.day,local.hour,local.minute,local.second);
+  instant+=midnight-represented;
+ }
+ return new Date(instant).toISOString();
+}
+export const recentDepartmentNoticeQuery=(email,now=Date.now())=>({recipient_email:notificationEmail(email),is_dismissed:{$ne:true},created_date:{$gte:departmentNoticeCutoff(now),$lte:new Date(now).toISOString()}});
+export const historyDepartmentNoticeQuery=(email,now=Date.now())=>({recipient_email:notificationEmail(email),is_dismissed:{$ne:true},created_date:{$lt:departmentNoticeCutoff(now)}});
 
 export const notificationEmail=value=>String(value||'').trim().toLowerCase();
 export const departmentNotificationKey=(userId,email)=>['department-notifications',String(userId||''),notificationEmail(email)];
@@ -22,15 +33,15 @@ export function visibleDepartmentNotices(rows,email,now=Date.now()){
  });
 }
 export function recentDepartmentNotices(rows,email,now=Date.now()){
- const cutoff=now-DEPARTMENT_NOTICE_RECENT_MS;
+ const cutoff=Date.parse(departmentNoticeCutoff(now));
  return visibleDepartmentNotices(rows,email,now).filter(row=>{
   const created=Date.parse(row.created_date);
-  return Number.isFinite(created)&&created>cutoff&&created<=now;
+  return Number.isFinite(created)&&created>=cutoff&&created<=now;
  });
 }
 export function historicalDepartmentNotices(rows,email,now=Date.now()){
- const cutoff=now-DEPARTMENT_NOTICE_RECENT_MS;
- return visibleDepartmentNotices(rows,email,now).filter(row=>Number.isFinite(Date.parse(row.created_date))&&Date.parse(row.created_date)<=cutoff);
+ const cutoff=Date.parse(departmentNoticeCutoff(now));
+ return visibleDepartmentNotices(rows,email,now).filter(row=>Number.isFinite(Date.parse(row.created_date))&&Date.parse(row.created_date)<cutoff);
 }
 // Query all recent pages for the shared bell/list count. The UI displays
 // them in chunks, but no notice inside the seven-day window is lost at row 51.
@@ -147,4 +158,25 @@ export async function deleteAllDepartmentNotices(entity,email,{now=Date.now(),on
  const unique=[...new Set(confirmed)];
  onProgress({completed:unique.length,total:candidates.length});
  return {deleted:unique.length,failed:candidates.length-unique.length,confirmed:unique,protectedCount,total:candidates.length};
+}
+
+// A batch endpoint avoids scanning a potentially enormous history through
+// the foreground browser read queue. Only verified IDs leave the list.
+export async function dismissDepartmentInbox(invoke,{noticeId,onBatch=()=>{},maxBatches=8,timeout=45000,clock=Date.now}={}){
+ const confirmed=new Set();const start=clock();
+ let snapshot,remaining=false,protectedCount=0;
+ for(let i=0;i<maxBatches;i++){
+  if(i>0&&clock()-start>=timeout){remaining=true;break;}
+  const response=await invoke({action:noticeId?'dismiss_one':'dismiss_batch',...(noticeId?{notification_id:String(noticeId)}:{}),...(snapshot?{snapshot}: {})});
+  const data=response?.data||response;
+  if(data?.success!==true||!Array.isArray(data.confirmed))throw Error(data?.error||'Notification deletion could not be confirmed.');
+  snapshot=data.snapshot||snapshot;
+  const fresh=data.confirmed.map(String).filter(id=>!confirmed.has(id));
+  fresh.forEach(id=>confirmed.add(id));
+  if(fresh.length)onBatch(fresh,confirmed.size);
+  protectedCount=Number(data.protectedCount)||0;
+  remaining=data.hasMore===true||data.failed===true;
+  if(noticeId||!remaining||data.failed===true||!fresh.length)break;
+ }
+ return {confirmed:[...confirmed],deleted:confirmed.size,remaining,protectedCount};
 }
