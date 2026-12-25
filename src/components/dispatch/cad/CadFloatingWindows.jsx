@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Map, RadioTower, Minus, Maximize2, Minimize2, X, Grip } from 'lucide-react';
+import {useMobileFieldLayout} from '@/hooks/useMobileFieldLayout';
 import { clampCadWindow, initialCadWindow } from '@/lib/cadWindowModel';
 import './cad-floating-windows.css';
 
@@ -19,7 +20,8 @@ function CadWindow({entry,active,onRaise,onClose,onMinimize,onMaximize,children}
   const resize=()=>{const v=viewport();setSize(v);setBounds(b=>clampCadWindow(b,v.width,v.height))};
   window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);
  },[]);
- const compact=size.width<760||size.height<430;
+ const mobileField=useMobileFieldLayout();
+ const compact=mobileField||size.width<760||size.height<430;
  const full=maximized||compact;
  function begin(e,mode){
   if(full||e.button!==0||e.target.closest('button'))return;

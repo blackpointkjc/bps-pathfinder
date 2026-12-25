@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import {useMobileFieldLayout} from '@/hooks/useMobileFieldLayout';
 import { Activity, AlertTriangle, ArrowRight, ArrowUpRight, Clock, Crosshair, FileText, List, Map as MapIcon, MapPin, Phone, Plus, RadioTower, RefreshCw, Search, Shield, Users, X } from 'lucide-react';
 import { cadAgeLabel, cadAgeMinutes, cadAnchor, cadPriority, cadReferenceValue } from '@/lib/cadOperationalStatus';
 import { assignedCadUnitIds, isOpenIncident } from '@/lib/cadWorkspaceModel';
@@ -17,6 +18,9 @@ export default function CadOperations({ calls=[], units=[], propertyIds=new Set(
  const [query,setQuery]=useState('');
  const [unitSearch,setUnitSearch]=useState('');
  const [panel,setPanel]=useState('calls');
+ const mobileField=useMobileFieldLayout();
+ const panelTabs=useRef(null);const previousPanel=useRef(panel);
+ useEffect(()=>{if(previousPanel.current!==panel&&mobileField)panelTabs.current?.scrollIntoView({block:'start',behavior:'instant'});previousPanel.current=panel;},[panel,mobileField]);
  const [selectedId,setSelectedId]=useState(null);
  const [mapOpen,setMapOpen]=useState(false);
  const [now,setNow]=useState(()=>Date.now());
@@ -48,7 +52,7 @@ export default function CadOperations({ calls=[], units=[], propertyIds=new Set(
     <button type="button" onClick={()=>{setUnitSearch('Available');setMapOpen(false);setPanel('units')}} data-tone="green"><Shield size={19}/><span><small>Available units</small><b>{knownRoster?deck.unitSummary.ready:'—'}</b></span></button>
     <button type="button" onClick={()=>{setUnitSearch('');setMapOpen(false);setPanel('units')}} data-tone="blue"><Users size={19}/><span><small>Signed-in units</small><b>{knownRoster?deck.roster.length:'—'}</b></span></button>
   </div>
-  <div className="pf-deck-panel-tabs" role="group" aria-label="Operations panels">
+  <div ref={panelTabs} className="pf-deck-panel-tabs" role="group" aria-label="Operations panels">
     {[['calls','Incidents',List],['map','Map',MapIcon],['incident','Details',FileText],['units','Units',Users]].map(([id,label,Icon])=><button key={id} type="button" aria-pressed={panel===id} onClick={()=>{if(id==='map')showTactical();else{setMapOpen(false);setPanel(id)}}}><Icon size={15}/>{label}</button>)}
   </div>
   <div className="pf-deck-deck-grid">

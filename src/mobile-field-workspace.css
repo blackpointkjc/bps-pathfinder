@@ -1,0 +1,207 @@
+/* Phone/tablet presentation only. Desktop's header layout and zoom remain
+   exactly as before; the utility wrappers do not generate boxes there. */
+.pf-field-extra-controls,.pf-desktop-clock{display:contents}
+
+.cad-app[data-mobile-field=true]{
+ --field-body:16px;--field-label:14px;--field-border:#354b64;--field-panel:#152438;
+ font-family:system-ui,sans-serif;
+}
+html[data-pf-text=large] .cad-app[data-mobile-field=true]{--field-body:18px;--field-label:16px}
+html[data-pf-text=extra-large] .cad-app[data-mobile-field=true]{--field-body:20px;--field-label:18px}
+.cad-app[data-mobile-field=true]>section{width:100%;min-width:0;padding:0!important}
+.cad-app[data-mobile-field=true] .pathfinder-header{display:flex!important;align-items:center;justify-content:space-between;flex-wrap:nowrap!important;gap:7px;min-height:60px!important;padding:calc(7px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 7px max(10px,env(safe-area-inset-left))!important;overflow:visible!important}
+.cad-app[data-mobile-field=true] .pathfinder-header>.pf-desktop-header-left,
+.cad-app[data-mobile-field=true] .pathfinder-header .pf-desktop-clock,
+.cad-app[data-mobile-field=true] .pathfinder-header .pf-desktop-logout{display:none!important}
+.cad-app[data-mobile-field=true] .pathfinder-header>.pf-mobile-title{display:flex!important;align-items:center;gap:6px;flex:1 1 0!important;min-width:0;overflow:hidden!important;flex-wrap:nowrap!important}
+.pf-mobile-title>div{min-width:0;flex:1}.pf-mobile-title small{display:block;color:#9ab6cb;font-size:10px;font-weight:750;letter-spacing:.12em;line-height:1.3}.pf-mobile-title strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;line-height:1.4;color:#f4f8ff;font-weight:750}
+.cad-app[data-mobile-field=true] .pathfinder-header .pf-header-right{display:flex!important;align-items:center;justify-content:flex-end!important;flex:0 0 auto!important;min-width:0;gap:5px;flex-wrap:nowrap!important;overflow:visible!important}
+.cad-app[data-mobile-field=true] .pathfinder-header :is(.pf-mobile-title>button,.pf-header-right>button,.pf-header-right>a){display:inline-flex!important;align-items:center;justify-content:center;width:44px!important;height:44px!important;min-height:44px!important;flex:0 0 44px;padding:0!important;border:1px solid #3e5874;border-radius:9px;background:#14263b;color:#e5effc}
+.cad-app[data-mobile-field=true] .pathfinder-header .pf-mobile-title>button{width:36px!important;flex-basis:36px}
+.cad-app[data-mobile-field=true] .pf-field-control-toggle[aria-expanded=true]{background:#b4d6ff;color:#102742}
+.cad-app[data-mobile-field=true] .pf-field-extra-controls{display:none!important;position:absolute;top:100%;right:0;left:0;max-height:calc(100dvh - 75px);overflow-y:auto;padding:14px;background:#0e1d2f;border:1px solid #45617e;border-radius:0 0 14px 14px;box-shadow:0 12px 28px #000a;z-index:600;flex-wrap:wrap;gap:9px;white-space:normal}
+.cad-app[data-mobile-field=true] .pathfinder-header[data-field-controls-open=true] .pf-field-extra-controls{display:flex!important}
+.pf-field-control-heading{display:flex;align-items:center;justify-content:space-between;flex:1 1 100%;font-size:17px;color:#e7f1fd;padding-bottom:7px;border-bottom:1px solid #3f5870}
+.cad-app[data-mobile-field=true] .pf-field-extra-controls :is(button,a){min-height:44px!important;font-size:14px!important;letter-spacing:normal!important;white-space:normal}
+.cad-app[data-mobile-field=true] .pf-field-extra-controls .pf-display-trigger{width:48px}
+.cad-app[data-mobile-field=true] .pf-field-extra-controls>div:not(.pf-field-control-heading)>div.inline-flex{height:44px!important}
+.pf-field-control-button{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;border:1px solid #405b76;border-radius:8px;background:#172a40;color:#e6f0fc}
+.cad-app[data-mobile-field=true] .pf-field-nav{display:flex!important;align-items:stretch;justify-content:space-around;gap:4px;flex:none;z-index:350;min-width:0;width:100%;padding:5px max(7px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left));background:#0a1929;border-top:1px solid #3a536e}
+.cad-app[data-mobile-field=true] .pf-field-nav .pf-phone-nav-item{position:relative;display:flex!important;flex:1 1 0;min-width:0;min-height:54px;padding:4px 1px;gap:4px;font-size:12px;color:#b5c8df;line-height:1.15;border-radius:9px;white-space:normal;text-align:center}
+.cad-app[data-mobile-field=true] .pf-field-nav .pf-phone-nav-item[aria-current=page]{background:#294d72;color:#fff}
+.cad-app[data-mobile-field=true] .pf-field-nav .pf-tool-unread{position:absolute;top:3px;right:7px}
+.cad-app[data-mobile-field=true] main[data-page].mobile-field-content{zoom:1!important;width:auto!important;max-width:100%!important;min-width:0!important;min-height:0!important;overflow-x:hidden!important;overflow-y:auto!important;scrollbar-gutter:auto!important;padding:0 max(0px,env(safe-area-inset-right)) 0 max(0px,env(safe-area-inset-left))!important;font-size:var(--field-body);line-height:1.5;touch-action:auto;overscroll-behavior:contain}
+.cad-app[data-mobile-field=true] main[data-page]>:is(div,section){min-width:0!important;max-width:100%!important;box-sizing:border-box}
+.cad-app[data-mobile-field=true] main[data-page] :is(.grid,.flex){min-width:0}
+.cad-app[data-mobile-field=true] main[data-page] :is(.grid,.flex)>:not(svg):not(.leaflet-pane):not(.maplibregl-canvas-container){min-width:0}
+.cad-app[data-mobile-field=true] main[data-page] :is(.text-xs,.text-\[9px\],.text-\[10px\],.text-\[11px\],.text-\[12px\],.text-\[13px\]):not(.leaflet-container *):not(.maplibregl-map *):not(.recharts-wrapper *){font-size:var(--field-label)!important;line-height:1.4!important}
+.cad-app[data-mobile-field=true] main[data-page] :is(.text-sm,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select):not(.leaflet-container *):not(.maplibregl-map *):not(.recharts-wrapper *){font-size:var(--field-body)!important;line-height:1.4!important}
+.cad-app[data-mobile-field=true] main[data-page] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea):not(.leaflet-container *):not(.maplibregl-map *){min-height:44px;max-width:100%;box-sizing:border-box}
+.cad-app[data-mobile-field=true] main[data-page] :is(.overflow-x-auto,.bps-table-scroll){max-width:100%;min-width:0;overflow-x:auto!important;touch-action:pan-x pan-y}
+.cad-app[data-mobile-field=true] main[data-page] :is(h1,h2,h3,p,label,td,th){overflow-wrap:anywhere}
+.cad-app[data-mobile-field=true] main[data-page] [role=tablist]{height:auto;min-height:44px;flex-wrap:wrap;max-width:100%}
+.cad-app[data-mobile-field=true] main[data-page] [role=tab]{min-height:44px;white-space:normal}
+.cad-app[data-mobile-field=true] .bps-operations-ticker{height:32px!important;flex:none}
+.cad-app[data-mobile-field=true] .bps-operations-ticker>div:first-child{font-size:10px!important;padding-inline:8px}
+
+/* Officer home: direct operational actions even when favorites exist. */
+.cad-app[data-mobile-field=true] .ops-workspace{padding:14px!important;background:#0b1727}
+.cad-app[data-mobile-field=true] .ops-workspace-inner{gap:18px;padding:0!important}
+.cad-app[data-mobile-field=true] .ops-welcome{gap:10px}
+.cad-app[data-mobile-field=true] .ops-welcome-heading h1{font-size:25px;line-height:1.2}
+.cad-app[data-mobile-field=true] .ops-account{width:auto;flex:1 1 240px}
+.cad-app[data-mobile-field=true] .ops-account>div:nth-child(2){flex:1;min-width:0}
+.cad-app[data-mobile-field=true] .ops-account button{width:44px;height:44px;flex:none}
+.cad-app[data-mobile-field=true] .ops-searchbar{flex-wrap:wrap;gap:8px}
+.cad-app[data-mobile-field=true] .ops-searchbar label{min-width:0;flex:1 1 200px;padding-inline:10px}
+.cad-app[data-mobile-field=true] .ops-all-button{min-height:50px;flex:none}
+.cad-app[data-mobile-field=true] .ops-field-actions h2{font-size:20px;font-weight:750;margin:0 0 10px}
+.cad-app[data-mobile-field=true] .ops-field-actions>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:9px}
+.cad-app[data-mobile-field=true] .ops-field-actions a{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;position:relative;gap:9px;border:1px solid #42617d;border-radius:12px;background:#19344e;min-height:94px;padding:13px;color:#f1f7ff;min-width:0;line-height:1.3}
+.cad-app[data-mobile-field=true] .ops-field-actions a:first-child{background:#244968;border-color:#7ba7d7}
+.cad-app[data-mobile-field=true] .ops-field-actions a>svg{color:#b9d9ff}
+.cad-app[data-mobile-field=true] .ops-field-actions strong{font-size:var(--field-body);font-weight:650}
+.cad-app[data-mobile-field=true] .ops-field-actions .pf-tool-unread{position:absolute;top:9px;right:9px}
+.cad-app[data-mobile-field=true] .ops-section-title{gap:7px;margin-bottom:9px}
+.cad-app[data-mobile-field=true] .ops-section-title>span,.cad-app[data-mobile-field=true] .ops-tool-tile small,.cad-app[data-mobile-field=true] .ops-module p{font-size:var(--field-label);line-height:1.4}
+.cad-app[data-mobile-field=true] .ops-tool-tile strong,.cad-app[data-mobile-field=true] .ops-module-shortcuts a{font-size:var(--field-body)}
+.cad-app[data-mobile-field=true] .ops-tool-tile{min-height:76px}
+.cad-app[data-mobile-field=true] .ops-pin{min-height:48px;min-width:48px;margin-right:3px}
+.cad-app[data-mobile-field=true] .ops-module-more,.cad-app[data-mobile-field=true] .ops-directory-tabs button{min-height:44px;font-size:var(--field-label)}
+.cad-app[data-mobile-field=true] .ops-command-actions a{min-height:48px;font-size:var(--field-label);white-space:normal}
+.cad-app[data-mobile-field=true] .ops-module-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+
+/* Assignment view. The tabs switch the actual live sections without discarding
+   draft notes, disposition, or the assigned call. No tiny side rail. */
+.cad-app[data-mobile-field=true] .tac-mdt[data-field-tab]{min-height:0!important;height:auto!important;max-width:100%;padding:10px!important;gap:10px;overflow:visible!important}
+.cad-app[data-mobile-field=true] .tac-mdt[data-field-tab] .tac-header{flex-wrap:wrap;gap:10px;padding:9px;align-items:center}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-header-actions{flex-wrap:wrap;min-width:0;max-width:100%;gap:8px}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-header-actions button{min-height:44px;font-size:14px}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-mdt-current{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:15px!important;border-radius:9px}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-mdt-current h2{font-size:clamp(22px,3vw,30px)!important;line-height:1.25;margin:6px 0}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-mdt-current small,.cad-app[data-mobile-field=true] .tac-mdt-reference>span{font-size:var(--field-label);line-height:1.4}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-mdt-reference{flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;text-align:left;gap:8px}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-mdt-actionbar{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px;padding:0}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-mdt-actionbar button{min-height:72px!important;padding:9px 4px;border-radius:9px;font-size:var(--field-label);white-space:normal}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-mdt-welfare button{min-height:48px;flex:1 1 125px}
+.cad-app[data-mobile-field=true] .pf-assignment-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;flex:none}
+.cad-app[data-mobile-field=true] .pf-assignment-tabs button{min-height:47px;padding:7px;border:1px solid #415c7a;border-radius:7px;background:#1c3047;color:#dce9fa;font-size:var(--field-label);font-weight:650}
+.cad-app[data-mobile-field=true] .pf-assignment-tabs button[aria-pressed=true]{background:#b9d7ff;color:#132a45;border-color:#b9d7ff}
+.cad-app[data-mobile-field=true] .tac-mdt[data-field-tab] .cad-mdt-body{display:flex;flex-direction:column;flex:none!important;min-height:0;overflow:visible!important;gap:10px}
+.cad-app[data-mobile-field=true] .tac-mdt[data-field-tab] :is(.tac-mdt-grid,.tac-mdt-main,.tac-mdt-side){display:contents!important}
+.cad-app[data-mobile-field=true] .tac-mdt[data-field-tab] [data-field-section]{display:none!important}
+.cad-app[data-mobile-field=true] .tac-mdt[data-field-tab=call] [data-field-section=call],
+.cad-app[data-mobile-field=true] .tac-mdt[data-field-tab=activity] [data-field-section=activity],
+.cad-app[data-mobile-field=true] .tac-mdt[data-field-tab=queue] [data-field-section=queue],
+.cad-app[data-mobile-field=true] .tac-mdt[data-field-tab=reports] [data-field-section=reports]{display:flex!important;border-radius:10px}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-mdt-facts{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.cad-app[data-mobile-field=true] .tac-mdt :is(.tac-mdt-facts dd,.tac-mdt-narrative p,.tac-mdt-log article p,.tac-clearance-body p){font-size:var(--field-body);line-height:1.5}
+.cad-app[data-mobile-field=true] .tac-mdt :is(.tac-mdt-facts dt,.tac-mdt-narrative small,.tac-mdt-log article>div,.tac-log-status){font-size:var(--field-label);line-height:1.4}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-panel-bar{font-size:var(--field-label);padding:10px;min-height:44px;flex-wrap:wrap}
+.cad-app[data-mobile-field=true] .tac-mdt :is(.tac-mdt-report-buttons button,.tac-clearance button,.tac-mdt-compose button,.tac-panel-bar button){min-height:48px;font-size:var(--field-label)}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-mdt-compose{flex-direction:column}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-mdt-queue-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:5px}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-mdt-queue-list button{min-height:92px;padding:12px;gap:5px;font-size:var(--field-body)}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-mdt-queue-list button :is(span,small){font-size:var(--field-label)}
+.cad-app[data-mobile-field=true] .tac-mdt .tac-mdt-idle{padding:35px 14px;text-align:center;border-radius:10px}
+.cad-app[data-mobile-field=true] .cad-terminal-screen>.tac-mdt[data-field-tab]{flex:1 0 auto!important;min-height:0!important}
+
+/* CAD: one operational pane at a time, with a real-sized map and incident
+   cards. Workstation switches and duty controls are accessible on one axis. */
+.cad-app[data-mobile-field=true] .cad-secondary-header-slot{flex:none;max-width:100%;min-width:0}
+.cad-app[data-mobile-field=true] .pf-cad-console-controls.cad-workstation-toolbar{gap:5px;padding:5px!important}
+.cad-app[data-mobile-field=true] .pf-cad-console-controls .cad-shell-identity{display:none!important}
+.cad-app[data-mobile-field=true] .pf-cad-console-controls .cad-terminal-nav{flex:1 1 100%!important;overflow-x:auto!important;overflow-y:hidden!important;flex-wrap:nowrap!important;max-width:100%;max-height:none!important;scrollbar-width:thin;min-height:49px;touch-action:pan-x}
+.cad-app[data-mobile-field=true] .pf-cad-console-controls .cad-terminal-nav button{flex:0 0 auto!important;min-height:44px!important;font-size:13px!important;white-space:nowrap!important;padding:6px 10px!important}
+.cad-app[data-mobile-field=true] .pf-cad-console-controls .cad-control-tab-label{display:inline!important}.cad-app[data-mobile-field=true] .pf-cad-console-controls .cad-control-tab-short{display:none!important}
+.cad-app[data-mobile-field=true] .pf-cad-console-controls .cad-workstation-tools{flex:0 0 auto!important}
+.cad-app[data-mobile-field=true] .pf-cad-console-controls .cad-workstation-tools button{min-height:44px!important}
+.cad-app[data-mobile-field=true] .pf-cad-console-controls .cad-shared-duty{display:flex!important;flex:1 1 100%!important;flex-wrap:nowrap!important;overflow-x:auto!important;gap:5px;padding:4px 0!important;scrollbar-width:thin;touch-action:pan-x}
+.cad-app[data-mobile-field=true] .cad-shared-duty .cad-duty-options{display:flex!important;flex:0 0 auto;flex-wrap:nowrap!important;gap:4px}
+.cad-app[data-mobile-field=true] .cad-shared-duty :is(button,a){min-height:44px!important;flex:none;white-space:nowrap!important;font-size:13px!important}
+.cad-app[data-mobile-field=true] .cad-terminal-shell.cad-shell-overview{height:auto!important;min-height:100%!important;max-height:none!important;max-width:100%!important;width:100%!important;overflow:visible!important}
+.cad-app[data-mobile-field=true] .cad-terminal-shell.cad-shell-overview>.cad-screen-overview{flex:1 0 auto!important;height:auto!important;overflow:visible!important}
+.cad-app[data-mobile-field=true] .pf-deck-deck{padding:10px;gap:10px;min-height:0!important;overflow:visible!important}
+.cad-app[data-mobile-field=true] .pf-deck-deck-title h1{font-size:21px}.cad-app[data-mobile-field=true] .pf-deck-deck-title span{font-size:var(--field-label)}
+.cad-app[data-mobile-field=true] .pf-deck-deck-heading{gap:10px;align-items:flex-start;flex-wrap:wrap}
+.cad-app[data-mobile-field=true] .pf-deck-deck-actions button{min-height:44px;font-size:var(--field-label)}
+.cad-app[data-mobile-field=true] .pf-deck-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,105px),1fr))!important;gap:6px}
+.cad-app[data-mobile-field=true] .pf-deck-metrics button{min-height:78px;display:flex;align-items:flex-start;flex-direction:column;gap:3px;text-align:left;padding:9px}
+.cad-app[data-mobile-field=true] .pf-deck-metrics button>svg{display:none}
+.cad-app[data-mobile-field=true] .pf-deck-metrics small{font-size:12px;line-height:1.25}
+.cad-app[data-mobile-field=true] .pf-deck-metrics b{font-size:24px}
+.cad-app[data-mobile-field=true] .pf-deck-panel-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.cad-app[data-mobile-field=true] .pf-deck-panel-tabs button{flex-direction:column;min-height:54px;padding:5px 2px;font-size:13px;white-space:normal}
+.cad-app[data-mobile-field=true] .pf-deck-deck-grid{display:flex!important;flex-direction:column;flex:1 0 auto!important;min-height:0!important;grid-template-areas:none}
+.cad-app[data-mobile-field=true] .pf-deck-deck-grid>.pf-deck-pane,.cad-app[data-mobile-field=true] .pf-deck-center{display:none!important;flex:1 0 auto;min-height:0}
+.cad-app[data-mobile-field=true] .pf-deck-deck[data-panel=calls] .pf-deck-queue,
+.cad-app[data-mobile-field=true] .pf-deck-deck[data-panel=units] .pf-deck-units,
+.cad-app[data-mobile-field=true] .pf-deck-deck:is([data-panel=map],[data-panel=incident]) .pf-deck-center{display:flex!important}
+.cad-app[data-mobile-field=true] .pf-deck-center>.pf-deck-pane{flex:1 0 auto;min-width:0}
+.cad-app[data-mobile-field=true] .pf-deck-deck[data-panel=map] .pf-deck-detail{display:none!important}
+.cad-app[data-mobile-field=true] .pf-deck-deck[data-panel=map] .pf-deck-map{position:relative!important;inset:auto!important;display:flex!important;min-height:clamp(420px,70dvh,850px)}
+.cad-app[data-mobile-field=true] .pf-deck-deck[data-panel=incident] .pf-deck-detail{display:flex!important}
+.cad-app[data-mobile-field=true] .pf-deck-deck[data-panel=incident] .pf-deck-map{display:none!important}
+.cad-app[data-mobile-field=true] .pf-deck-pane-scroll,.cad-app[data-mobile-field=true] .pf-deck-detail-body{flex:1 0 auto;overflow:visible!important;max-height:none!important}
+.cad-app[data-mobile-field=true] .pf-deck-lane h3{position:static;font-size:var(--field-label);padding:10px}
+.cad-app[data-mobile-field=true] .pf-deck-pane-head{padding:12px!important;gap:9px;flex-wrap:wrap}
+.cad-app[data-mobile-field=true] .pf-deck-pane-head h2{font-size:18px}.cad-app[data-mobile-field=true] .pf-deck-pane-head small{font-size:var(--field-label)}
+.cad-app[data-mobile-field=true] .pf-deck-pane-head button,.cad-app[data-mobile-field=true] .pf-deck-detail-actions button{min-height:44px!important;font-size:var(--field-label);white-space:normal}
+.cad-app[data-mobile-field=true] .pf-deck-source-tabs button,.cad-app[data-mobile-field=true] .pf-deck-filter button{min-height:44px;font-size:13px;padding:7px 3px;white-space:normal}
+.cad-app[data-mobile-field=true] .pf-deck-search{height:48px!important;min-height:48px!important}
+.cad-app[data-mobile-field=true] .pf-deck-search input{height:42px!important;min-height:42px!important;font-size:16px!important}
+.cad-app[data-mobile-field=true] .pf-deck-incident-row{padding:13px 10px;gap:7px;min-height:84px}
+.cad-app[data-mobile-field=true] .pf-deck-row-top strong{font-size:var(--field-body);line-height:1.35}
+.cad-app[data-mobile-field=true] .pf-deck-row-address,.cad-app[data-mobile-field=true] .pf-deck-row-meta,.cad-app[data-mobile-field=true] .pf-deck-row-top time,.cad-app[data-mobile-field=true] .pf-deck-unit-info small{font-size:var(--field-label)}
+.cad-app[data-mobile-field=true] .pf-deck-unit-info strong{font-size:var(--field-body)}
+.cad-app[data-mobile-field=true] .pf-deck-unit-row{padding:13px 10px;min-height:72px}
+.cad-app[data-mobile-field=true] .pf-deck-center .pf-deck-detail-main h3{font-size:22px}
+.cad-app[data-mobile-field=true] .pf-deck-center :is(.pf-deck-facts dd,.pf-deck-narrative,.pf-deck-detail-main p){font-size:var(--field-body)}
+.cad-app[data-mobile-field=true] .pf-deck-map-content .tac-map-surface{min-height:350px!important;flex:1 1 0!important}
+.cad-app[data-mobile-field=true] .pf-deck-map-content .tac-map-camera-tools button{height:44px!important;min-height:44px!important;min-width:44px!important}
+.cad-app[data-mobile-field=true] .pf-deck-map-content .tac-panel-bar{flex-wrap:wrap;gap:5px}
+.cad-app[data-mobile-field=true] .pf-deck-map-content .tac-panel-bar button{min-height:44px!important}
+.cad-app[data-mobile-field=true] .pf-deck-map-content .tac-map-legend{font-size:12px!important;line-height:1.3;flex-wrap:wrap}
+
+/* Single-page officer forms use normal flow; horizontally scroll only data
+   tables, not the entire page. On tablets retain columns where they fit. */
+@media(max-width:799px){
+ .cad-app[data-mobile-field=true] main[data-page]:is([data-page=TimeClock],[data-page=Schedule],[data-page=QRPatrolScan],[data-page=IncidentReports],[data-page=DailyActivityReports],[data-page=ShiftReports])>:is(div,section){padding:12px!important}
+ .cad-app[data-mobile-field=true] main[data-page] form .grid{grid-template-columns:minmax(0,1fr)!important}
+ .cad-app[data-mobile-field=true] main[data-page] form .grid>[class*="col-span-"]{grid-column:auto!important}
+ .cad-app[data-mobile-field=true] main[data-page] :is(.grid-cols-3,.grid-cols-4,.grid-cols-5,.grid-cols-6):not(.tac-mdt-actionbar){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cad-app[data-mobile-field=true] main[data-page] :is(.bps-table-scroll,.overflow-x-auto) table{min-width:max-content;max-width:none!important}
+ .cad-app[data-mobile-field=true] .ops-quick-grid,.cad-app[data-mobile-field=true] .ops-directory-grid{grid-template-columns:minmax(0,1fr)}
+ .cad-app[data-mobile-field=true] .ops-searchbar label{flex-basis:100%}
+ .cad-app[data-mobile-field=true] .ops-all-button{width:100%;justify-content:center}
+ .cad-app[data-mobile-field=true] .ops-welcome-heading h1{font-size:23px}
+ .cad-app[data-mobile-field=true] .pf-deck-metrics{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .cad-app[data-mobile-field=true] .pf-deck-metrics button:first-child{grid-column:span 1}
+ .cad-app[data-mobile-field=true] .cad-map-terminal .cad-map-index{position:absolute;z-index:1008;top:0;left:0;bottom:0;width:min(92%,380px)!important;max-width:92%;min-width:0;overflow:auto;background:#0e1d2e;box-shadow:4px 0 18px #0009}
+ .cad-app[data-mobile-field=true] .pf-desktop-header-left{display:none}
+}
+@media(min-width:800px){
+ .cad-app[data-mobile-field=true] .tac-mdt .tac-mdt-actionbar{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+ .cad-app[data-mobile-field=true] .pf-assignment-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .cad-app[data-mobile-field=true] .ops-field-actions>div{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .cad-app[data-mobile-field=true] .pf-deck-metrics{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+}
+@media(max-width:359px){
+ .cad-app[data-mobile-field=true] .pf-field-nav .pf-phone-nav-item{font-size:10px}
+ .pf-mobile-title strong{font-size:13px}
+ .cad-app[data-mobile-field=true] .ops-field-actions>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* Full viewport in-app windows on field devices; not resizable mini-windows. */
+body:has(.cad-app[data-mobile-field=true]) .pf-window{width:100%!important;max-width:100%!important;height:100dvh!important;max-height:100dvh!important;top:0!important;left:0!important;border:0;border-radius:0}
+body:has(.cad-app[data-mobile-field=true]) .pf-window-titlebar{height:58px;padding-top:env(safe-area-inset-top);cursor:default;touch-action:auto;min-width:0}
+body:has(.cad-app[data-mobile-field=true]) .pf-window-controls button{height:44px;min-width:44px}
+body:has(.cad-app[data-mobile-field=true]) .pf-window-dock{bottom:max(6px,env(safe-area-inset-bottom));max-width:calc(100vw - 12px);right:6px}
+body:has(.cad-app[data-mobile-field=true]) .pf-window-dock button{height:44px}
+body:has(.cad-app[data-mobile-field=true]) .pf-navigation-workspace .pf-map-dock>button{min-width:44px;min-height:44px}
+body:has(.cad-app[data-mobile-field=true]) .pf-navigation-workspace .pf-map-dock{width:50px}
+body:has(.cad-app[data-mobile-field=true]) .pf-navigation-workspace .pf-map-search-panel{max-width:calc(100% - 60px);max-height:min(60dvh,100% - 80px);overflow-y:auto;overscroll-behavior:contain}
+body:has(.cad-app[data-mobile-field=true]) .pf-navigation-workspace .pf-map-search-panel :is(button,input,select){min-height:44px;font-size:14px}
+body:has(.cad-app[data-mobile-field=true]) .pf-navigation-workspace .pf-map-header-actions button{min-height:44px}
+body:has(.cad-app[data-mobile-field=true]) .bps-dialog:not(.pf-display-fit){max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important;overflow-y:auto;overscroll-behavior:contain}
+body:has(.cad-app[data-mobile-field=true]) .bps-viewport-popover{max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important;overflow-y:auto}
+body:has(.cad-app[data-mobile-field=true]) .pf-display-fit :is(.pf-display-actions button,.pf-choice-row button,.pf-text-controls button){min-height:44px}
