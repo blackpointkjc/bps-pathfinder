@@ -24,7 +24,7 @@ export function readLocalToolUsage(storage,user){
   // signed-in email. Import these once as a recency seed (not invented counts).
   const legacy=JSON.parse(storage.getItem('bps-unread-counts:'+String(user?.email||user?.id||'').toLowerCase()+':visited')||'{}');
   const seeded=normalizeToolUsage(Object.fromEntries(Object.entries(legacy||{}).map(([page,lastAt])=>[page,{count:1,lastAt:Number(lastAt)}])));
-  storage.setItem(usageStorageKey(account),JSON.stringify(seeded));return seeded;
+  try{storage.setItem(usageStorageKey(account),JSON.stringify(seeded));}catch{}return seeded;
  }catch{return {}}
 }
 export function saveLocalToolUsage(storage,user,usage){

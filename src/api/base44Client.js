@@ -85,7 +85,7 @@ const CRITICAL_RATE_LIMIT_KEY='bps:base44-critical-retry-v2';
 const TRACE_STORAGE_KEY = 'bps:base44-request-trace-v2';
 const TRACE_MAX = 300;
 const READ_METHODS = new Set(['list', 'filter', 'get']);
-const WRITE_METHODS = new Set(['create', 'update', 'delete', 'bulkCreate', 'importEntities']);
+const WRITE_METHODS = new Set(['create', 'update', 'delete', 'deleteMany', 'bulkCreate', 'importEntities']);
 const PERFORMANCE_ENTITY_NAMES = new Set([
   'TeamReportWork', 'TimeEntry', 'Schedule', 'DailyActivityReport', 'ShiftReport', 'IncidentReport', 'CallOut',
   'QRScanEvent', 'QRPatrolReport', 'CallAssignment', 'TrainingAssignment', 'TrainingCompletion', 'TrainingModule',
