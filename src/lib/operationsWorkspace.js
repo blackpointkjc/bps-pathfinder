@@ -15,6 +15,7 @@ export const OPERATIONS_MODULES=[
   item('CallsForService','Calls for service',Radio),
   item('BOLOAlerts','BOLO & alerts',AlertTriangle,'Be-on-the-lookout notices'),
   item('CallHistory','CAD call history',Clock3,'Search historical calls'),
+  item('CadResponseAnalytics','Response analytics',Activity,'CAD response and clearance metrics','section=analysis&tool=response','CADCenter'),
   item('AdminLocationTracker','Live location tracker',MapPin),
   item('ActiveTracker','Active unit tracker',MapPin),
   item('AdminAutoDispatchControls','Auto-dispatch configuration',Settings,'Configure automatic call-assignment rules'),
@@ -199,6 +200,6 @@ export function operationsModules(user){
 export function searchOperations(modules,query){
  const words=String(query||'').toLowerCase().trim().split(/\s+/).filter(Boolean);
  return modules.map(module=>({...module,tools:module.tools.filter(tool=>words.every(word=>
-  (tool.label+' '+tool.page+' '+tool.detail+' '+module.title+' '+module.description).toLowerCase().includes(word)
+  (tool.label+' '+tool.page+' '+tool.detail+' '+(tool.memberPages||[]).join(' ')+' '+module.title+' '+module.description).toLowerCase().includes(word)
  ))})).filter(module=>module.tools.length);
 }

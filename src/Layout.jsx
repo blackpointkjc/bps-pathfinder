@@ -7,9 +7,10 @@ import '@/workspace-viewport.css';
 import NotificationCenter from '@/components/NotificationCenter';
 import {useDepartmentNotificationInbox} from '@/hooks/useDepartmentNotificationInbox';
 import '@/components/workspace/operations-workspace.css';
+import WorkspaceToolSwitcher from '@/components/workspace/WorkspaceToolSwitcher';
 import {WorkspaceUnreadContext,UnreadBadge,noticePage} from '@/lib/workspaceUnread.js';
 import { PAGE_TO_CENTERS, DESKTOP_CENTER_PAGE, pageLabel } from '@/lib/workspaceCatalog';
-import { allowedCenters, canAccessPage, hasOperationalAccess, workspaceHome } from '@/lib/workspaceAccess';
+import { allowedCenters, canAccessPage, hasOperationalAccess, workspaceHome, workspaceTitle } from '@/lib/workspaceAccess';
 import { cadDestination, roleCallDestination } from '@/lib/cadNavigation';
 import {isCompactCadAccount} from '@/lib/cadDisplaySettings';
 import OfficerAwayMode from '@/components/OfficerAwayMode';
@@ -34,7 +35,7 @@ import {
   Activity, AlertTriangle, Award, BarChart3, Bell, BookOpen, Bot, Briefcase,
   Building2, Car, Calendar, CalendarClock, ChevronDown, ChevronLeft, ChevronRight,
   ClipboardCheck, ClipboardList, Clock3, DollarSign, DoorOpen, FileText,
-  FileWarning, Gauge, GraduationCap, Layers, LogOut, Map as MapIcon, MapPin, Menu,
+  FileWarning, Gauge, GraduationCap, LogOut, Map as MapIcon, MapPin, Menu,
   Home, Mail, MessageCircle, Package, Radio, ScanLine, Search, Settings, Shield, ShieldCheck,
   Siren, Trash2, UserCheck, UserX, Users, Wrench, X, RotateCw
 } from 'lucide-react';
@@ -888,10 +889,6 @@ export default function Layout({ children, currentPageName }) {
     }
   };
 
-  const openMobileToolsMenu = () => {
-    navigate(createPageUrl(workspaceHome(user))+(canAccessPage(user,'Home')?'?module=all':''));
-  };
-
   if (!canAccessPage(user, currentPageName)) {
     return currentPageName==='Home' ? <div className="fixed inset-0 grid place-items-center bg-slate-950 text-white"><div className="text-center"><h1 className="text-xl font-semibold">No workspace access</h1><p className="mt-2 text-slate-400">Contact an administrator for assigned access.</p><button className="mt-4 rounded border px-4 py-2" onClick={()=>logout(true)}>Sign out</button></div></div> : <Navigate to={createPageUrl(workspaceHome(user))} replace />;
   }
@@ -902,7 +899,8 @@ export default function Layout({ children, currentPageName }) {
   const criticalOutage = outages.some(item => item.severity === 'outage');
   const centerLabel = isCadWorkspace(currentPageName) && currentPageName!=='DispatchCenter' && currentPageName!=='OfficerDispatchQueue' ? 'CAD Operations' : currentPageName==='DispatchCenter'||currentPageName==='DispatcherShiftReports'?'Dispatch':pageLabel(currentPageName);
   const userHomePage = workspaceHome(user);
-  const userHomeLabel = userHomePage==='Home'?'Workspace':getRoleHome(user).label;
+  const userHomeLabel = workspaceTitle(user);
+  const workspaceUnreadPages = Object.keys(combinedUnreadCounts).filter(p=>canAccessPage(user,p));
 
   // Keep OAuth completion listeners available without blocking any workspace.
 
@@ -980,10 +978,6 @@ export default function Layout({ children, currentPageName }) {
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header data-field-controls-open={fieldControlsOpen} className="pathfinder-header relative z-[300] flex min-h-14 shrink-0 items-center justify-between border-b border-[#1c3049] bg-[#08111f] px-2 pb-0 md:px-5" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="pf-desktop-header-left flex min-w-0 flex-1 items-center gap-2 md:gap-3">
-          <button type="button" onClick={openMobileToolsMenu} hidden={allowedCenters(user).length === 1 && allowedCenters(user)[0] === 'student'} className="pf-field-tools flex min-h-10 items-center gap-2 rounded-lg border border-[#315879] bg-[#10263a] px-3 text-[10px] font-black uppercase tracking-[0.12em] text-cyan-100 shadow-sm transition hover:border-cyan-500/70 hover:bg-[#153552] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 xl:flex" aria-label="Open Pathfinder tools">
-            <Layers className="h-4 w-4" />
-            <span>Tools</span><UnreadBadge pages={Object.keys(combinedUnreadCounts).filter(p=>canAccessPage(user,p))}/>
-          </button>
           {!ROOT_PAGES.has(currentPageName) && (
             <button onClick={() => window.history.length > 1 ? navigate(-1) : navigate(createPageUrl(userHomePage))} className="pf-field-back flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#294867] text-[#a8c3dc] xl:hidden" aria-label="Go back"><ChevronLeft className="h-5 w-5" /></button>
           )}
@@ -994,7 +988,7 @@ export default function Layout({ children, currentPageName }) {
             title={`Return to ${userHomeLabel}`}
           >
             <Home className="h-4 w-4" />
-            <span>{userHomeLabel}</span>
+            <span>{userHomeLabel}</span><UnreadBadge pages={workspaceUnreadPages}/>
           </Link>
           {canAccessPage(user,'RecordsAssistant')&&<button type="button" onClick={()=>setRecordsSearchOpen(true)} className="pf-field-search flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-cyan-500/60 bg-cyan-950/40 px-2 text-[10px] font-black uppercase tracking-wide text-cyan-100 sm:px-3" aria-label="Search Records"><Search className="h-4 w-4"/><span>Search Records</span></button>}
           {!['CADCenter','AdminCenter','CorporateBrowser','AdminBrowserControl','AdminReports'].includes(currentPageName) && <div className="pf-header-context hidden min-w-0 md:block" aria-label={pageLabel(currentPageName)}>
@@ -1186,16 +1180,16 @@ export default function Layout({ children, currentPageName }) {
       <CommandPromotionBanner user={user}/>
 
       <AdminClientPreviewBar user={user} activeCenter={activeCenter} />
+      <WorkspaceToolSwitcher user={user} page={currentPageName}/>
       <main ref={mainScrollRef} data-page={currentPageName} data-workspace-scale={workspaceScaleId} style={{zoom:workspaceScale}} className={`bps-command-page mobile-field-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y ${OFFICER_MODERN_PAGES.has(currentPageName) ? 'officer-modern-workspace' : ''} ${MODERNIZED_WORKSPACE_PAGES.has(currentPageName) ? 'pathfinder-modern-page' : ''} ${DARK_WORKSPACE_PAGES.has(currentPageName) ? 'dark-workspace bg-[#07101b] text-white' : 'night-workspace bg-[#0b1420] text-slate-100'}`}>{children}</main>
       {/* Keep mobile tabs INSIDE the column-shaped workspace. As a sibling of
           the workspace they became a full-height FLEX ROW ITEM, squeezing the
           page and stretching Home into a vertical bar on iPhone. */}
     {mobileField?<nav className="pf-field-nav" aria-label="Field navigation">
-      {fieldNavigation(page=>canAccessPage(user,page),userHomePage).map(item=>{const Icon=({home:Home,calls:Radio,clock:Clock3,scan:ScanLine,map:MapIcon,report:FileText,calendar:Calendar})[item.icon];return <Link key={item.page} to={createPageUrl(item.page)} aria-current={currentPageName===item.page?'page':undefined} className="pf-phone-nav-item"><Icon aria-hidden="true"/><span>{item.label}</span><UnreadBadge page={item.page}/></Link>})}
-      <button type="button" className="pf-phone-nav-item" onClick={openMobileToolsMenu} aria-label="Open all allowed tools"><Layers aria-hidden="true"/><span>Tools</span><UnreadBadge pages={Object.keys(combinedUnreadCounts).filter(p=>canAccessPage(user,p))}/></button>
+      {fieldNavigation(page=>canAccessPage(user,page),userHomePage).map(item=>{const Icon=({home:Home,calls:Radio,clock:Clock3,scan:ScanLine,map:MapIcon,report:FileText,calendar:Calendar})[item.icon];return <Link key={item.page} to={createPageUrl(item.page)} aria-current={currentPageName===item.page?'page':undefined} className="pf-phone-nav-item"><Icon aria-hidden="true"/><span>{item.page===userHomePage?userHomeLabel:item.label}</span><UnreadBadge pages={item.page===userHomePage?workspaceUnreadPages:[item.page]}/></Link>})}
     </nav>:<nav className="pf-phone-navigation xl:hidden" aria-label="Mobile Pathfinder navigation">
       <Link to={createPageUrl(userHomePage)} aria-current={currentPageName === userHomePage ? 'page' : undefined} className="pf-phone-nav-item">
-        <Home aria-hidden="true" /><span>Home</span>
+        <Home aria-hidden="true" /><span>{userHomeLabel}</span><UnreadBadge pages={workspaceUnreadPages}/>
       </Link>
       {canAccessPage(user,'DispatchCenter') ? (
         <Link to={createPageUrl('DispatchCenter')} aria-current={currentPageName==='DispatchCenter'?'page':undefined} className="pf-phone-nav-item"><Radio aria-hidden="true"/><span>Dispatch</span></Link>
@@ -1204,16 +1198,15 @@ export default function Layout({ children, currentPageName }) {
       ) : canAccessPage(user, 'CADCenter') ? (
         <Link to={createPageUrl('CADCenter')} aria-current={['CADCenter','CommandDashboard'].includes(currentPageName) ? 'page' : undefined} className="pf-phone-nav-item"><Radio aria-hidden="true" /><span>CAD</span></Link>
       ) : (
-        <Link to={createPageUrl(userHomePage)} className="pf-phone-nav-item"><Gauge aria-hidden="true" /><span>Overview</span></Link>
+        null
       )}
       {canAccessPage(user, 'ShiftReports') ? (
         <Link to={createPageUrl('ShiftReports')} aria-current={currentPageName === 'ShiftReports' ? 'page' : undefined} className="pf-phone-nav-item"><FileText aria-hidden="true" /><span>Reports</span></Link>
       ) : canAccessPage(user, 'ClientReports') ? (
         <Link to={createPageUrl('ClientReports')} aria-current={currentPageName === 'ClientReports' ? 'page' : undefined} className="pf-phone-nav-item"><FileText aria-hidden="true" /><span>Reports</span></Link>
       ) : (
-        <Link to={createPageUrl(userHomePage)} className="pf-phone-nav-item"><FileText aria-hidden="true" /><span>Workspace</span></Link>
+        null
       )}
-      <button type="button" className="pf-phone-nav-item" onClick={openMobileToolsMenu} aria-label="Open all Pathfinder tools"><Layers aria-hidden="true" /><span>Tools</span><UnreadBadge pages={Object.keys(combinedUnreadCounts).filter(p=>canAccessPage(user,p))}/></button>
     </nav>}
     </section>
     {canAccessPage(user,'RecordsAssistant')&&<RecordsSearchDialog open={recordsSearchOpen} onOpenChange={setRecordsSearchOpen}/>}
