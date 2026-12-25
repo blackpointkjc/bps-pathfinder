@@ -5,7 +5,7 @@ let nonce=0;
 const initial=user=>{
  const account=favoriteAccountKey(user),local=storage();
  const pending=readFavoritePending(local,account);
- return {account,pages:applyFavoritePending(readAccountFavoritePages(local,user),pending),pending,rows:[],loading:false,stopped:false};
+ return {account,pages:applyFavoritePending(readAccountFavoritePages(local,user),pending),pending,rows:[],loading:false,stopped:false,verified:false,cacheOkay:true,lastAt:0};
 };
 const getRows=async(entity,account)=>{
  const result=await entity.filter({owner_user_id:account},'-updated_date',500);
@@ -27,8 +27,11 @@ export function useWorkspaceFavorites(user){
   setView({account:session.account,pages:session.pages.slice(),status});
  };
  const cache=session=>{
-  writeFavoritePages(storage(),session.account,session.pages);
-  return writeFavoritePending(storage(),session.account,session.pending);
+  const local=storage();
+  const saved=writeFavoritePages(local,session.account,session.pages);
+  const pendingSaved=writeFavoritePending(local,session.account,session.pending);
+  session.cacheOkay=saved&&pendingSaved;
+  return session.cacheOkay;
  };
  useEffect(()=>{
   const session=initial(user);
@@ -42,9 +45,9 @@ export function useWorkspaceFavorites(user){
    clearTimeout(retryTimer);
    if(!session.stopped)retryTimer=setTimeout(()=>{void sync(true)},25000);
   };
-  async function sync(force=false){
+  async function sync(force=false,writeOnly=false){
    if(session.stopped||!user?.id)return;
-   if(session.loading){requested=true;return}
+   if(session.loading){if(!writeOnly)requested=true;return}
    if(!force&&Date.now()-lastStart<15000)return;
    session.loading=true;lastStart=Date.now();
    clearTimeout(retryTimer);
@@ -53,8 +56,11 @@ export function useWorkspaceFavorites(user){
     const {base44}=await import('../api/base44Client.js');
     if(session.stopped)return;
     const entity=base44.entities.WorkspaceFavorite;
-    const rows=await getRows(entity,session.account);
+    // A star click after hydration writes immediately instead of waiting for
+    // another throttled list read. Focus, reconnect and retries read the cloud.
+    const rows=writeOnly&&session.verified?session.rows:await getRows(entity,session.account);
     if(session.stopped)return;
+    session.verified=true;
     session.rows=rows;
     // Once a real account snapshot exists, stale browser pins are never used
     // to override server deselections. Unmigrated cache is imported once.
@@ -85,10 +91,10 @@ export function useWorkspaceFavorites(user){
    }catch{
     // A failed/limited/offline read is not an empty authoritative list.
     // Preserve pending changes and all existing local favorites for retry.
-    if(!session.stopped){cache(session);show(session,'retry');schedule()}
+    if(!session.stopped){cache(session);show(session,session.cacheOkay?'retry':'retry-memory');schedule()}
    }finally{
     session.loading=false;
-    if(requested&&!session.stopped){requested=false;if(statusRef.current!=='retry')void sync(true)}
+    if(requested&&!session.stopped){requested=false;if(!statusRef.current.startsWith('retry'))void sync(true)}
    }
   }
   session.sync=sync;
@@ -114,13 +120,14 @@ export function useWorkspaceFavorites(user){
   const session=sessionRef.current;
   if(!session||session.stopped||session.account!==account)return;
   const selected=!session.pages.includes(page);
-  const at=new Date(Date.now()).toISOString();
+  session.lastAt=Math.max(Date.now(),session.lastAt+1);
+  const at=new Date(session.lastAt).toISOString();
   session.pending={...session.pending,[page]:{selected,at,token:at+':'+(++nonce)}};
   session.pages=applyFavoritePending(session.pages,session.pending);
   cache(session);
   show(session,'saving');
   setMessage(label+(selected?' added to Favorites.':' removed from Favorites.'));
-  void session.sync?.(true);
+  void session.sync?.(true,true);
  }
  return {pins:render.pages,status:render.status||'loading',message,toggle,retry:()=>sessionRef.current?.sync?.(true)};
 }
