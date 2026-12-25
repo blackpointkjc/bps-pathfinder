@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {transformSync} from 'esbuild';
 import {canAccessPage,allowedCenters,canManageEmployeeTime,hasFullHrWorkspace} from '../src/lib/workspaceAccess.js';
 import {operationsModules} from '../src/lib/operationsWorkspace.js';
+import {legacyHrTimeDestination} from '../src/lib/hrWorkspaceNavigation.js';
 const admin={id:'lt-col-admin-test',role:'admin',rank:'Lt Colonel',additional_roles:['officer','supervisor'],portal_approved:true};
 const hr={id:'hr-test',role:'user',rank:'Human Resources',additional_roles:['hr'],portal_approved:true};
 const ordinary={id:'lt-col-supervisor-test',role:'user',rank:'Lt Colonel',additional_roles:['supervisor','officer'],portal_approved:true};
@@ -62,4 +63,13 @@ test('real time-entry handler permits authorized admin edits but rejects rank-on
  }
  assert.equal(writes,1);
  const hrList=await call(hr,{action:'list'});assert.equal(hrList.status,200);
+});
+
+test('older HR shortcuts resolve to the authorized workspace, retain the requested entry and never send admins back to Admin',()=>{
+ assert.equal(legacyHrTimeDestination('/AdminCenter','?admin_center=hr&hr_section=support&hr_tool=timeentries&entry_id=123&queue_kind=late_clock_out',admin),'/HRCenter?section=support&tool=timeentries&entry_id=123&queue_kind=late_clock_out');
+ assert.equal(legacyHrTimeDestination('/HRCenter','?hr_tool=timeentries&entry_id=123',hr),'/HRCenter?section=support&tool=timeentries&entry_id=123');
+ assert.equal(legacyHrTimeDestination('/AdminCenter','?admin_center=admin',admin),null);
+ assert.equal(legacyHrTimeDestination('/HRCenter','?section=support&tool=timeentries',admin),null);
+ assert.equal(legacyHrTimeDestination('/AdminCenter','?admin_center=hr',ordinary),null);
+ const app=readFileSync('src/App.jsx','utf8');assert.match(app,/if\(hrDestination\)return <Navigate replace to=\{hrDestination\}/);
 });

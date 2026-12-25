@@ -1,5 +1,6 @@
 import HelpMe from '@/pages/HelpMe';
 import { allowedCenters } from '@/lib/workspaceAccess';
+import { legacyHrTimeDestination } from '@/lib/hrWorkspaceNavigation';
 import {AIReviewGuard} from '@/components/AIRewriteField';
 import {authEntry} from '@/lib/portalAuthFlow';
 import SubmissionReceipt from '@/components/ia/SubmissionReceipt';
@@ -318,6 +319,9 @@ const AuthenticatedApp = () => {
       </div>
     );
   }
+
+  const hrDestination=legacyHrTimeDestination(location.pathname,location.search,user);
+  if(hrDestination)return <Navigate replace to={hrDestination}/>;
 
   return (
       <div className="fixed inset-0 overflow-hidden">
