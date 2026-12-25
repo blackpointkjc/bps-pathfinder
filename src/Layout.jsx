@@ -1,8 +1,6 @@
 import { PAGE_TO_CENTERS, DESKTOP_CENTER_PAGE, pageLabel } from '@/lib/workspaceCatalog';
 import { allowedCenters, canAccessPage, hasOperationalAccess, workspaceHome } from '@/lib/workspaceAccess';
-import WorkspaceNav from '@/components/workspace/WorkspaceNav';
 import { cadDestination, roleCallDestination } from '@/lib/cadNavigation';
-import '@/components/workspace/workspace-shell.css';
 import {isCompactCadAccount} from '@/lib/cadDisplaySettings';
 import OfficerAwayMode from '@/components/OfficerAwayMode';
 import {isCadWorkspace} from '@/lib/cadRequestPolicy';
@@ -935,7 +933,7 @@ export default function Layout({ children, currentPageName }) {
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="pathfinder-header relative z-[300] flex min-h-14 shrink-0 items-center justify-between border-b border-[#1c3049] bg-[#08111f] px-2 pb-0 md:px-5" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
-          <button type="button" onClick={openMobileToolsMenu} hidden={allowedCenters(user).length === 1 && allowedCenters(user)[0] === 'student'} className="pf-field-tools hidden min-h-10 items-center gap-2 rounded-lg border border-[#315879] bg-[#10263a] px-3 text-[10px] font-black uppercase tracking-[0.12em] text-cyan-100 shadow-sm transition hover:border-cyan-500/70 hover:bg-[#153552] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 xl:flex" aria-label="Open Pathfinder tools">
+          <button type="button" onClick={openMobileToolsMenu} hidden={allowedCenters(user).length === 1 && allowedCenters(user)[0] === 'student'} className="pf-field-tools flex min-h-10 items-center gap-2 rounded-lg border border-[#315879] bg-[#10263a] px-3 text-[10px] font-black uppercase tracking-[0.12em] text-cyan-100 shadow-sm transition hover:border-cyan-500/70 hover:bg-[#153552] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 xl:flex" aria-label="Open Pathfinder tools">
             <Layers className="h-4 w-4" />
             <span>Tools</span>
           </button>

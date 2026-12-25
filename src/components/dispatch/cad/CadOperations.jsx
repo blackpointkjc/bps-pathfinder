@@ -32,16 +32,16 @@ export default function CadOperations({ calls=[], units=[], propertyIds=new Set(
  const knownRoster=lastRosterVerifiedAt||units.length>0;
  return <div className="pf-cad-deck" data-panel={panel}>
   <div className="pf-cad-deck-heading">
-    <div className="pf-cad-deck-title"><RadioTower size={21}/><div><h1>Live operations</h1><span>{rateLimited?'Feed delayed · last received data':loading?'Connecting to CAD feed…':'Computer-aided dispatch'}</span></div></div>
+    <div className="pf-cad-deck-title"><RadioTower size={21}/><div><h1>CAD command center</h1><span>{rateLimited?'Feed delayed · last received data':loading?'Connecting to CAD feed…':'Computer-aided dispatch'}</span></div></div>
     <div className="pf-cad-deck-actions">
       <button type="button" onClick={onRefresh||propertyLog.refresh} disabled={propertyLog.refreshing}><RefreshCw size={15}/><span>Refresh</span></button>
       {dispatchAllowed&&<button type="button" className="pf-cad-new" onClick={onNewIncident}><Plus size={17}/> New incident</button>}
     </div>
   </div>
   <div className="pf-cad-metrics" aria-label="Live workload">
-    <button type="button" onClick={()=>statFilter('active')} data-tone="blue"><Activity size={19}/><span><small>Live incidents</small><b>{loading&&!deck.live.length?'—':deck.live.length}</b></span></button>
-    <button type="button" onClick={()=>statFilter('pending')} data-tone="amber"><List size={19}/><span><small>Property awaiting assignment</small><b>{loading&&!deck.live.length?'—':deck.pending.length}</b></span></button>
-    <button type="button" onClick={()=>statFilter('urgent')} data-tone="red"><AlertTriangle size={19}/><span><small>Priority 1 / 2</small><b>{loading&&!deck.live.length?'—':deck.urgent.length}</b></span></button>
+    <button type="button" onClick={()=>statFilter('active')} data-tone="blue"><Activity size={19}/><span><small>Live incidents</small><b>{(loading||rateLimited)&&!deck.live.length?'—':deck.live.length}</b></span></button>
+    <button type="button" onClick={()=>statFilter('pending')} data-tone="amber"><List size={19}/><span><small>Property awaiting assignment</small><b>{(loading||rateLimited)&&!deck.live.length?'—':deck.pending.length}</b></span></button>
+    <button type="button" onClick={()=>statFilter('urgent')} data-tone="red"><AlertTriangle size={19}/><span><small>Priority 1 / 2</small><b>{(loading||rateLimited)&&!deck.live.length?'—':deck.urgent.length}</b></span></button>
     <button type="button" onClick={()=>{setUnitSearch('Available');setPanel('units')}} data-tone="green"><Shield size={19}/><span><small>Available units</small><b>{knownRoster?deck.unitSummary.ready:'—'}</b></span></button>
     <button type="button" onClick={()=>{setUnitSearch('');setPanel('units')}} data-tone="blue"><Users size={19}/><span><small>Signed-in units</small><b>{knownRoster?deck.roster.length:'—'}</b></span></button>
   </div>
@@ -89,7 +89,7 @@ export default function CadOperations({ calls=[], units=[], propertyIds=new Set(
        {selected.description&&<p className="pf-cad-narrative">{selected.description}</p>}
      </div><footer className="pf-cad-detail-actions">
        <button type="button" aria-label={'Open incident '+cadReferenceValue(selected)} onClick={()=>onOpenCall?.(selected)}><FileText size={16}/> Open incident record <ArrowRight size={16}/></button>
-       {dispatchAllowed&&isOpenIncident(selected)&&<button type="button" className="pf-cad-new" onClick={()=>onDispatchCall?.(selected)}><RadioTower size={16}/> Manage / assign</button>}
+       {dispatchAllowed&&isOpenIncident(selected)&&deck.live.some(c=>key(c)===key(selected))&&<button type="button" className="pf-cad-new" onClick={()=>onDispatchCall?.(selected)}><RadioTower size={16}/> Manage / assign</button>}
      </footer></>:<div className="pf-cad-detail-empty"><FileText size={23}/><p>Select a queue entry or map marker to view its information.</p><button type="button" onClick={()=>{setPanel('calls')}}>Browse incidents <ArrowRight size={15}/></button></div>}
    </section>
    <section className="pf-cad-units pf-cad-pane" aria-label="Signed-in unit status">
