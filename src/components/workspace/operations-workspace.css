@@ -68,3 +68,6 @@
 .cad-app[data-mobile-field=true] .ops-workspace-compact .ops-tool-tile{min-height:48px}
 .cad-app[data-mobile-field=true] .ops-workspace-compact .ops-module-shortcut .ops-pin{width:44px;height:44px;min-width:44px;min-height:44px}
 html:is([data-pf-text=large],[data-pf-text=extra-large]) .ops-workspace-compact :is(.ops-tool-tile strong,.ops-module-heading h3,.ops-module-shortcut>a,.ops-command-actions a){font-size:var(--pf-small,14px)}
+
+.ops-tool-directory{min-width:0}
+@container(max-width:700px){.ops-overview-grid[data-overview=false] .ops-favorites{display:none}}

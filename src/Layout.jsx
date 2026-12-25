@@ -272,7 +272,7 @@ export default function Layout({ children, currentPageName }) {
   const [workspaceScaleId,setWorkspaceScaleId]=useState(()=>readCadDisplaySettings(user?.id).scale);
   const desktopWorkspaceScale=useCadFitScale(workspaceScaleId,user?.id);
   const mobileField=useMobileFieldLayout();
-  const workspaceScale=mobileFieldZoom(mobileField,desktopWorkspaceScale);
+  const workspaceScale=mobileFieldZoom(mobileField,currentPageName==='Home'?Math.min(1,desktopWorkspaceScale):desktopWorkspaceScale);
   const [fieldControlsOpen,setFieldControlsOpen]=useState(false);
   const FieldControlsContainer=mobileField?'div':React.Fragment;
   useEffect(()=>setFieldControlsOpen(false),[currentPageName,mobileField]);
@@ -1186,7 +1186,7 @@ export default function Layout({ children, currentPageName }) {
       <CommandPromotionBanner user={user}/>
 
       <AdminClientPreviewBar user={user} activeCenter={activeCenter} />
-      <main ref={mainScrollRef} data-page={currentPageName} data-workspace-scale={workspaceScaleId} style={{zoom:currentPageName==='Home'?Math.min(1,workspaceScale):workspaceScale}} className={`bps-command-page mobile-field-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y ${OFFICER_MODERN_PAGES.has(currentPageName) ? 'officer-modern-workspace' : ''} ${MODERNIZED_WORKSPACE_PAGES.has(currentPageName) ? 'pathfinder-modern-page' : ''} ${DARK_WORKSPACE_PAGES.has(currentPageName) ? 'dark-workspace bg-[#07101b] text-white' : 'night-workspace bg-[#0b1420] text-slate-100'}`}>{children}</main>
+      <main ref={mainScrollRef} data-page={currentPageName} data-workspace-scale={workspaceScaleId} style={{zoom:workspaceScale}} className={`bps-command-page mobile-field-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y ${OFFICER_MODERN_PAGES.has(currentPageName) ? 'officer-modern-workspace' : ''} ${MODERNIZED_WORKSPACE_PAGES.has(currentPageName) ? 'pathfinder-modern-page' : ''} ${DARK_WORKSPACE_PAGES.has(currentPageName) ? 'dark-workspace bg-[#07101b] text-white' : 'night-workspace bg-[#0b1420] text-slate-100'}`}>{children}</main>
       {/* Keep mobile tabs INSIDE the column-shaped workspace. As a sibling of
           the workspace they became a full-height FLEX ROW ITEM, squeezing the
           page and stretching Home into a vertical bar on iPhone. */}

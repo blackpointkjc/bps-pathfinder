@@ -18,16 +18,23 @@ test('a panel with one new item never displays 99+ because of unread records in 
  assert.equal(countDepartmentUnread(historicalDepartmentNotices(confirmed,email,now)),200);
  assert.equal(rows[0].is_read,false);
 });
-test('exactly seven days old belongs to history, not recent, even with few notices',()=>{
- const rows=[notice('recent',false,{created_date:aged(DEPARTMENT_NOTICE_RECENT_MS-1)}),notice('boundary',false,{created_date:aged(DEPARTMENT_NOTICE_RECENT_MS)}),notice('old',false,{created_date:aged(DEPARTMENT_NOTICE_RECENT_MS+1),requires_acknowledgment:true}),notice('future',false,{created_date:aged(-1)}),notice('invalid',false,{created_date:'not-a-date'})];
- assert.deepEqual(recentDepartmentNotices(rows,email,now).map(r=>r.id),['recent']);
- assert.deepEqual(historicalDepartmentNotices(rows,email,now).map(r=>r.id),['boundary','old']);
- assert.ok(!historicalDepartmentNotices(rows,email,now)[1].is_read);
- assert.equal(historicalDepartmentNotices(rows,email,now)[1].requires_acknowledgment,true);
- assert.deepEqual(recentDepartmentNotices(rows.slice(0,3),email,now+1),[]);
- assert.deepEqual(historicalDepartmentNotices(rows,email,now+1).map(r=>r.id),['recent','boundary','old']);
- assert.deepEqual(recentDepartmentNoticeQuery(email,now),{recipient_email:email,is_dismissed:{$ne:true},created_date:{$gt:departmentNoticeCutoff(now),$lte:new Date(now).toISOString()}});
- assert.deepEqual(historyDepartmentNoticeQuery(email,now),{recipient_email:email,is_dismissed:{$ne:true},created_date:{$lte:departmentNoticeCutoff(now)}});
+test('seven Eastern calendar days: Dec 18 belongs to History on Dec 25 even before 1:21 PM',()=>{
+ const current=Date.parse('2026-12-25T16:18:00Z');
+ const boundary=Date.parse(departmentNoticeCutoff(current));
+ assert.equal(new Date(boundary).toISOString(),'2026-12-19T05:00:00.000Z');
+ const rows=[notice('recent',false,{created_date:new Date(boundary).toISOString()}),notice('dec18',false,{created_date:'2026-12-18T18:21:00Z'}),notice('last-second',false,{created_date:new Date(boundary-1).toISOString(),requires_acknowledgment:true}),notice('future',false,{created_date:new Date(current+1).toISOString()}),notice('invalid',false,{created_date:'not-a-date'})];
+ assert.deepEqual(recentDepartmentNotices(rows,email,current).map(r=>r.id),['recent']);
+ assert.deepEqual(historicalDepartmentNotices(rows,email,current).map(r=>r.id),['dec18','last-second']);
+ assert.equal(historicalDepartmentNotices(rows,email,current)[1].requires_acknowledgment,true);
+ const nextMidnight=Date.parse('2026-12-26T05:00:00Z');
+ assert.deepEqual(recentDepartmentNotices(rows.slice(0,3),email,nextMidnight),[]);
+ assert.deepEqual(historicalDepartmentNotices(rows.slice(0,3),email,nextMidnight).map(r=>r.id),['recent','dec18','last-second']);
+ assert.deepEqual(recentDepartmentNoticeQuery(email,current),{recipient_email:email,is_dismissed:{$ne:true},created_date:{$gte:departmentNoticeCutoff(current),$lte:new Date(current).toISOString()}});
+ assert.deepEqual(historyDepartmentNoticeQuery(email,current),{recipient_email:email,is_dismissed:{$ne:true},created_date:{$lt:departmentNoticeCutoff(current)}});
+});
+test('calendar cutoff uses Eastern midnight across both daylight-saving transitions',()=>{
+ assert.equal(departmentNoticeCutoff(Date.parse('2027-03-20T16:00:00Z')),'2027-03-14T05:00:00.000Z');
+ assert.equal(departmentNoticeCutoff(Date.parse('2027-11-13T16:00:00Z')),'2027-11-07T04:00:00.000Z');
 });
 test('only due, unique notifications addressed to the active user contribute to new count',()=>{
  const rows=[notice('a',false),notice('a',false),notice('b',false,{recipient_email:'other@example.test'}),notice('future',false,{scheduled_send_date:'2026-12-25'}),notice('invalid',false,{scheduled_send_date:'not-a-date'}),notice('read',true),notice('due',false,{scheduled_send_date:'2026-12-24'})];
