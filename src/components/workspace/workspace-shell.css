@@ -1,0 +1,45 @@
+/* A consistent, responsive shell for employee work. The CAD console remains full-width. */
+.pf-unified-rail{width:246px;min-width:246px;height:100%;flex-direction:column;overflow:hidden;border-right:1px solid #263d53;background:#0a1625}
+.pf-workspace-nav{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;padding:12px 10px;gap:12px}
+.pf-workspace-nav nav{display:flex;flex:1;min-height:0;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;gap:4px;scrollbar-width:thin}
+.pf-workspace-search{display:flex;align-items:center;gap:8px;color:#9db0c7;background:#0b1929;border:1px solid #30485e;border-radius:9px;padding:0 10px;min-width:0;flex:none}
+.pf-workspace-search:focus-within{border-color:#67c9ec;box-shadow:0 0 0 2px #67c9ec30}
+.pf-workspace-search input{background:transparent;color:#f1f5f9;outline:none;min-width:0;width:100%;height:42px;font-size:13px}
+.pf-workspace-search input::placeholder{color:#91a9be}
+.pf-workspace-group,.pf-workspace-link{display:flex;align-items:center;gap:9px;width:100%;text-align:left;min-width:0;min-height:40px;padding:9px 10px;border-radius:7px;color:#b1c3d9;font-size:13px;font-weight:600}
+.pf-workspace-group:hover,.pf-workspace-link:hover{background:#172b40;color:#f5f9ff}
+.pf-workspace-group svg,.pf-workspace-link svg{flex:none;color:#75a9c8}
+.pf-workspace-group span,.pf-workspace-link span{flex:1;min-width:0}
+.pf-workspace-group>svg:last-child{margin-left:auto;transition:transform .16s}
+.pf-chevron-open{transform:rotate(180deg)}
+.pf-workspace-nav-items{margin:0 0 5px 17px;padding:0 0 0 7px;border-left:1px solid #30485e}
+.pf-workspace-nav-items .pf-workspace-link{font-size:12px;min-height:36px;padding:7px 8px;font-weight:500}
+.pf-workspace-link[aria-current=page]{background:#183a52;color:#f6fbff;box-shadow:inset 3px 0 #65d1ec}
+.pf-workspace-link small{background:#ae343d;color:#fff;border-radius:10px;padding:1px 6px}
+.pf-workspace-home{background:#10253a;margin-bottom:4px}
+.pf-workspace-cad-link{margin:8px 0;display:flex;align-items:center;gap:10px;padding:12px 10px;border:1px solid #3c7895;background:#102f42;color:#b8eeff;border-radius:9px}
+.pf-workspace-cad-link span{flex:1;min-width:0}.pf-workspace-cad-link b,.pf-workspace-cad-link small{display:block}.pf-workspace-cad-link small{color:#8ebace;font-size:11px}
+.pf-workspace-cad-link:hover{background:#19445b}
+.pf-workspace-home-page{color:#eff6ff;background:radial-gradient(ellipse at top right,#143149 0%,#0a1524 53%);padding:clamp(16px,3vw,38px);min-height:100%;max-width:100%;box-sizing:border-box}
+.pf-workspace-intro{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:24px}
+.pf-workspace-kicker{display:flex;align-items:center;gap:8px;color:#85c7e5;font-size:11px;font-weight:750;letter-spacing:.12em}
+.pf-workspace-intro h1{font-size:clamp(27px,3vw,42px);font-weight:750;letter-spacing:-.045em;margin-top:7px;line-height:1.15}
+.pf-workspace-intro p{color:#a5bacf;font-size:14px;margin-top:9px}
+.pf-workspace-home-search{width:min(100%,320px)}
+.pf-cad-entry{display:flex;align-items:center;gap:15px;padding:18px;margin-bottom:22px;border:1px solid #3b7999;background:linear-gradient(115deg,#133a51,#10263a);border-radius:12px;color:#d9f5ff}
+.pf-cad-entry:hover{border-color:#8ce7ff;background:#193f56}.pf-cad-entry>svg{color:#8be1f6;flex:none}
+.pf-cad-entry>span:nth-child(2){flex:1;min-width:0}.pf-cad-entry b{display:block;font-size:20px}.pf-cad-entry small{display:block;color:#b0d1e2;font-size:12px;margin-top:4px}
+.pf-cad-entry-action{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;white-space:nowrap}
+.pf-workspace-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;align-items:start}
+.pf-workspace-card{border:1px solid #2e4359;background:#102032;border-radius:12px;overflow:hidden}
+.pf-workspace-card header{display:flex;align-items:center;gap:10px;padding:16px;border-bottom:1px solid #2a4056;background:#14263a}
+.pf-workspace-card-icon{display:grid;place-items:center;background:#203b51;color:#9ed4e8;border-radius:8px;width:38px;height:38px;flex:none}
+.pf-workspace-card h2{font-size:17px;line-height:1.2;font-weight:700;flex:1;min-width:0}
+.pf-workspace-card header>span{font-size:11px;color:#98b0c7;white-space:nowrap}
+.pf-workspace-card-links{display:grid;padding:8px}
+.pf-workspace-card-links a{display:flex;align-items:center;gap:9px;color:#c3d5e8;padding:10px;border-radius:6px;font-size:13px;min-height:40px}
+.pf-workspace-card-links a>span{flex:1;min-width:0}.pf-workspace-card-links a>svg{flex:none;color:#7daec9}
+.pf-workspace-card-links a:hover{background:#213d52;color:#fff}
+.pf-workspace-empty{padding:16px;color:#9db0c7;font-size:13px}
+.pf-workspace-nav :is(button,a):focus-visible,.pf-workspace-home-page a:focus-visible{outline:2px solid #91e5ff;outline-offset:2px}
+@media(max-width:600px){.pf-cad-entry{padding:13px;gap:10px}.pf-cad-entry-action{font-size:0}.pf-workspace-home-search{width:100%}.pf-workspace-card-grid{gap:12px}}

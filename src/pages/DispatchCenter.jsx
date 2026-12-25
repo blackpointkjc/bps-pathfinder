@@ -788,7 +788,7 @@ function DispatchWorkspace({embedded=false}) {
                             params.set('call_id', selectedCall.id);
                             params.set('call_number', selectedCall.agency_cad_number || selectedCall.bps_reference || selectedCall.call_id || selectedCall.id);
                         }
-                        navigate(cadDestination('BOLOAlerts',params));
+                        navigate(createPageUrl('BOLOAlerts')+'?'+params.toString());
                     }} className="flex items-center gap-1 px-2 py-1 border border-amber-600/60 text-amber-400 hover:text-white rounded text-[10px]"><Megaphone className="w-2.5 h-2.5" /> New BOLO</button>
                     <CadVoiceBroadcastButton user={currentUser} />
                     <button onClick={() => setShowMessaging(!showMessaging)}

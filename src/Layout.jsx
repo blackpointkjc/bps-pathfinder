@@ -1,3 +1,7 @@
+import { CENTER_CONFIG, PAGE_TO_CENTERS, DESKTOP_CENTER_PAGE, pageLabel, workspaceSections } from '@/lib/workspaceCatalog';
+import { allowedCenters, canAccessPage, hasOperationalAccess, workspaceHome } from '@/lib/workspaceAccess';
+import WorkspaceNav from '@/components/workspace/WorkspaceNav';
+import '@/components/workspace/workspace-shell.css';
 import {isCompactCadAccount} from '@/lib/cadDisplaySettings';
 import OfficerAwayMode from '@/components/OfficerAwayMode';
 import {isCadWorkspace} from '@/lib/cadRequestPolicy';
@@ -60,291 +64,6 @@ import DisplayPreferences from '@/components/DisplayPreferences';
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-
-const CENTER_CONFIG = {
-  standards: {label:'Professional Standards', icon:ShieldCheck, groups:[{label:'Professional Standards',items:[['Standards Workspace','ProfessionalStandards',ShieldCheck]]}]},
-  visitor: {label:'Visitor Portal',icon:Users,groups:[{label:'Visitor Services',items:[['Visitor Portal','VisitorPortal',Users]]}]},
-  dispatch: {label:'Dispatch Center',icon:Radio,groups:[{label:'Dispatch Operations',items:[['Dispatch Queue','DispatchCenter',Radio]]}]},
-  cad: {
-    label: 'CAD Center',
-    icon: Radio,
-    groups: [
-      { label: 'Live Operations', items: [
-        ['Command Dashboard', 'CommandDashboard', Gauge],
-        ['Officer Queue', 'OfficerDispatchQueue', Radio],
-        ['Live Map', 'Navigation', MapIcon],
-        ['Unit Board', 'UnitStatus', Users],
-        ['BOLO / Alerts', 'BOLOAlerts', FileWarning],
-      ]},
-      { label: 'History & Intelligence', items: [
-        ['Call History', 'CallHistory', Clock3],
-
-      ]},
-      { label: 'CAD Administration', fullAccessOnly: true, items: [
-        ['Personnel', 'Personnel', Users],
-      ]},
-    ],
-  },
-  officer: {
-    label: 'Officer Center',
-    icon: Shield,
-    groups: [
-      { label: 'Quick Access', items: [
-        ['Dashboard', 'Dashboard', Gauge],
-        ['Time Clock', 'TimeClock', Clock3],
-        ['My Schedule', 'Schedule', Calendar],
-        ['Virginia Law', 'VirginiaFieldLawAssistant', BookOpen],
-      ]},
-      { label: 'Field Tools', items: [
-        ['Post Orders', 'PostOrders', BookOpen],
-        ['VA Trespass', 'VATrespassNotices', UserX],
-        ['VA Complaint', 'VACriminalComplaints', Shield],
-        ['VA Summons', 'Summons', FileText],
-        ['Witness Subpoena', 'WitnessSubpoenaRequest', FileText],
-      ]},
-      { label: 'Reports & Requests', items: [
-        ['Shift Handover', 'ShiftHandover', ClipboardCheck],
-        ['Daily Activity', 'DailyActivityReports', ClipboardList],
-        ['Incident Report', 'IncidentReports', AlertTriangle],
-        ['Parking Tickets', 'ParkingRecords', Car],
-        ['Search App Records', 'RecordsAssistant', Bot],
-        ['Maintenance', 'MaintenanceReports', Wrench],
-        ['Open Door', 'OpenDoorReports', DoorOpen],
-
-        ['Expense Report', 'ExpenseReports', DollarSign],
-        ['QR Patrol Scan', 'QRPatrolScan', MapPin],
-        ['Time Request', 'TimeRequests', CalendarClock],
-      ]},
-      { label: 'Schedule & Availability', items: [
-        ['Availability', 'OfficerAvailability', CalendarClock],
-        ['Open Shifts', 'OpenShifts', Briefcase],
-        ['Payroll Dates', 'OfficerPayrollDates', DollarSign],
-      ]},
-      { label: 'Communications', items: [
-        ['Teams Messages', 'OfficerInbox', MessageCircle],
-        ['Officer Chat', 'OfficerChat', Radio],
-        ['Announcements', 'Announcements', Bell],
-      ]},
-      { label: 'Profile & Training', items: [
-        ['My Profile', 'OfficerProfile', UserCheck],
-        ['My Performance', 'MyPerformanceAnalytics', BarChart3],
-
-        ['Training', 'OfficerTraining', GraduationCap],
-        ['Rank Structure', 'RankStructure', Shield],
-        ['Rank Duties', 'RankDuties', Shield],
-      ]},
-    ],
-  },
-  supervisor: {
-    label: 'Supervisor Center',
-    icon: ClipboardCheck,
-    groups: [
-      { label: 'My Shift', items: [
-        ['Dashboard', 'Dashboard', Gauge],
-        ['Time Clock', 'TimeClock', Clock3],
-        ['My Schedule', 'Schedule', Calendar],
-        ['My Dispatch Queue', 'OfficerDispatchQueue', Radio],
-      ]},
-      { label: 'Field Tools', items: [
-        ['Shift Handover', 'ShiftHandover', ClipboardCheck],
-        ['Post Orders', 'PostOrders', BookOpen],
-        ['Virginia Law', 'VirginiaFieldLawAssistant', BookOpen],
-        ['VA Trespass', 'VATrespassNotices', UserX],
-        ['VA Complaint', 'VACriminalComplaints', Shield],
-        ['VA Summons', 'Summons', FileText],
-        ['Witness Subpoena', 'WitnessSubpoenaRequest', FileText],
-      ]},
-      { label: 'Reports & Requests', items: [
-        ['Daily Activity', 'DailyActivityReports', ClipboardList],
-        ['Incident Report', 'IncidentReports', AlertTriangle],
-        ['Maintenance', 'MaintenanceReports', Wrench],
-        ['Open Door', 'OpenDoorReports', DoorOpen],
-
-        ['Expense Report', 'ExpenseReports', DollarSign],
-        ['QR Patrol Scan', 'QRPatrolScan', MapPin],
-        ['Time Request', 'TimeRequests', CalendarClock],
-      ]},
-      { label: 'Schedule & Availability', items: [
-        ['Availability', 'OfficerAvailability', CalendarClock],
-        ['Open Shifts', 'OpenShifts', Briefcase],
-        ['Payroll Dates', 'OfficerPayrollDates', DollarSign],
-      ]},
-      { label: 'Supervisor Operations', items: [
-        ['Live Field Oversight', 'SupervisorFieldOversight', ShieldCheck],
-        ['Action Items', 'SupervisorTasks', ClipboardList],
-      ]},
-      { label: 'Officer Oversight', items: [
-
-      ]},
-      { label: 'Communication & Profile', items: [
-        ['Supervisor Chat', 'SupervisorChat', MessageCircle],
-        ['Announcements', 'Announcements', Bell],
-        ['My Profile', 'OfficerProfile', UserCheck],
-        ['My Performance', 'MyPerformanceAnalytics', BarChart3],
-
-        ['Training', 'OfficerTraining', GraduationCap],
-        ['Rank Structure', 'RankStructure', Shield],
-        ['Rank Duties', 'RankDuties', Shield],
-      ]},
-    ],
-  },
-  admin: {
-    label: 'Administration',
-    icon: Settings,
-    groups: [
-      { label: 'Command', items: [
-        ['Admin Dashboard', 'AdminDashboard', Gauge],
-        ['Company Analytics', 'AdminAnalytics', BarChart3],
-        ['Location Tracker', 'AdminLocationTracker', MapPin],
-      ]},
-      { label: 'People & Accounts', items: [
-        ['Personnel & Command','AdminOfficerManagement',Users],
-        ['Duty & Attendance','AdminDutyAttendance',ClipboardCheck],
-        ['Accounts & Access','AdminUsers',UserCheck],
-        ['Client Accounts','ManageClients',Building2],
-      ]},
-      { label: 'Scheduling', items: [
-        ['Scheduling & Coverage','AdminScheduling',Calendar],
-        ['Time Off Approval','AdminPTOApproval',ClipboardCheck],
-      ]},
-      {label:'Support Time',items:[
-        ['Support Clock In','AdminSupportStaffClock',Clock3],
-      ]},
-      { label: 'Sites & Assets', items: [
-        ['Sites & Patrol','AdminLocations',Building2],
-        ['Company Assets','AdminAssets',Package],
-      ]},
-      { label: 'Reports & Quality', items: [
-        ['Report Review','AdminReports',ClipboardList],
-      ]},
-      { label: 'Company Communications', items: [
-        ['Announcements', 'AdminAnnouncements', Bell],
-      ]},
-      { label: 'QR Patrol', items: [
-      ]},
-      { label: 'System', items: [
-        ['Portal Settings', 'AdminPortalSettings', Settings],
-      ]},
-    ],
-  },
-  training: {
-    label: 'Trainer Center',
-    icon: GraduationCap,
-    groups: [
-      { label: 'Training Operations', items: [
-        ['Trainer Center', 'TrainerCenter', GraduationCap],
-        ['Training Documents', 'AdminDocuments', FileText],
-      ]},
-    ],
-  },
-  hr: {
-    label: 'HR Center',
-    icon: Users,
-    groups: [
-      { label: 'Employees', items: [
-        ['Company Employees', 'HRManageCompanyEmployees', Briefcase],
-        ['Time Entries', 'ManageTimeEntries', Clock3],
-        ['Divisions', 'AdminDivisions', Layers],
-      ]},
-      { label: 'Leave & Performance', items: [
-        ['Manual PTO', 'AdminManualPTO', CalendarClock],
-        ['PTO Loss Report', 'AdminPTOLossReport', AlertTriangle],
-
-      ]},
-    ],
-  },
-  support: {
-    label: 'Support Center',
-    icon: Clock3,
-    groups: [
-      { label: 'Support Operations', items: [
-        ['Support Staff Clock', 'AdminSupportStaffClock', Clock3],
-      ]},
-    ],
-  },
-  accounting: {
-    label: 'Accounting Center',
-    icon: DollarSign,
-    groups: [
-      { label: 'Payroll', items: [
-        ['Payroll Center', 'AccountingPayroll', DollarSign],
-        ['Payroll Dates', 'PayrollDates', CalendarClock],
-      ]},
-      { label: 'Billing & Expenses', items: [
-        ['Client Invoices', 'AccountingInvoices', FileText],
-        ['Bills, Expenses & Approvals', 'AccountingExpenses', DollarSign],
-      ]},
-      { label: 'Financial Overview', items: [
-        ['Company Profit', 'AccountingProfit', BarChart3],
-      ]},
-    ],
-  },
-  student: {
-    label: 'Student Portal',
-    icon: GraduationCap,
-    groups: [
-      { label: 'Training Portal', items: [
-        ['My Training', 'StudentPortal', GraduationCap],
-      ]},
-    ],
-  },
-  client: {
-    label: 'Client Center',
-    icon: Building2,
-    groups: [
-      { label: 'Overview', items: [
-        ['Dashboard', 'ClientDashboard', Gauge],
-        ['Security Alerts', 'ClientAlerts', AlertTriangle],
-        ['Calls for Service', 'ClientCallHistory', Radio],
-      ]},
-      { label: 'Site Operations', items: [
-        ['Site Schedule', 'ClientSchedule', Calendar],
-        ['Site Supervisors', 'ClientSupervisors', UserCheck],
-        ['Location Info', 'ClientLocation', MapPin],
-        ['Trespass Management', 'ClientTrespass', UserX],
-        ['Parking & Residents', 'ClientParkingRecords', Car],
-      ]},
-      { label: 'Reports & Documents', items: [
-        ['All Reports', 'ClientReports', FileText],
-        ['QR Patrol Reports', 'ClientQRReports', MapPin],
-        ['Training Documents', 'ClientDocuments', BookOpen],
-      ]},
-      { label: 'Requests & Billing', items: [
-        ['Special Requests', 'ClientSpecialRequests', CalendarClock],
-        ['Payroll & Invoicing', 'ClientPayrollReport', DollarSign],
-        ['Feedback', 'ClientFeedback', Award],
-      ]},
-    ],
-  },
-};
-
-// Personnel investigations have one home: the authorized IA workspace.
-const IA_MOVED_PAGES = new Set(['AdminSupervisorReports','AdminComplaints','AdminCommendations','AdminConfidentialReports','AdminPerformanceReviews']);
-Object.entries(CENTER_CONFIG).forEach(([key,config])=>{if(key!=='standards')config.groups.forEach(group=>{group.items=group.items.filter(([,page])=>!IA_MOVED_PAGES.has(page));});});
-
-const PAGE_TO_CENTERS = Object.entries(CENTER_CONFIG).reduce((map, [center, config]) => {
-  config.groups.forEach(group => group.items.forEach(([, page]) => {
-    map[page] = [...new Set([...(map[page] || []), center])];
-  }));
-  return map;
-}, {});
-
-const DESKTOP_CENTER_PAGE = {
-  standards:'ProfessionalStandards', visitor:'VisitorPortal',
-  dispatch:'DispatchCenter',
-  cad: 'CADCenter',
-  officer: 'OfficerCenter',
-  admin: 'AdminCenter',
-  hr: 'HRCenter',
-  support: 'AdminSupportStaffClock',
-  supervisor: 'SupervisorCenter',
-  client: 'ClientCenter',
-  training: 'TrainerCenter',
-  accounting: 'AccountingCenter',
-};
-Object.entries(DESKTOP_CENTER_PAGE).forEach(([center, page]) => {
-  PAGE_TO_CENTERS[page] = [...new Set([...(PAGE_TO_CENTERS[page] || []), center])];
-});
 
 const DESKTOP_LEGACY_TOOL_ROUTES = {
   CommandDashboard: ['cad','live','command'], OfficerDispatchQueue: ['cad','live','officerqueue'], Navigation: ['cad','live','map'], UnitStatus: ['cad','live','units'], BOLOAlerts: ['cad','alerts','bolo'], DispatcherShiftReports: ['dispatch','live','dispatch'], CallHistory: ['cad','history','history'], RecordsAssistant: ['officer','reports','records'], Personnel: ['cad','admin','personnel'], PathfinderReports: ['cad','admin','reports'], AdminPortal: ['admin','sites','siteassets','admin_site_assets_tool','operations'],
@@ -480,33 +199,6 @@ function roleName(user) {
   return 'AUTHORIZED EMPLOYEE';
 }
 
-function allowedCenters(user) {
-  const roles = normalizedRoles(user);
-  const rank = String(user?.rank || '').trim().toLowerCase().replace(/[.]/g, '').replace(/\s+/g, ' ');
-  const supervisor = user?.is_supervisor === true || roles.has('supervisor') || ['corporal', 'sergeant', 'sgt', 'first sergeant', 'lieutenant', 'lt', 'lt colonel', 'lieutenant colonel', 'lt col', 'captain', 'major', 'colonel'].includes(rank);
-  // Student and client accounts are separate identities, never employee overlays.
-  if (roles.has('client') || user?.user_type === 'client' || rank === 'client') return ['client'];
-  if (roles.has('student') || user?.user_type === 'student') return ['student'];
-  if (roles.has('visitor')) return ['visitor'];
-  if (hasWholeAppAccess(user)) return ['admin','standards',...(canAccessDispatchCenter(user)?['dispatch']:[]),'cad','officer','supervisor','hr','support','accounting','training','client','student'];
-  if (user?.role === 'admin') return ['admin',...(canAccessDispatchCenter(user)?['dispatch','cad']:[]),...(hasIAAccess(user)?['standards']:[]),...(canAccessAccounting(user)?['accounting']:[]),...(roles.has('trainer')?['training']:[])];
-
-  // Combine ALL assigned workspaces. Previously an early return for dispatch,
-  // supervisor or officer discarded HR/training/accounting and secondary roles.
-  const centers = [];
-  if (supervisor) centers.push('supervisor', 'cad', 'officer');
-  if (canAccessDispatchCenter(user)) centers.push('dispatch','cad');
-  if (roles.has('cad_access')) centers.push('cad');
-  if (roles.has('officer')) centers.push('officer', 'cad');
-  if (roles.has('hr') || rank === 'human resources') centers.push('hr');
-  if (roles.has('support_staff') || roles.has('support') || rank === 'support staff') centers.push('support');
-  if (canAccessAccounting(user)) centers.push('accounting');
-  if (roles.has('trainer')) centers.push('training');
-  if(hasIAAccess(user))centers.push('standards');
-  const primary=getRoleHome(user).center;
-  return [...new Set([...(centers.includes(primary)?[primary]:[]),...centers])];
-}
-
 const CENTER_DEFAULT_PAGE = {
   standards:'ProfessionalStandards', visitor:'VisitorPortal',
   dispatch:'DispatchCenter',
@@ -527,133 +219,18 @@ function defaultPageForCenter(center) {
 }
 
 function defaultPageForUser(user) {
-  return getRoleHome(user).page;
-}
-
-function canAccessPage(user, pageName) {
-  if (['CallHistory','CadResponseAnalytics'].includes(pageName)) return canAccessCadAdminPages(user);
-  if (pageName === 'DispatchCenter' || pageName === 'DispatcherShiftReports') return canAccessDispatchCenter(user);
-  // Post Orders are an authenticated field reference, never a public/client page.
-  if (pageName === 'PostOrders') {
-    const client = user?.user_type === 'client' || String(user?.rank || '').toLowerCase() === 'client' || (user?.additional_roles || []).some(role => String(role).toLowerCase() === 'client');
-    if (client) return false;
-    const roles = normalizedRoles(user);
-    const rank = String(user?.rank || '').toLowerCase();
-    return hasWholeAppAccess(user) || roles.has('officer') || roles.has('supervisor') || roles.has('cad_access') || ['officer','corporal','sergeant','first sergeant','lieutenant','captain','major','colonel','lt colonel','lieutenant colonel','unarmed officer','senior officer'].includes(rank);
-  }
-  if (['AdminPostOrders', 'ClientDocuments'].includes(pageName)) return false;
-  if (pageName === 'ProfessionalStandards') return hasIAAccess(user);
-  if (hasWholeAppAccess(user)) return true;
-  if ((user?.additional_roles||[]).includes('visitor')) return pageName === 'VisitorPortal';
-
-  if (pageName.startsWith('Accounting') || ['PayrollDates','AdminPayroll','AdminPayrollConfig','AdminExpenseApproval'].includes(pageName)) return canAccessAccounting(user);
-  // A client identity is exclusive: deny every non-client route, including
-  // shared/unmapped pages and communication tools, regardless of stale roles.
-  const clientIdentity = user?.user_type === 'client' || String(user?.rank || '').toLowerCase() === 'client' || (user?.additional_roles || []).some(role => String(role).toLowerCase() === 'client');
-  if (clientIdentity) return pageName === 'ClientCenter' || (PAGE_TO_CENTERS[pageName] || []).includes('client') && !(PAGE_TO_CENTERS[pageName] || []).some(center => center !== 'client');
-  const studentAccess = normalizedRoles(user).has('student');
-  if (studentAccess) return pageName === 'StudentPortal';
-  // Corporate browsing is suspended for every account, including admin.
-  if (pageName === 'CorporateBrowser' || pageName === 'AdminBrowserControl') return false;
-  if (pageName === 'OfficerInbox' || pageName === 'OutlookMail') return true;
-  if (['ManageClients','AdminPTOApproval','AdminPTOReview'].includes(pageName)) return user?.role === 'admin' || hasWholeAppAccess(user);
-  if (FULL_ACCESS_PAGES.has(pageName)) return hasFullAccess(user);
-  const centers = PAGE_TO_CENTERS[pageName];
-  if (!centers?.length) return true;
-
-  const roles = normalizedRoles(user);
-  const rank = String(user?.rank || '').trim().toLowerCase().replace(/[.]/g, '').replace(/\s+/g, ' ');
-  const clientOnly = roles.has('client') || user?.user_type === 'client';
-  const studentOnly = roles.has('student');
-  if (clientOnly) return centers.includes('client');
-  if (studentOnly) return centers.includes('student');
-
-  // Embedded-center access is broader than visible top-level workspace tabs.
-  // This keeps soft-mirrored buttons/navigation functional without exposing
-  // duplicate centers in the sidebar.
-  if (hasFullAccess(user)) {
-    const adminEmbedded = new Set(['admin','cad','officer','supervisor','hr','client']);
-    if (centers.some(center => adminEmbedded.has(center))) return true;
-  }
-  if (roles.has('supervisor') || ['corporal','sergeant','sgt','first sergeant','lieutenant','lt','lt colonel','lieutenant colonel','lt col','captain','major','colonel'].includes(rank)) {
-    if (centers.some(center => ['cad','supervisor','officer'].includes(center))) return true;
-  }
-  if (roles.has('trainer') && centers.includes('training')) return true;
-
-  const available = allowedCenters(user);
-  return centers.some(center => available.includes(center));
-}
-
-function pageLabel(pageName) {
-  for (const config of Object.values(CENTER_CONFIG)) {
-    for (const group of config.groups) {
-      const match = group.items.find(([, page]) => page === pageName);
-      if (match) return match[0];
-    }
-  }
-  return pageName?.replace(/([a-z])([A-Z])/g, '$1 $2') || 'Pathfinder';
+  return workspaceHome(user);
 }
 
 function Sidebar({ collapsed, mobile, mobileSection, user, activeCenter, setActiveCenter, currentPageName, search, setSearch, unreadCounts = {}, onCloseMobile, onToggleCollapsed, onLogout }) {
   const [showDeleteAccountDialog, setShowDeleteAccountDialog] = useState(false);
-  const [openNavGroup, setOpenNavGroup] = useState(() => sessionStorage.getItem(`bps-open-nav-group:${activeCenter}`) || '');
-  const allAllowedCenters = allowedCenters(user);
-  // Support Clock lives inside Admin and HR. Do not waste desktop sidebar space
-  // on a duplicate Support Center when the user already has another center.
-  const availableCenters = allAllowedCenters
-    .filter(center => center !== 'support' || allAllowedCenters.length === 1);
-  const center = CENTER_CONFIG[activeCenter] || CENTER_CONFIG.cad;
-  const mobileTitle = mobileSection === 'reports' ? 'REPORTS' : 'PATHFINDER TOOLS';
-  const query = search.trim().toLowerCase();
-  const desktopCenterPage = !mobile ? DESKTOP_CENTER_PAGE[activeCenter] : null;
-  const mobileCenters = availableCenters.includes('admin')
-    ? [...new Set([...availableCenters, 'cad', 'officer', 'supervisor', 'hr', 'client'])]
-    : availableCenters.includes('supervisor')
-      ? [...new Set([...availableCenters, 'officer'])] : availableCenters;
-  // The phone Tools drawer must expose every authorized page, not an empty
-  // list when the default 'tools' section is selected. Use the same center
-  // configuration and canAccessPage checks as desktop, grouped by workspace.
-  const sourceGroups = mobile
-    ? mobileCenters.flatMap(key => (CENTER_CONFIG[key]?.groups || [])
-        .filter(group => mobileSection !== 'reports' || /report|review|handover/i.test(group.label) || group.items.some(([name,page]) => /report|review|handover/i.test(name+' '+page)))
-        .map(group => ({...group, centerKey:key, label:`${CENTER_CONFIG[key].label} / ${group.label}`})))
-    : desktopCenterPage ? [] : center.groups;
-  // Main navigation stays in the centers. Only show individual tools for an
-  // explicit search or Reports request; never rebuild nested workspace sidebars.
-  const groups = (mobile && !query && !mobileSection ? [] : sourceGroups)
-    .filter(group => !group.fullAccessOnly || hasFullAccess(user))
-    .map(group => ({
-      ...group,
-      items: group.items.filter(([label, page]) => canAccessPage(user, page) &&
-        (mobileSection !== 'reports' || /report|review|handover/i.test(label+' '+page+' '+group.label)) &&
-        (!query || `${label} ${group.label}`.toLowerCase().includes(query))),
-    }))
-    .filter(group => group.items.length > 0);
-
-  useEffect(() => {
-    const groupForPage = sourceGroups
-      .filter(group => !group.fullAccessOnly || hasFullAccess(user))
-      .find(group => group.items.some(([, page]) => page === currentPageName));
-    const remembered = sessionStorage.getItem(`bps-open-nav-group:${activeCenter}`);
-    const next = mobileSection === 'reports' ? 'Reports' : (groupForPage?.label || remembered || groups[0]?.label || '');
-    setOpenNavGroup(next);
-    if (next) sessionStorage.setItem(`bps-open-nav-group:${activeCenter}`, next);
-  }, [activeCenter, currentPageName, mobileSection, user?.role, JSON.stringify(user?.additional_roles || [])]);
-
-  const setNavGroup = (label, isOpen) => {
-    const next = isOpen ? label : '';
-    setOpenNavGroup(next);
-    if (next) sessionStorage.setItem(`bps-open-nav-group:${activeCenter}`, next);
-    else sessionStorage.removeItem(`bps-open-nav-group:${activeCenter}`);
-  };
-
   return (
     <div className={`flex h-full flex-col bg-gradient-to-b from-[#071321] via-[#081522] to-[#050d17] ${mobile ? 'mobile-tool-library' : 'border-r border-[#183049] shadow-[12px_0_40px_rgba(0,0,0,.25)]'}`}>
       <div className="border-b border-[#1b3048] bg-[#091827]/90 px-3 py-2.5 backdrop-blur-xl">
         <div className={`flex items-center ${collapsed && !mobile ? 'justify-center' : 'gap-3'}`}>
           {(!collapsed || mobile) && <div className="min-w-0 flex-1">
             <div className="text-[12px] font-black tracking-[0.16em] text-white">{mobile ? mobileTitle : 'BPS PATHFINDER'}</div>
-            <div className="text-[9px] tracking-[0.16em] text-[#7290ad]">{mobile ? 'NAVIGATION, WORKSPACES & ACCOUNT' : 'BLACK POINT PROTECTION'}</div>
+            <div className="text-[9px] tracking-[0.16em] text-[#7290ad]">{'YOUR WORKSPACE'}</div>
           </div>}
           {mobile && (
             <button type="button" onClick={onCloseMobile} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#31506d] bg-[#13263a] text-white" aria-label="Close menu">
@@ -673,163 +250,8 @@ function Sidebar({ collapsed, mobile, mobileSection, user, activeCenter, setActi
           )}
         </div>
 
-        {!mobile && !collapsed && availableCenters.length > 1 && (
-          <div className="mt-3">
-            {mobile && <div className="mb-1.5 text-[8px] font-bold uppercase tracking-[0.18em] text-[#6886a3]">Workspace</div>}
-            {mobile ? (
-              <div className="relative">
-                {React.createElement(center.icon, { className: 'pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-cyan-300' })}
-                <select id="mobile-workspace-select" value={activeCenter} onChange={event => setActiveCenter(event.target.value)} aria-label="Open workspace" className="h-11 w-full min-w-0 rounded-lg border border-slate-600 bg-slate-900 pl-10 pr-3 text-base text-white">
-                  {availableCenters.map(key => <option key={key} value={key}>{CENTER_CONFIG[key].label}</option>)}
-                </select>
-              </div>
-            ) : (
-              <div className="rounded-xl border border-[#203a52] bg-[#07131f]/70 p-2.5 shadow-inner">
-                <div className="mb-1.5 flex items-center justify-between px-1">
-                  <span className="text-[8px] font-black uppercase tracking-[0.18em] text-[#6886a3]">Workspace</span>
-                  <span className="text-[8px] font-bold text-cyan-300">{center.label}</span>
-                </div>
-                <div className="relative">
-                  {React.createElement(center.icon, { className: 'pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-cyan-300' })}
-                  <Select value={activeCenter} onValueChange={setActiveCenter}>
-                    <SelectTrigger className="h-11 w-full border-[#315879] bg-gradient-to-r from-[#102c49] to-[#0c2238] pl-10 text-[11px] font-black text-white shadow-sm focus:ring-cyan-900/40" aria-label="Switch Pathfinder workspace">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="border-[#315879] bg-[#0b1928] text-white">
-                      {availableCenters.map(key => {
-                        const item = CENTER_CONFIG[key];
-                        const unreadSummary = centerUnreadSummary(key, unreadCounts);
-                        return <SelectItem key={key} value={key} className="focus:bg-[#15314f] focus:text-white">{item.label}{unreadSummary ? ` — ${unreadSummary}` : ''}</SelectItem>;
-                      })}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
       </div>
-
-      {(!collapsed || mobile) && (!desktopCenterPage || mobile) && <div className="px-3 pt-3">
-        <div className="flex items-center gap-2 rounded-lg border border-[#24435f] bg-[#07131f] px-3 py-2.5 shadow-inner transition focus-within:border-cyan-600/70 focus-within:ring-2 focus-within:ring-cyan-900/40">
-          <Search className="h-3.5 w-3.5 text-[#65819d]" />
-          <input value={search} onChange={event => setSearch(event.target.value)} aria-label={mobile ? 'Search authorized Pathfinder tools' : `Search ${center.label}`} placeholder={mobile ? 'Search all authorized tools…' : `Search ${center.label}`} className="w-full bg-transparent text-base text-white outline-none placeholder:text-[#849ab1] md:text-sm" />
-        </div>
-      </div>}
-
-      <nav className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y px-2 py-2">
-        {mobile && !mobileSection && !query && (
-          <>
-            <div className="mb-2 px-1 text-[10px] font-black uppercase tracking-[0.12em] text-[#92b8d4]">Workspaces</div>
-            <div className="mb-3 grid grid-cols-2 gap-2" aria-label="Pathfinder centers">
-              {mobileCenters.map(key => {
-                const item = CENTER_CONFIG[key];
-                const Icon = item.icon;
-                return (
-                  <Link key={key} to={createPageUrl(DESKTOP_CENTER_PAGE[key] || defaultPageForCenter(key))} onClick={onCloseMobile} className="flex min-h-12 items-center gap-2.5 rounded-xl border border-[#315879] bg-[#0e2236] px-3 py-3 text-[12px] font-bold text-slate-100 transition hover:border-cyan-500 hover:bg-[#153552]">
-                    <Icon className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
-                    <span className="truncate">{item.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          </>
-        )}
-        {collapsed && !mobile && (
-          <div className="mb-2 space-y-1 border-b border-[#1b3048] pb-2">
-            {availableCenters.map(key => {
-              const item = CENTER_CONFIG[key];
-              const Icon = item.icon;
-              const target = DESKTOP_CENTER_PAGE[key] || defaultPageForCenter(key);
-              return (
-                <Link
-                  key={`collapsed-${key}`}
-                  to={createPageUrl(target)}
-                  onClick={() => setActiveCenter(key)}
-                  title={item.label}
-                  className={`flex h-10 w-full items-center justify-center rounded-lg border transition ${activeCenter === key ? 'border-cyan-500/60 bg-[#12304a] text-cyan-300' : 'border-transparent text-[#6683a0] hover:bg-[#0d2236] hover:text-white'}`}
-                >
-                  <Icon className="h-4 w-4" />
-                </Link>
-              );
-            })}
-          </div>
-        )}
-        {mobile && !mobileSection && !query && (
-          <>
-            <div className="mb-2 px-1 text-[10px] font-black uppercase tracking-[0.12em] text-[#92b8d4]">Communication</div>
-            <div className="mb-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-              <Link to={createPageUrl('OfficerInbox')} onClick={() => onCloseMobile?.()} className="relative flex min-h-10 items-center gap-2 rounded-lg border border-[#315879] bg-[#0e2236] px-2.5 py-2 text-[10px] font-black text-slate-100 hover:border-cyan-500 hover:bg-[#153552]">
-                <MessageCircle className="h-3.5 w-3.5 text-cyan-300" /><span>Teams</span>
-                {!!unreadCounts.OfficerInbox && <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[8px] text-white">{unreadCounts.OfficerInbox > 99 ? '99+' : unreadCounts.OfficerInbox}</span>}
-              </Link>
-              <Link to={createPageUrl('OutlookMail')} onClick={() => onCloseMobile?.()} className="relative flex min-h-10 items-center gap-2 rounded-lg border border-[#315879] bg-[#0e2236] px-2.5 py-2 text-[10px] font-black text-slate-100 hover:border-blue-500 hover:bg-[#153552]">
-                <Mail className="h-3.5 w-3.5 text-blue-300" /><span>Outlook</span>
-                {!!unreadCounts.OutlookMail && <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[8px] text-white">{unreadCounts.OutlookMail > 99 ? '99+' : unreadCounts.OutlookMail}</span>}
-              </Link>
-              {(hasFullAccess(user) || hasRole(user, 'officer')) && <Link to={createPageUrl('OfficerChat')} onClick={() => onCloseMobile?.()} className="relative flex min-h-10 items-center gap-2 rounded-lg border border-[#315879] bg-[#0e2236] px-2.5 py-2 text-[10px] font-black text-slate-100 hover:border-cyan-500 hover:bg-[#153552]"><Radio className="h-3.5 w-3.5 text-cyan-300" /><span>Officer Chat</span>{!!unreadCounts.OfficerChat && <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[8px] text-white">{unreadCounts.OfficerChat > 99 ? '99+' : unreadCounts.OfficerChat}</span>}</Link>}
-              {(hasFullAccess(user) || allowedCenters(user).includes('supervisor')) && <Link to={createPageUrl('SupervisorChat')} onClick={() => onCloseMobile?.()} className="relative flex min-h-10 items-center gap-2 rounded-lg border border-[#315879] bg-[#0e2236] px-2.5 py-2 text-[10px] font-black text-slate-100 hover:border-emerald-500 hover:bg-[#153552]"><ShieldCheck className="h-3.5 w-3.5 text-emerald-300" /><span>Supervisor</span>{!!unreadCounts.SupervisorChat && <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[8px] text-white">{unreadCounts.SupervisorChat > 99 ? '99+' : unreadCounts.SupervisorChat}</span>}</Link>}
-              <Link to={createPageUrl('Announcements')} onClick={() => onCloseMobile?.()} className="relative flex min-h-10 items-center gap-2 rounded-lg border border-[#315879] bg-[#0e2236] px-2.5 py-2 text-[10px] font-black text-slate-100 hover:border-amber-500 hover:bg-[#153552]">
-                <Bell className="h-3.5 w-3.5 text-amber-300" /><span>Announcements</span>
-                {!!unreadCounts.Announcements && <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[8px] text-white">{unreadCounts.Announcements > 99 ? '99+' : unreadCounts.Announcements}</span>}
-              </Link>
-            </div>
-          </>
-        )}
-
-        {!mobile && (
-          <>
-            {(!collapsed || mobile) && <div className="mb-1 px-2.5 pt-1 text-[8px] font-black uppercase tracking-[0.18em] text-[#5f7d99]">Communication</div>}
-            <Link to={createPageUrl('OfficerInbox')} className={`relative mb-1 flex min-h-10 items-center gap-2.5 rounded-lg border px-2.5 py-2 ${currentPageName === 'OfficerInbox' ? 'border-cyan-500/60 bg-[#12304a] text-white' : 'border-[#24415e] bg-[#0b1928] text-[#9bb2c9]'} ${collapsed ? 'justify-center px-0' : ''}`}><MessageCircle className="h-4 w-4 text-cyan-300" />{!collapsed && <span className="text-[11px] font-black">TEAMS MESSAGES</span>}</Link>
-            <Link to={createPageUrl('OutlookMail')} className={`relative mb-1 flex min-h-10 items-center gap-2.5 rounded-lg border px-2.5 py-2 ${currentPageName === 'OutlookMail' ? 'border-blue-500/60 bg-[#12304a] text-white' : 'border-[#24415e] bg-[#0b1928] text-[#9bb2c9]'} ${collapsed ? 'justify-center px-0' : ''}`}><Mail className="h-4 w-4 text-blue-300" />{!collapsed && <span className="text-[11px] font-black">OUTLOOK MAIL</span>}</Link>
-            {(hasFullAccess(user) || hasRole(user, 'officer')) && <Link to={createPageUrl('OfficerChat')} className={`relative mb-1 flex min-h-10 items-center gap-2.5 rounded-lg border px-2.5 py-2 ${currentPageName === 'OfficerChat' ? 'border-cyan-500/60 bg-[#12304a] text-white' : 'border-[#24415e] bg-[#0b1928] text-[#9bb2c9]'} ${collapsed ? 'justify-center px-0' : ''}`}><Radio className="h-4 w-4 text-cyan-300" />{!collapsed && <span className="text-[11px] font-black">OFFICER CHAT</span>}</Link>}
-            {(hasFullAccess(user) || allowedCenters(user).includes('supervisor')) && <Link to={createPageUrl('SupervisorChat')} className={`relative mb-1 flex min-h-10 items-center gap-2.5 rounded-lg border px-2.5 py-2 ${currentPageName === 'SupervisorChat' ? 'border-emerald-500/60 bg-[#123a35] text-white' : 'border-[#24415e] bg-[#0b1928] text-[#9bb2c9]'} ${collapsed ? 'justify-center px-0' : ''}`}><ShieldCheck className="h-4 w-4 text-emerald-300" />{!collapsed && <span className="text-[11px] font-black">SUPERVISOR CHAT</span>}</Link>}
-            <Link to={createPageUrl('Announcements')} className={`relative mb-2 flex min-h-10 items-center gap-2.5 rounded-lg border px-2.5 py-2 ${currentPageName === 'Announcements' ? 'border-amber-500/60 bg-[#3a2d12] text-white' : 'border-[#24415e] bg-[#0b1928] text-[#9bb2c9]'} ${collapsed ? 'justify-center px-0' : ''}`}><Bell className="h-4 w-4 text-amber-300" />{!collapsed && <span className="text-[11px] font-black">ANNOUNCEMENTS</span>}</Link>
-          </>
-        )}
-
-        {groups.map((group) => {
-          // The Pathfinder Tools window is a page launcher, not another copy of
-          // every center's nested navigation. Keep group names internally for
-          // filtering/search, but do not render rows such as
-          // "Admin Center / Command" or "Officer Center / Field Tools".
-          const groupOpen = mobile || Boolean(query) || openNavGroup === group.label;
-          return (
-            <div key={`${activeCenter}:${group.label}`} className={mobile ? 'mb-1' : 'mb-2'}>
-              {!mobile && !collapsed && (
-                <button
-                  type="button"
-                  onClick={() => { if (!query) setNavGroup(group.label, !groupOpen); }}
-                  aria-expanded={groupOpen}
-                  className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-bold uppercase tracking-[0.06em] text-[#9fc6e3] transition hover:bg-[#0d2135] hover:text-white"
-                >
-                  <span>{group.label}</span>
-                  <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${groupOpen ? 'rotate-180' : ''}`} />
-                </button>
-              )}
-              {groupOpen && (
-                <div className="space-y-1 pb-1">
-                  {group.items.map(([label, page, Icon]) => {
-                    const active = page === 'AdminAbsenceCoverage' ? currentPageName === 'AdminCenter' && new URLSearchParams(window.location.search).get('admin_ops_section') === 'coverage' : currentPageName === page;
-                    return <Link key={page} to={page === 'AdminAbsenceCoverage' ? '/AdminOfficerManagement' : createPageUrl(page)} title={collapsed && !mobile ? label : undefined} onClick={() => { setNavGroup(group.label, true); onCloseMobile?.(); }} className={`relative flex min-h-10 items-center gap-2.5 rounded-lg border px-2.5 py-2 transition-all duration-200 ${active ? 'border-[#2f6f9d] bg-[#12304a] text-white shadow-[0_6px_18px_rgba(0,0,0,.18)]' : 'border-transparent text-[#91a8bf] hover:bg-[#0d2236] hover:text-white'} ${collapsed && !mobile ? 'justify-center px-0' : ''}`}>
-                      {active && <span className="absolute bottom-2 left-0 top-2 w-1 rounded-r-full bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,.55)]" />}
-                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#7ec1ff]' : 'text-[#6683a0]'}`} />
-                      {(!collapsed || mobile) && <span className="min-w-0 flex-1 text-[11px] font-bold leading-tight">{label}</span>}
-                      {!!unreadCounts[page] && (
-                        <span className="ml-auto flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-[9px] font-black leading-none text-white shadow-sm">
-                          {unreadCounts[page] > 99 ? '99+' : unreadCounts[page]}
-                        </span>
-                      )}
-                    </Link>;
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-        {mobile && (query || mobileSection) && groups.length===0 && <div className="px-3 py-8 text-center text-sm text-[#a2bed6]">{query?'No authorized pages match your search.':'No additional pages are assigned to this account.'}</div>}
-      </nav>
-
+      <WorkspaceNav user={user} page={currentPageName} search={search} setSearch={setSearch} unreadCounts={unreadCounts} onNavigate={onCloseMobile} reportsOnly={mobileSection==='reports'}/>
       <div className={`border-t border-[#1b3048] bg-[#06101b]/95 backdrop-blur ${mobile ? 'mobile-tool-footer' : 'p-2.5'}`}>
         {(!collapsed || mobile) && <div className={`${mobile ? 'mobile-account-card' : 'mb-2'} rounded-lg border border-[#25435e] bg-gradient-to-br from-[#0e2033] to-[#0a1726] px-3 py-2.5 shadow-inner`}>
           <div className="flex min-w-0 items-center gap-2.5">
@@ -1291,7 +713,7 @@ export default function Layout({ children, currentPageName }) {
     // accounts can open CAD through permission flags that are not represented in
     // role/additional_roles, so a narrow role gate could silently disable alerts.
     const roles = normalizedRoles(user);
-    const isNonOperational = user?.user_type === 'client' || roles.has('client') || roles.has('student');
+    const isNonOperational = !hasOperationalAccess(user);
     if (!user?.id || isNonOperational) return undefined;
     let cancelled = false;
 
@@ -1551,17 +973,16 @@ export default function Layout({ children, currentPageName }) {
   };
 
   if (!canAccessPage(user, currentPageName)) {
-    return <Navigate to={createPageUrl(defaultPageForUser(user, true))} replace />;
+    return currentPageName==='Home' ? <div className="fixed inset-0 grid place-items-center bg-slate-950 text-white"><div className="text-center"><h1 className="text-xl font-semibold">No workspace access</h1><p className="mt-2 text-slate-400">Contact an administrator for assigned access.</p><button className="mt-4 rounded border px-4 py-2" onClick={()=>logout(true)}>Sign out</button></div></div> : <Navigate to={createPageUrl(workspaceHome(user))} replace />;
   }
 
   // Keep direct task and tool routes on the page the user opened. Center pages
   // remain available from the workspace selector, but desktop navigation must not
   // rewrite an inner-page URL back to a center landing page.
   const criticalOutage = outages.some(item => item.severity === 'outage');
-  const centerLabel = currentPageName==='DispatchCenter'||currentPageName==='DispatcherShiftReports' ? 'Dispatch Center' : ['CADCenter','CommandDashboard'].includes(currentPageName) ? 'CAD Operations' : (CENTER_CONFIG[activeCenter]?.label || 'CAD Center');
-  const userHome = getRoleHome(user);
-  const userHomePage = userHome.page;
-  const userHomeLabel = userHome.label;
+  const centerLabel = isCadWorkspace(currentPageName) && currentPageName!=='DispatchCenter' && currentPageName!=='OfficerDispatchQueue' ? 'CAD Operations' : currentPageName==='DispatchCenter'||currentPageName==='DispatcherShiftReports'?'Dispatch':pageLabel(currentPageName);
+  const userHomePage = workspaceHome(user);
+  const userHomeLabel = userHomePage==='Home'?'Workspace':getRoleHome(user).label;
 
   // Keep OAuth completion listeners available without blocking any workspace.
 
@@ -1578,7 +999,7 @@ export default function Layout({ children, currentPageName }) {
     </div></AcceptableUseGate>;
   }
 
-  return <AcceptableUseGate user={user}><MicrosoftMailSetupGate user={user} enabled={false}><div data-popup-fit-account={isCompactCadAccount(user?.id)?'true':undefined} data-cad-fit-account={isCompactCadAccount(user?.id)&&isCadWorkspace(currentPageName)?'true':undefined} className="fixed inset-0 flex overflow-hidden bg-[#050a12] text-white cad-app"><PerformanceReviewTaskGate user={user} />{backgroundServicesReady && !isCadWorkspace(currentPageName) && <NotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <OutlookNotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <TeamsNotificationMonitor user={user} />}<SupervisorOperationsMonitor user={user} enabled={backgroundServicesReady} /><CadSourceSyncMonitor user={user} /><GlobalMessageBanner user={user} />{allowedCenters(user).includes('cad') && <OfficerDistressBanner currentUser={user} isDispatchOrAdmin={user?.role==='admin'||user?.role==='dispatch'||normalizedRoles(user).has('dispatch')||normalizedRoles(user).has('supervisor')||hasWholeAppAccess(user)} />}<CadVoiceBroadcastMonitor user={user} />{!(normalizedRoles(user).has('student') || user?.user_type === 'student') && <WelcomeBriefing user={user} />}<MandatoryReadGate user={user} /><ForcedOOSOverlay /><OfficerAwayMode key={user?.id} user={user} alertActive={!!propertyAlert} />
+  return <AcceptableUseGate user={user}><MicrosoftMailSetupGate user={user} enabled={false}><div data-popup-fit-account={isCompactCadAccount(user?.id)?'true':undefined} data-cad-fit-account={isCompactCadAccount(user?.id)&&isCadWorkspace(currentPageName)?'true':undefined} className="fixed inset-0 flex overflow-hidden bg-[#050a12] text-white cad-app"><PerformanceReviewTaskGate user={user} />{backgroundServicesReady && !isCadWorkspace(currentPageName) && <NotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <OutlookNotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <TeamsNotificationMonitor user={user} />}<SupervisorOperationsMonitor user={user} enabled={backgroundServicesReady} />{hasOperationalAccess(user)&&<CadSourceSyncMonitor user={user} />}<GlobalMessageBanner user={user} />{hasOperationalAccess(user) && <OfficerDistressBanner currentUser={user} isDispatchOrAdmin={user?.role==='admin'||user?.role==='dispatch'||normalizedRoles(user).has('dispatch')||normalizedRoles(user).has('supervisor')||hasWholeAppAccess(user)} />}{hasOperationalAccess(user)&&<CadVoiceBroadcastMonitor user={user} />}{!(normalizedRoles(user).has('student') || user?.user_type === 'student') && <WelcomeBriefing user={user} />}<MandatoryReadGate user={user} /><ForcedOOSOverlay /><OfficerAwayMode key={user?.id} user={user} alertActive={!!propertyAlert} />
     <AnimatePresence>{mobileOpen && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100050] flex items-stretch justify-start bg-black/75 p-0 backdrop-blur-[4px]" onClick={() => { setMobileOpen(false); setMobileSection(null); }}>
       <motion.section initial={{ x: -40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -40, opacity: 0 }} transition={{ type: 'spring', damping: 28, stiffness: 300 }} className="pathfinder-mobile-drawer h-[100dvh] max-h-[100dvh] w-[min(92vw,420px)] overflow-hidden rounded-r-2xl border-r border-[#315879] bg-[#06101b] shadow-[0_30px_100px_rgba(0,0,0,.7)]" role="dialog" aria-modal="true" aria-label={mobileSection === 'reports' ? 'Reports' : 'Pathfinder tools'} onClick={event => event.stopPropagation()}>
         <Sidebar mobile mobileSection={mobileSection} user={user} activeCenter={activeCenter} setActiveCenter={switchCenter} currentPageName={currentPageName} search={search} setSearch={setSearch} unreadCounts={unreadCounts} onCloseMobile={() => { setMobileOpen(false); setMobileSection(null); }} onLogout={() => { if (user?.id) sessionStorage.removeItem(`bps-role-home-routed:${user.id}`); logout(true); }} />
@@ -1642,6 +1063,9 @@ export default function Layout({ children, currentPageName }) {
       </motion.div>
     )}</AnimatePresence>, document.body) : null}
 
+    {!isCadWorkspace(currentPageName)&&!['BOLOAlerts','CallHistory','DispatcherShiftReports'].includes(currentPageName)&&<aside className="pf-unified-rail hidden xl:flex" aria-label="Pathfinder workspace navigation">
+      <Sidebar user={user} currentPageName={currentPageName} search={search} setSearch={setSearch} unreadCounts={unreadCounts} onLogout={()=>logout(true)}/>
+    </aside>}
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="pathfinder-header relative z-[300] flex min-h-14 shrink-0 items-center justify-between border-b border-[#1c3049] bg-[#08111f] px-2 pb-0 md:px-5" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
@@ -1681,7 +1105,7 @@ export default function Layout({ children, currentPageName }) {
             <span>{criticalOutage ? 'Outage' : 'System'}</span>
             {outages.length > 0 && <span className="rounded-full bg-black/25 px-1.5 py-0.5 text-[8px]">{outages.length}</span>}
           </button>
-          <div ref={gpsMenuRef} className={allowedCenters(user).length === 1 && allowedCenters(user)[0] === 'student' ? 'hidden' : 'relative flex shrink-0 items-center'}>
+          <div ref={gpsMenuRef} className={!hasOperationalAccess(user) ? 'hidden' : 'relative flex shrink-0 items-center'}>
             <div className={`inline-flex h-9 shrink-0 items-stretch overflow-hidden rounded-lg border transition ${externalGps.connected ? 'border-cyan-500/70 bg-cyan-950/35 text-cyan-100' : 'border-slate-600 bg-slate-900/70 text-slate-200'}`}>
               <button
                 type="button"
@@ -1825,7 +1249,7 @@ export default function Layout({ children, currentPageName }) {
             </div>,
             document.body
           )}
-          <CadAudioToggle />
+          {hasOperationalAccess(user)&&<CadAudioToggle />}
 
           <HeaderClock />
 
@@ -1837,7 +1261,7 @@ export default function Layout({ children, currentPageName }) {
         <span className="pf-phone-page-eyebrow">BPS PATHFINDER · {centerLabel}</span>
         <strong>{pageLabel(currentPageName)}</strong>
       </div>}
-      <GlobalOperationsTicker user={user} currentPageName={currentPageName} />
+      {hasOperationalAccess(user)&&<GlobalOperationsTicker user={user} currentPageName={currentPageName} />}
       <CommandPromotionBanner user={user}/>
 
       <AdminClientPreviewBar user={user} activeCenter={activeCenter} />
@@ -1851,8 +1275,8 @@ export default function Layout({ children, currentPageName }) {
       </Link>
       {canAccessPage(user, 'OfficerDispatchQueue') ? (
         <Link to={createPageUrl('OfficerDispatchQueue')} aria-current={currentPageName === 'OfficerDispatchQueue' ? 'page' : undefined} className="pf-phone-nav-item"><Radio aria-hidden="true" /><span>Calls</span></Link>
-      ) : canAccessPage(user, 'CommandDashboard') ? (
-        <Link to={createPageUrl('CommandDashboard')} aria-current={currentPageName === 'CommandDashboard' ? 'page' : undefined} className="pf-phone-nav-item"><Radio aria-hidden="true" /><span>CAD</span></Link>
+      ) : canAccessPage(user, 'CADCenter') ? (
+        <Link to={createPageUrl('CADCenter')} aria-current={currentPageName === 'CommandDashboard' ? 'page' : undefined} className="pf-phone-nav-item"><Radio aria-hidden="true" /><span>CAD</span></Link>
       ) : (
         <Link to={createPageUrl(userHomePage)} className="pf-phone-nav-item"><Gauge aria-hidden="true" /><span>Overview</span></Link>
       )}
