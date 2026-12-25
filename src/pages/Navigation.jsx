@@ -95,7 +95,7 @@ export default function Navigation(props={}){
  const shared=useOptionalDashboardData();
  return shared?<NavigationWorkspace {...props}/>:<DashboardDataProvider><NavigationWorkspace {...props}/></DashboardDataProvider>;
 }
-function NavigationWorkspace({embedded=false}={}) {
+function NavigationWorkspace({embedded=false,onWindowBack,onWindowMaximize,windowMaximized=false}={}) {
     const unifiedHeader = Boolean(useContext(CadHeaderTarget));
     const navigate = useNavigate();
     const [currentLocation, setCurrentLocation] = useState(null);
@@ -1860,11 +1860,11 @@ function NavigationWorkspace({embedded=false}={}) {
             <div ref={toolbarRef} className="absolute left-0 right-0 top-0 z-[1010]">
              <CadHeaderActions inline={mapFullscreen}>
                 <LiveMapToolbar unified={unifiedHeader && !mapFullscreen} user={currentUser} status={unitStatus} saving={statusSaving} onStatusChange={handleStatusChange}
-                    onBack={() => navigate(cadDestination('CommandDashboard'))} onToggleIndex={embedded&&!isNavigating&&!mapFullscreen?()=>setCadIndexOpen(v=>!v):undefined} indexOpen={cadIndexOpen} onRecenter={recenter}
+                    onBack={onWindowBack||(()=>navigate(cadDestination('CommandDashboard')))} onToggleIndex={embedded&&!isNavigating&&!mapFullscreen?()=>setCadIndexOpen(v=>!v):undefined} indexOpen={cadIndexOpen} onRecenter={recenter}
                     onRefreshCalls={() => { clearBase44ReadCacheMatching('function:getActiveDispatchCalls:'); clearBase44ReadCacheMatching('entity:DispatchCall:'); clearActiveDispatchCallMemoryCache(); fetchCalls(); }} callsRefreshing={callsRefreshing}
                     callsStatus={callsError || (callsCheckedAt ? 'Calls checked ' + formatEasternTime(callsCheckedAt) : cadLoading?'Loading calls':'CAD read not yet confirmed')}
                     criticalCount={criticalCalls.length}
-                    fullscreen={mapFullscreen} onToggleFullscreen={toggleMapFullscreen}
+                    fullscreen={onWindowMaximize?windowMaximized:mapFullscreen} onToggleFullscreen={onWindowMaximize||toggleMapFullscreen}
                     gpsLabel={!isLiveTracking && (externalReceiver.connected || externalReceiver.connecting) ? (externalReceiver.connecting&&!externalReceiver.connected?'External antenna reconnecting…':externalReceiver.lastFixAt ? 'External antenna connected · Waiting for fresh satellite fix' : 'External antenna connected · No satellite fix yet') : !isLiveTracking && externalReceiver.portGranted ? 'External antenna authorized · Reconnecting receiver' : isLiveTracking ? `${gpsFixSource === 'external_serial' ? 'External antenna' : 'Device GPS'} · ${Math.round(Number(gpsQuality?.accuracy || 0))} m` : gpsQuality?.state === 'denied' ? 'Allow location access' : gpsQuality?.state === 'acquiring' ? 'Acquiring GPS…' : 'GPS signal lost · last known position'}
                     gpsActive={isLiveTracking} online={isOnline} speed={speed} unitCount={onlineUnits.length} callCount={displayedCalls.length} unassignedCount={unassignedCalls.length} />
              </CadHeaderActions>

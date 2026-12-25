@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import useRecentPropertyIncidents from '@/hooks/useRecentPropertyIncidents';
 import { CadHeaderTarget } from '@/components/dispatch/cad/CadHeaderActions';
+import CadFloatingWindows from '@/components/dispatch/cad/CadFloatingWindows';
+import {updateCadWindows} from '@/lib/cadWindowModel';
 import CadMyStatus from '@/components/dispatch/cad/CadMyStatus';
 import usePropertyAssignmentCalls from '@/hooks/usePropertyAssignmentCalls';
 import { withoutClosedPropertyCalls } from '@/lib/cadWorkspaceModel';
@@ -33,6 +35,7 @@ const CadOperations = lazy(() => import('@/components/dispatch/cad/CadOperations
 const CadCommandPalette=lazy(()=>import('@/components/dispatch/cad/CadCommandPalette'));
 const CadResourceBoard=lazy(()=>import('@/components/dispatch/cad/CadResourceBoard'));
 const CadResponseAnalytics=lazy(()=>import('@/components/dispatch/cad/CadResponseAnalytics'));
+const DispatchWindow=lazy(()=>import('./DispatchCenter'));
 const Navigation=lazy(()=>import('./Navigation'));
 const BOLOAlerts=lazy(()=>import('./BOLOAlerts'));
 const CallHistory=lazy(()=>import('./CallHistory'));
@@ -70,6 +73,32 @@ function CadShell({ embedded = false }) {
   const hostRef = useRef(null);
   const { calls: liveCalls, loading, rateLimited, manualRefresh } = useDashboardData();
   const { rows, loading: rosterLoading, error: rosterError, directoryError, lastVerifiedAt, refresh: refreshRoster } = useCadRoster();
+  const [windows,setWindows]=useState([]);
+  const orderRef=useRef(0);
+  const requestRef=useRef(0);
+  const openWindow=useCallback((id,request)=>{
+    const order=++orderRef.current;
+    const nextRequest=request?{...request,id:++requestRef.current}:undefined;
+    setWindows(previous=>{
+      const current=previous.find(entry=>entry.id===id);
+      return current?updateCadWindows(previous,id,{minimized:false,order,...(nextRequest?{request:nextRequest}:{})}):[...previous,{id,order,minimized:false,maximized:false,request:nextRequest}];
+    });
+  },[]);
+  const closeWindow=useCallback(id=>setWindows(previous=>previous.filter(entry=>entry.id!==id)),[]);
+  const minimizeWindow=useCallback(id=>setWindows(previous=>updateCadWindows(previous,id,{minimized:true})),[]);
+  const maximizeWindow=useCallback(id=>setWindows(previous=>previous.map(entry=>entry.id===id?{...entry,maximized:!entry.maximized}:entry)),[]);
+  const permittedWindows=windows.filter(entry=>entry.id!=='dispatch'||dispatchAllowed);
+  const activeWindow=permittedWindows.filter(entry=>!entry.minimized).reduce((top,entry)=>!top||entry.order>top.order?entry:top,null)?.id;
+  const raiseWindow=useCallback(id=>{
+    const order=++orderRef.current;
+    setWindows(previous=>{
+      const current=previous.find(entry=>entry.id===id);
+      if(!current)return previous;
+      if(!current.minimized&&previous.every(entry=>entry.minimized||entry.order<=current.order))return previous;
+      return updateCadWindows(previous,id,{minimized:false,order});
+    });
+  },[]);
+  useEffect(()=>{if(!dispatchAllowed)closeWindow('dispatch')},[dispatchAllowed,closeWindow]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [headerTarget, setHeaderTarget] = useState(null);
   const [pageToolsOpen, setPageToolsOpen] = useState(false);
@@ -112,6 +141,7 @@ function CadShell({ embedded = false }) {
 
   const select = (nextSection, tool, extra = {}) => {
     if(tool==='dispatch')return;
+    if(tool==='map'&&!Object.keys(extra).length){openWindow('map');return;}
     if(['history','response'].includes(tool)&&!adminAllowed)return;
     const next = new URLSearchParams(location.search);
     next.set(embedded ? 'cad_section' : 'section', nextSection);
@@ -129,10 +159,7 @@ function CadShell({ embedded = false }) {
 
   const openDispatch = (call=null,create=false) => {
     if(!dispatchAllowed)return;
-    const next=new URLSearchParams();
-    if(call?.id)next.set('call_id',String(call.id));
-    if(create)next.set('new','1');
-    navigate(createPageUrl('DispatchCenter')+(next.size?'?'+next.toString():''));
+    openWindow('dispatch',call?.id?{callId:String(call.id)}:create?{newIncident:true}:undefined);
   };
 
   const refreshAll = useCallback(() => {
@@ -149,16 +176,9 @@ function CadShell({ embedded = false }) {
     updateDisplay(previous=>({...previous,monitor:!previous.monitor}));
   };
 
-  // A detached map runs in its own browser window, so a dispatcher can keep the
-  // tactical picture on a second monitor while the queue stays on the first.
-  const openDetachedMap = () => {
-    const popup = window.open(
-      `${createPageUrl('CADCenter')}?section=live&tool=map&detached=1`,
-      'pathfinder-cad-map',
-      'popup=yes,width=1500,height=950',
-    );
-    popup?.focus?.();
-  };
+  // Both live workstations open within the application; legacy URL deep links
+  // still resolve to their full pages when opened directly.
+  const openMapWindow = () => openWindow('map');
 
   // CommandCentral keyboard model: Ctrl/Cmd + K opens quick find from any
   // screen, Alt + 1-6 jumps between live workstations and Alt + R refreshes.
@@ -230,9 +250,9 @@ function CadShell({ embedded = false }) {
     },
     {
       id: 'cmd-detach',
-      label: 'Detach live map window',
-      detail: 'Open the tactical map on a second monitor',
-      run: openDetachedMap,
+      label: 'Open live map window',
+      detail: 'Open or restore the in-app navigation window',
+      run: openMapWindow,
     },
     {
       id: 'cmd-analytics',
@@ -240,7 +260,7 @@ function CadShell({ embedded = false }) {
       detail: 'Dispatch, acknowledgement, arrival and clearance times',
       run: () => select('analysis', 'response'),
     },
-  ].filter(command=>(active.id!=='command'||command.id!=='cmd-detach')&&(command.id!=='cmd-analytics'||adminAllowed)), [monitorOpen, display, refreshAll, location.search,active.id,adminAllowed]);
+  ].filter(command=>(command.id!=='cmd-analytics'||adminAllowed)), [monitorOpen, display, refreshAll, location.search,active.id,adminAllowed]);
 
   // The telemetry strip deep-links into the workstation that owns each counter:
   // incident counts open the command board pre-filtered, resource counts open the
@@ -332,15 +352,21 @@ function CadShell({ embedded = false }) {
       <CadHeaderTarget.Provider value={headerTarget}>
       <Suspense fallback={<CadToolLoading label={active.label}/>}>{active.id === 'overview' ? <CadOperations calls={calls} units={units} propertyIds={propertyIds}
           loading={loading} propertyLog={propertyLog} rosterLoading={rosterLoading} rosterError={rosterError||directoryError} lastRosterVerifiedAt={lastVerifiedAt} rateLimited={rateLimited}
-          dispatchAllowed={dispatchAllowed} onRefresh={()=>{refreshAll();propertyLog.refresh?.()}} onNewIncident={()=>openDispatch(null,true)} onDispatchCall={call=>openDispatch(call)}
+          dispatchAllowed={dispatchAllowed} onRefresh={()=>{refreshAll();propertyLog.refresh?.()}} onNewIncident={()=>openDispatch(null,true)} onDispatchCall={call=>openDispatch(call)} onDispatch={()=>openDispatch()}
           onOpenCall={openCall} onOpenUnit={unit => select('live', 'units', { cad_unit: unit.unit_number || unit.email })}
-          onMap={() => select('live', 'map')} />
+          onMap={openMapWindow} />
           : active.id === 'units' ? <CadResourceBoard key={(params.get('cad_status')||'All')+'|'+(params.get('cad_unit')||'')} calls={calls} units={units} loading={loading} rosterLoading={rosterLoading} rosterError={rosterError || directoryError} onRefresh={()=>refreshRoster(true)} initialStatus={params.get('cad_status')||'All'} initialUnitSearch={params.get('cad_unit')||''} onOpenCall={openCall} />
           : active.id === 'response'
           ? <CadResponseAnalytics />
           : active.id==='command' ? <CommandDashboard embedded/> : Component ? <Component embedded /> : null}</Suspense>
       </CadHeaderTarget.Provider>
     </div>
+    <CadFloatingWindows windows={permittedWindows} active={activeWindow} onRaise={raiseWindow} onClose={closeWindow} onMinimize={minimizeWindow} onMaximize={maximizeWindow}
+      renderWindow={(entry,isActive)=><CadHeaderTarget.Provider value={null}>
+        <Suspense fallback={<CadToolLoading label={entry.id==='map'?'Navigation':'Dispatch'}/>}>
+          {entry.id==='map'?<Navigation embedded onWindowBack={()=>closeWindow('map')} onWindowMaximize={()=>maximizeWindow('map')} windowMaximized={entry.maximized}/>:dispatchAllowed?<DispatchWindow embedded windowRequest={entry.request} activeWindow={isActive} inAppWindow/>:null}
+        </Suspense>
+      </CadHeaderTarget.Provider>}/>
     {paletteOpen&&<Suspense fallback={<CadToolLoading label="Quick find"/>}><CadCommandPalette
       open={paletteOpen}
       onClose={() => setPaletteOpen(false)}

@@ -56,14 +56,14 @@ import { applyDispatchCallEvent, subscribeDispatchCallChanges } from '@/lib/disp
 
 function readCachedDispatchCalls() { return readLastGoodCalls(); }
 
-export default function DispatchCenter({embedded=false}) {
+export default function DispatchCenter({embedded=false,windowRequest,activeWindow=true,inAppWindow=false}) {
  const {user,isLoadingAuth}=useAuth();
  if(isLoadingAuth)return <div role="status" className="p-6 text-slate-200">Checking dispatch authorization…</div>;
  if(!canAccessDispatchCenter(user))return <section className="p-6 text-slate-200" role="alert"><h1 className="text-xl font-bold">Dispatch access required</h1><p>This workstation is restricted to personnel assigned the dispatch role.</p></section>;
- return <DispatchWorkspace embedded={embedded}/>;
+ return <DispatchWorkspace embedded={embedded} windowRequest={windowRequest} activeWindow={activeWindow} inAppWindow={inAppWindow}/>;
 }
 
-function DispatchWorkspace({embedded=false}) {
+function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inAppWindow=false}) {
     const {user:displayUser}=useAuth();
     const [standaloneScale,setStandaloneScale]=useState(()=>readCadDisplaySettings(displayUser?.id).scale);
     const fitScale=useCadFitScale(standaloneScale,displayUser?.id);
@@ -145,12 +145,13 @@ function DispatchWorkspace({embedded=false}) {
 
     useEffect(() => {
         const handleKeyboardShortcuts = (event) => {
+            if(inAppWindow&&!activeWindow)return;
             const tag = event.target?.tagName?.toLowerCase();
             const isTyping = ['input', 'textarea', 'select'].includes(tag) || event.target?.isContentEditable;
             if (isTyping) return;
             if (event.key === '/') {
                 event.preventDefault();
-                document.getElementById('cad-queue-search')?.focus();
+                workstationRef.current?.querySelector('#cad-queue-search')?.focus();
             }
             if (event.key.toLowerCase() === 'n'&&!event.ctrlKey&&!event.metaKey&&!event.altKey) {setShowCreateDialog(true);setMobileView('detail');setShowPriorCalls(false);setShowDispatchLog(false);}
             if (event.key.toLowerCase() === 'm'&&!event.ctrlKey&&!event.metaKey&&!event.altKey) setShowMap(value => !value);
@@ -164,7 +165,7 @@ function DispatchWorkspace({embedded=false}) {
         };
         window.addEventListener('keydown', handleKeyboardShortcuts);
         return () => window.removeEventListener('keydown', handleKeyboardShortcuts);
-    }, []);
+    }, [activeWindow,inAppWindow]);
 
     useEffect(() => {
         init();
@@ -504,24 +505,26 @@ function DispatchWorkspace({embedded=false}) {
     // Deep-link selected CAD calls from Live Command, including Help Me calls.
     const initialDeepLinkConsumed=React.useRef('');
     useEffect(()=>{
-        const id=new URLSearchParams(location.search).get('call_id');
-        if(!id || initialDeepLinkConsumed.current===id)return;
+        const id=inAppWindow?windowRequest?.callId:new URLSearchParams(location.search).get('call_id');
+        const requestKey=inAppWindow?windowRequest?.id:id;
+        if(!id || initialDeepLinkConsumed.current===requestKey)return;
         const match=activeCalls.find(row=>String(row.id)===String(id));
         if(!match)return;
-        initialDeepLinkConsumed.current=id;
+        initialDeepLinkConsumed.current=requestKey;
+        if(showCreateDialog){setShowCreateDialog(false);}
         handleSelectCall(match);
-    },[activeCalls,location.search]);
+    },[activeCalls,location.search,inAppWindow,windowRequest]);
 
     // A CAD console link can open the existing intake form, but only from
     // inside the dispatch-authorized workspace. No incidents are created by navigation.
-    const intakeRequested=React.useRef(false);
+    const intakeRequested=React.useRef(null);
     useEffect(()=>{
-        const requested=new URLSearchParams(location.search).get('new')==='1';
-        if(!requested){intakeRequested.current=false;return;}
-        if(intakeRequested.current)return;
-        intakeRequested.current=true;
+        const requested=inAppWindow?(windowRequest?.newIncident?windowRequest.id:null):new URLSearchParams(location.search).get('new')==='1'?'url':null;
+        if(!requested){intakeRequested.current=null;return;}
+        if(intakeRequested.current===requested)return;
+        intakeRequested.current=requested;
         setIntakeSource('dispatch');setShowCreateDialog(true);setMobileView('detail');setShowPriorCalls(false);setShowDispatchLog(false);
-    },[location.search]);
+    },[location.search,inAppWindow,windowRequest]);
 
     // Keep the selected call's shared note stream live. Field officers and dispatch
     // write to the same CallNote entity, so either side sees the other's update

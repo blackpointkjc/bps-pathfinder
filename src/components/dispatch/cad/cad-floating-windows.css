@@ -1,0 +1,16 @@
+.pf-window{position:fixed;display:flex;flex-direction:column;min-width:0;min-height:0;background:#101b2b;color:#eff5ff;border:1px solid #6b819d;border-radius:9px;box-shadow:0 18px 70px #000b;overflow:hidden;isolation:isolate;font:14px/1.4 system-ui,sans-serif;box-sizing:border-box}
+.pf-window[hidden]{display:none!important}
+.pf-window[data-focused=true]{border-color:#a8c7f5;box-shadow:0 21px 85px #000d}
+.pf-window[data-full=true]{border-radius:0;border:0}
+.pf-window-titlebar{height:42px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 12px;background:#21354c;border-bottom:1px solid #516985;cursor:grab;touch-action:none;user-select:none}
+.pf-window[data-full=true] .pf-window-titlebar{cursor:default}
+.pf-window-title{display:flex;align-items:center;gap:8px;min-width:0;color:#e0edff}.pf-window-title strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}.pf-window-grip{color:#849bb8}
+.pf-window-controls{display:flex;align-items:center;gap:4px;flex:none}.pf-window-controls button,.pf-window-dock button{display:flex;align-items:center;justify-content:center;gap:7px;background:#16273b;color:#e8f2ff;border:1px solid #5a7392;border-radius:5px;height:32px;min-width:36px;padding:4px 8px;cursor:pointer}.pf-window-controls button:hover,.pf-window-dock button:hover{background:#375578}.pf-window-controls .pf-window-close:hover{background:#922e3f;border-color:#e18c98}
+.pf-window-body{flex:1 1 0;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;position:relative}
+.pf-window-body>.cad-map-terminal,.pf-window-body>.pf-dispatch-workspace{flex:1 1 0!important;height:100%!important;min-height:0!important;max-height:100%!important;min-width:0!important;overflow:hidden!important}
+.pf-window-body>.cad-map-terminal>.pf-navigation-workspace{height:100%!important;min-height:0!important}
+.pf-window-body>.pf-dispatch-workspace{padding:6px!important}
+.pf-window-body .dispatch-v4-grid{flex:1 1 0!important;height:auto!important;min-height:0!important}
+.pf-window-resize{position:absolute;right:0;bottom:0;width:18px;height:18px;z-index:2000;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,#91afce 51%,#91afce 56%,transparent 57%,transparent 68%,#91afce 69%,#91afce 74%,transparent 75%)}
+.pf-window-dock{position:fixed;bottom:10px;right:10px;z-index:1000000;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100vw - 20px);padding:5px;background:#15243a;border:1px solid #587595;border-radius:7px;box-shadow:0 6px 25px #0009}.pf-window-dock button{height:36px;font-size:12px}
+.pf-window button:focus-visible,.pf-window-dock button:focus-visible{outline:2px solid #c4ddff;outline-offset:-2px}
