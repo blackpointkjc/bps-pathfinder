@@ -39,3 +39,15 @@
 .ops-directory-group{margin-bottom:20px}.ops-directory-group>h3{margin:0 0 10px;font-size:14px;font-weight:700;color:#abc4e5}.ops-directory-empty{padding:30px;border:1px dashed #3b5270;border-radius:12px;color:#a6b9d3;text-align:center}
 .ops-workspace :is(button,a):focus-visible{outline:2px solid #a6d4ff;outline-offset:3px}
 @media(max-width:650px){.ops-workspace{padding:13px}.ops-workspace-inner{gap:18px}.ops-welcome-heading h1{font-size:25px}.ops-account{width:100%}.ops-account>div:nth-child(2){flex:1}.ops-command-launch{padding:15px}.ops-command-copy h2{font-size:18px}.ops-command-icon{width:42px;height:42px}.ops-command-actions{width:100%}.ops-command-actions a{flex:1}.ops-searchbar{gap:6px}.ops-all-button{padding:0 9px}.ops-section-title>span{font-size:11px}.ops-module p{min-height:0}}
+
+/* Favorites are saved tools, not an eight-item subset of recommendations.
+   Their own section precedes CAD and every category/search result. */
+.ops-favorites{min-width:0;padding:15px 16px;border:1px solid #40546a;background:#101e30;border-radius:11px}
+.ops-favorites .ops-section-title{margin-bottom:11px}.ops-favorites .ops-section-title h2{display:flex;align-items:center;gap:9px}.ops-favorites .ops-section-title h2 svg{color:#f3c96a}
+.ops-favorites .ops-tool-tile{background:#192b40;border-color:#73613d}
+.ops-favorites .ops-tool-tile:hover{border-color:#e2bd68;background:#20364e}
+.ops-favorites-empty{display:flex;align-items:center;gap:8px;color:#a7b8cf;font-size:13px;min-height:40px;padding:7px 0}.ops-favorites-empty svg{color:#a0acc1}
+.ops-favorites-status{color:#e8cf91;font-size:12px;line-height:1.4}.ops-favorites-status:not(:empty){margin:-3px 0 9px}
+.ops-pin{min-width:34px;min-height:36px;cursor:pointer;position:relative;z-index:1;touch-action:manipulation}.ops-pin[aria-pressed=true]{background:#ead09516;color:#f3c96a}
+.ops-module-shortcut{display:flex;gap:5px;align-items:center;border-bottom:1px solid #283a50;min-width:0}.ops-module-shortcut>a{flex:1;min-width:0;border-bottom:0;overflow-wrap:anywhere}.ops-module-shortcut .ops-pin{margin:0;flex:none}
+@media(max-width:650px){.ops-favorites{padding:12px}.ops-pin{min-width:40px;min-height:40px}}
