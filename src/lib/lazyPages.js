@@ -48,15 +48,8 @@ async function importWithRecovery(source,file){
   }catch(error){
    lastError=error;
    if(!isModuleFetchError(error))throw error;
-   // Development server restarted under an open preview: ask for the module with
-   // a fresh cache key so the browser cannot reuse the failed module graph.
-   if(import.meta.env.DEV){
-    try{
-     return await source();
-    }catch(bustError){
-     lastError=bustError;
-    }
-   }
+   // Retry the registered route after the server has recovered. Never construct
+   // an unbundled source URL with a timestamp; reload the app graph if needed.
   }
  }
  if(recoverModuleGraph())return new Promise(()=>{});

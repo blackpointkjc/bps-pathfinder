@@ -305,6 +305,8 @@ export default function OutlookMail() {
       const companyPayload = companyResult?.data || companyResult || {};
       const assigned = (companyPayload.mailboxes || []).filter(item => item.active !== false && item.approved_by_company !== false && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(item.mailbox_email || ''))).filter((item,index,rows) => rows.findIndex(other => String(other.mailbox_email).toLowerCase() === String(item.mailbox_email).toLowerCase()) === index).map(item => ({ ...item, _source: 'imap' }));
       if(!alive)return;
+      // A temporary status failure is not revocation of the current mailbox.
+      if(companyResult==null&&refresh&&mailboxRef.current?._source==='imap')return;
       setCompanyMailboxes(assigned);
       const status = await getOutlookConnectionStatus(user.id, user?.email || '').catch(() => ({ connected: false }));
       setConnection(status);
@@ -322,7 +324,7 @@ export default function OutlookMail() {
     };
     initializeMail();
     const refreshShared = () => { reloadSharedMailboxes(); initializeMail({refresh:true}); };
-    const refreshOnReturn = () => { if(document.visibilityState==='visible')refreshShared(); };
+    const refreshOnReturn = () => { if(document.visibilityState==='visible'&&Date.now()-lastRefresh.current>60000)refreshShared(); };
     const refreshFromStorage=event=>{if(event.key===`bps:outlook-token:${user.id}`)refreshShared();};
     window.addEventListener('storage',refreshFromStorage);
     window.addEventListener('focus',refreshOnReturn);
@@ -509,6 +511,7 @@ export default function OutlookMail() {
       if (isCompanyImap) await invokeCompanyMail('delete', { folder: folderId || 'INBOX', uid: Number(selected.uid || selected.id) });
       else await deleteOutlookMessage(user.id, selected.id, activeMailboxEmail);
       setMessages(current => current.filter(item => item.id !== selected.id));
+      if(!selected.isRead)setFolderUnread(current=>typeof current==='number'?Math.max(0,current-1):current);
       if (!isCompanyImap) window.dispatchEvent(new CustomEvent('bps-outlook-refresh'));
       setSelected(null);
       setAttachments([]);
@@ -705,11 +708,12 @@ export default function OutlookMail() {
           <h2 className="pf-mail-subheading"><Inbox size={16}/> Folders</h2><nav className="space-y-1" aria-label="Mail folders">
             {folders.map(folder => {
               const active = folder.id === folderId || (folderId === 'inbox' && String(folder.displayName).toLowerCase() === 'inbox');
+              const unread=active&&folderUnread!==null?folderUnread:folder.unreadItemCount;
               return (
                 <button key={folder.id} type="button" aria-current={active?'page':undefined} onClick={() => chooseFolder(folder)} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${active ? 'bg-[#163a5a] text-white' : 'text-slate-300 hover:bg-[#0d2236]'}`}>
                   {String(folder.displayName).toLowerCase().includes('inbox') ? <Inbox className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
                   <span className="min-w-0 flex-1 truncate">{folder.displayName}</span>
-                  {!!folder.unreadItemCount && <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-black text-white">{folder.unreadItemCount}</span>}
+                  {!!unread && <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-black text-white">{unread}</span>}
                 </button>
               );
             })}
@@ -784,7 +788,7 @@ export default function OutlookMail() {
         </section>
       </div>
 
-      {readerOpen && selected && createPortal(<div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/75 p-3 sm:p-6">
+      {readerOpen && selected && createPortal(<div role="dialog" aria-modal="true" aria-label="Expanded email" className="fixed inset-0 z-[150] flex items-center justify-center bg-black/75 p-3 sm:p-6">
         <div className="flex h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-[#294867] bg-[#07101b] shadow-2xl">
           <div className="flex shrink-0 items-center gap-3 border-b border-[#1d344b] bg-[#0b1928] px-4 py-3 sm:px-6">
             <div className="min-w-0 flex-1">
@@ -808,8 +812,8 @@ export default function OutlookMail() {
         </div>
       </div>,document.body)}
 
-      {composeOpen && createPortal(<div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4">
-        <div className="w-full max-w-2xl rounded-t-2xl border border-[#294867] bg-[#0b1725] shadow-2xl sm:rounded-2xl">
+      {composeOpen && createPortal(<div role="dialog" aria-modal="true" aria-label="New email" className="fixed inset-0 z-[160] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4">
+        <div className="w-full max-w-2xl max-h-[95dvh] overflow-y-auto rounded-t-2xl border border-[#294867] bg-[#0b1725] shadow-2xl sm:rounded-2xl">
           <div className="flex items-center justify-between border-b border-[#29435d] px-4 py-3"><div><div className="text-sm font-black">New email</div><div className="mt-0.5 text-[10px] text-slate-500">From: {activeMailbox?.mailbox_email || connection?.email || 'Your authorized mailbox'}</div></div><button type="button" onClick={() => setComposeOpen(false)} className="rounded-lg p-2 hover:bg-[#13283e]"><X className="h-4 w-4" /></button></div>
           <div className="space-y-3 p-4">
             {['to','cc','bcc','subject'].map(field => <label key={field} className="block"><span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-slate-500">{field}</span><input value={compose[field]} onChange={event => setCompose(current => ({ ...current, [field]: event.target.value }))} className="w-full rounded-lg border border-[#29435d] bg-[#07111d] px-3 py-2 text-sm text-white outline-none focus:border-blue-500" /></label>)}
@@ -820,7 +824,7 @@ export default function OutlookMail() {
         </div>
       </div>,document.body)}
 
-      {forwardOpen && selected && createPortal(<div className="fixed inset-0 z-[125] flex items-center justify-center bg-black/65 p-4"><div className="w-full max-w-lg rounded-2xl border border-[#294867] bg-[#0b1725] p-5 shadow-2xl"><div className="flex items-center justify-between"><h3 className="font-black">FORWARD EMAIL</h3><button onClick={() => setForwardOpen(false)}><X className="h-4 w-4" /></button></div><label className="mt-4 block"><span className="mb-1 block text-xs font-bold text-slate-400">To</span><input value={forwardTo} onChange={event => setForwardTo(event.target.value)} className="w-full rounded-lg border border-[#29435d] bg-[#07111d] px-3 py-2 text-sm text-white" /></label><label className="mt-3 block"><span className="mb-1 block text-xs font-bold text-slate-400">Comment</span><AIRewriteField rows={4} value={forwardComment} onChange={event => setForwardComment(event.target.value)} className="w-full rounded-lg border border-[#29435d] bg-[#07111d] p-3 text-sm text-white" /></label><button type="button" disabled={replying} onClick={submitForward} className="mt-4 flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-black text-white"><Forward className="h-4 w-4" />Forward</button></div></div>,document.body)}
+      {forwardOpen && selected && createPortal(<div role="dialog" aria-modal="true" aria-label="Forward email" className="fixed inset-0 z-[170] flex items-center justify-center bg-black/65 p-4"><div className="w-full max-w-lg max-h-[95dvh] overflow-y-auto rounded-2xl border border-[#294867] bg-[#0b1725] p-5 shadow-2xl"><div className="flex items-center justify-between"><h3 className="font-black">FORWARD EMAIL</h3><button onClick={() => setForwardOpen(false)}><X className="h-4 w-4" /></button></div><label className="mt-4 block"><span className="mb-1 block text-xs font-bold text-slate-400">To</span><input value={forwardTo} onChange={event => setForwardTo(event.target.value)} className="w-full rounded-lg border border-[#29435d] bg-[#07111d] px-3 py-2 text-sm text-white" /></label><label className="mt-3 block"><span className="mb-1 block text-xs font-bold text-slate-400">Comment</span><AIRewriteField rows={4} value={forwardComment} onChange={event => setForwardComment(event.target.value)} className="w-full rounded-lg border border-[#29435d] bg-[#07111d] p-3 text-sm text-white" /></label><button type="button" disabled={replying} onClick={submitForward} className="mt-4 flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-black text-white"><Forward className="h-4 w-4" />Forward</button></div></div>,document.body)}
     </div>
   );
 }

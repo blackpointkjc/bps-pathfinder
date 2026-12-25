@@ -13,3 +13,15 @@
 .cad-app .pathfinder-header .pf-display-trigger{flex:none}
 .cad-app .cad-secondary-header-slot{min-width:0;max-width:100%}
 @container(max-width:700px){.ops-workspace .ops-workspace-inner{padding-inline:10px}.ops-workspace .ops-welcome{flex-wrap:wrap}.ops-workspace .ops-account{max-width:100%}}
+
+/* Responsive utility grids follow the actual logical workspace width at any
+   user-selected scale, instead of the unscaled, physical browser width. */
+.cad-app main[data-page] > :is(div,section){min-width:0;box-sizing:border-box}
+.cad-app main[data-page="OutlookMail"]>.pf-mail-center{padding:0!important}
+@container(max-width:900px){
+ .cad-app main[data-page] .grid:is([class*="xl:grid-cols-"],[class*="2xl:grid-cols-"],[class*="lg:grid-cols-3"],[class*="lg:grid-cols-4"]){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@container(max-width:620px){
+ .cad-app main[data-page] .grid:is([class*="md:grid-cols-"],[class*="lg:grid-cols-"],[class*="xl:grid-cols-"],[class*="2xl:grid-cols-"]){grid-template-columns:minmax(0,1fr)!important}
+ .cad-app main[data-page] .grid:is([class*="md:grid-cols-"],[class*="lg:grid-cols-"],[class*="xl:grid-cols-"],[class*="2xl:grid-cols-"]) > [class*="col-span-"]{grid-column:auto!important}
+}

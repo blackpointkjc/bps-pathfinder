@@ -267,7 +267,7 @@ export default function Layout({ children, currentPageName }) {
   }
   const [workspaceScaleId,setWorkspaceScaleId]=useState(()=>readCadDisplaySettings(user?.id).scale);
   const workspaceScale=useCadFitScale(workspaceScaleId,user?.id);
-  useEffect(()=>{const sync=()=>setWorkspaceScaleId(readCadDisplaySettings(user?.id).scale);sync();window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[user?.id]);
+  useEffect(()=>{const sync=event=>setWorkspaceScaleId(event?.detail?.userId===user?.id&&event?.detail?.scale?event.detail.scale:readCadDisplaySettings(user?.id).scale);sync();window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[user?.id]);
   const unreadStorageKey = `bps-unread-counts:${String(user?.email || user?.id || 'guest').toLowerCase()}`;
 
   useEffect(() => {

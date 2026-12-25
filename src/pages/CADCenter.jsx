@@ -139,7 +139,7 @@ function CadShell({ embedded = false }) {
   });
   // Layout owns the only workspace zoom. CAD uses its parent's logical height.
   const [viewportHeight,setViewportHeight]=useState(null);
-  const shellStyle={'--cad-scale':1,width:'100%',maxWidth:'100%','--cad-scaled-height':viewportHeight?viewportHeight+'px':undefined};
+  const shellStyle={width:'100%',maxWidth:'100%','--cad-scaled-height':viewportHeight?viewportHeight+'px':undefined};
 
   const select = (nextSection, tool, extra = {}) => {
     if(tool==='dispatch')return;

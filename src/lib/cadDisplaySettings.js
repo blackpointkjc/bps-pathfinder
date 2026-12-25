@@ -61,8 +61,7 @@ export function stepCadScale(id,direction){const index=CAD_SCALES.findIndex(x=>x
 export function effectiveCadScale(id,userId,{dpr=1,width=1920,height=1080}={}){
  const selected=cadScaleValue(id);
  if(id!=='autoFit')return selected;
- if(!isCompactCadAccount(userId))return .85;
  const density=Math.max(1,Number(dpr)||1);
  // DPR includes browser zoom; do not assume Windows DPI alone.
- return Math.max(.55,Math.min(.85,1/density,width/1180,height/720));
+ return Math.max(.55,Math.min(isCompactCadAccount(userId)?.85:1,1/density,width/1180,height/720));
 }

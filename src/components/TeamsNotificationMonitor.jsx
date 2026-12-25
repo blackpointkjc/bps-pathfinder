@@ -47,8 +47,9 @@ export default function TeamsNotificationMonitor({ user }) {
           try {
             const directResult = await listTeamsDirectChats(user.id, { limit: 25 });
             const directChats = directResult?.chats || [];
-            window.dispatchEvent(new CustomEvent('bps:teams-direct-chats-data', { detail: { chats: directChats, me: directResult?.me || null } }));
-            if(!cancelled)publishTeamsUnread(user.id,directChats,directResult?.me?.id);
+            if(cancelled)return;
+            window.dispatchEvent(new CustomEvent('bps:teams-direct-chats-data', { detail: { userId:user.id, chats: directChats, me: directResult?.me || null } }));
+            publishTeamsUnread(user.id,directChats,directResult?.me?.id);
           } catch (error) {
             if(/connection required|authorization expired|reconnect|not connected|sign.in|authentication required/i.test(String(error?.message||'')))publishTeamsUnread(user.id,[],null);
             if (!/rate limit|429|too many requests/i.test(String(error?.message || ''))) console.warn('[Teams] Direct-message notification check failed:', error?.message);

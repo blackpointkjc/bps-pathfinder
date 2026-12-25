@@ -151,7 +151,7 @@ export default function UniversalInbox({ currentUser, users = [] }) {
   useEffect(() => {
     const onDirectChats = event => {
       const nextChats = Array.isArray(event.detail?.chats) ? event.detail.chats : [];
-      if(!Array.isArray(event.detail?.chats))return;
+      if(String(event.detail?.userId)!==String(currentUser?.id)||!Array.isArray(event.detail?.chats))return;
       setMicrosoftMe(event.detail?.me || null);
       setChats([...nextChats].sort((a, b) => new Date(b.lastUpdatedDateTime || 0) - new Date(a.lastUpdatedDateTime || 0)));
       publishUnreadCount(nextChats,event.detail?.me?.id);

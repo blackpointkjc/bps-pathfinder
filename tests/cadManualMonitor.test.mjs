@@ -12,10 +12,12 @@ test('manual incident monitor never auto-selects; follows selected incidents and
  assert.deepEqual(normalizeMonitorIds(['a','a','',null,42]),['a']);
  assert.notEqual(monitorStorageKey('officer-a'),monitorStorageKey('officer-b'));
 });
-test('Aa is the single zoom control and sends same-tab changes to CAD pages',()=>{
- const aa=read('src/components/DisplayPreferences.jsx');
- assert.ok(aa.includes('CAD workspace zoom'));assert.ok(aa.includes('CadZoomControls'));assert.ok(aa.includes('bps-cad-display-changed'));
+test('Aa drives one shared account-specific zoom for every workspace, not separate CAD page zooms',()=>{
+ const aa=read('src/components/DisplayPreferences.jsx'),layout=read('src/Layout.jsx'),css=read('src/workspace-viewport.css');
+ assert.ok(aa.includes('Workspace zoom (all pages)'));assert.ok(aa.includes('CadZoomControls'));assert.ok(aa.includes('bps-cad-display-changed'));
+ assert.ok(layout.includes('style={{zoom:workspaceScale}}'));assert.ok(layout.includes('bps-cad-display-changed'));
+ assert.ok(css.includes('width:auto!important'));assert.ok(css.includes('container-type:inline-size'));
  for(const path of ['src/pages/CADCenter.jsx','src/pages/CommandDashboard.jsx','src/pages/DispatchCenter.jsx']){
-  const page=read(path);assert.ok(page.includes('bps-cad-display-changed'));assert.ok(!page.includes('<CadZoomControls'));
+  const page=read(path);assert.ok(!page.includes('<CadZoomControls'));assert.ok(!page.includes('style={{zoom:'));
  }
 });

@@ -44,7 +44,7 @@ export default class PageErrorBoundary extends React.Component {
         <div className="w-full max-w-xl rounded-2xl border border-red-700/60 bg-slate-900 p-6 shadow-2xl">
           <div className="text-[10px] font-black uppercase tracking-[0.2em] text-red-400">Page Error</div>
           <h2 className="mt-2 text-xl font-black">{this.props.pageName || 'This page'} could not load</h2>
-          <p className="mt-3 text-sm leading-6 text-slate-300">{message}</p>
+          <p className="mt-3 text-sm leading-6 text-slate-300">{assetLoadFailure ? 'The app updated while this page was open. Reload Pathfinder to get its current files and return to this page.' : message}</p>
           <div className="mt-5 flex flex-wrap gap-3">
             {assetLoadFailure ? (
               <button type="button" onClick={requestFreshApplication} className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-600">Refresh app files</button>
