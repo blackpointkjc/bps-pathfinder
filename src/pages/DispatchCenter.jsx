@@ -75,7 +75,7 @@ function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inApp
     useEffect(()=>{
         if(embedded||!workstationRef.current)return;
         const host=workstationRef.current;
-        const measure=()=>host.style.setProperty('--cad-standalone-height',`${Math.max(280,window.innerHeight-Math.max(0,host.getBoundingClientRect().top)-8)/zoom}px`);
+        const measure=()=>{host.style.setProperty('--cad-standalone-height',`${Math.max(280,window.innerHeight-Math.max(0,host.getBoundingClientRect().top)-8)/zoom}px`);const parent=host.parentElement;if(parent){const width=Math.min(parent.clientWidth,window.innerWidth-Math.max(0,parent.getBoundingClientRect().left));if(width>0){host.style.width=(width/zoom)+'px';host.style.maxWidth=(width/zoom)+'px';}}};
         measure();window.addEventListener('resize',measure);
         return()=>window.removeEventListener('resize',measure);
     },[embedded,zoom]);
@@ -248,6 +248,7 @@ function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inApp
                         : unit)
                     .filter(unit => !isDispatchDuty(unit) && unit?.id && (unit.email || unit.officer_email)));
             }
+            if(detail.dispatch_duty_active!==undefined)void loadUnits(true);
             // Realtime status event already updated the visible row. The two-minute
             // fallback reconciliation below will recover any missed related fields.
         };

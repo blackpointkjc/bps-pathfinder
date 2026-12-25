@@ -1,3 +1,7 @@
+import {noticePage,useWorkspaceUnread} from '@/lib/workspaceUnread';
+import {canAccessPage} from '@/lib/workspaceAccess';
+import {createPageUrl} from '@/utils';
+import {Link} from 'react-router-dom';
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -8,21 +12,22 @@ import { Bell, X, Calendar, GraduationCap, AlertTriangle, CheckCircle, FileText 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Card } from "@/components/ui/card";
 
-export default function NotificationCenter({ user }) {
+export default function NotificationCenter({ user, unreadTotal=0 }) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
+  const {visit}=useWorkspaceUnread();
 
   const { data: notifications } = useQuery({
     queryKey: ['notifications', user?.email],
     queryFn: async () => {
       if (!user?.email) return [];
       return await base44.entities.Notification.filter(
-        { recipient_email: user.email },
+        { recipient_email: String(user.email).trim().toLowerCase() },
         '-created_date',
         50
       );
     },
-    enabled: !!user?.email,
+    enabled: !!user?.email&&open,
     refetchInterval: 2 * 60 * 1000, // Slow fallback; realtime monitors own fast updates
   });
 
@@ -30,16 +35,18 @@ export default function NotificationCenter({ user }) {
     mutationFn: (id) => base44.entities.Notification.update(id, { is_read: true }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      window.dispatchEvent(new Event('bps-unread-refresh'));
     },
   });
 
   const markAllAsReadMutation = useMutation({
     mutationFn: async () => {
-      const unread = notifications?.filter(n => !n.is_read) || [];
+      const unread = notifications?.filter(n => !n.is_read&&(!n.scheduled_send_date||Date.parse(n.scheduled_send_date)<=Date.now())) || [];
       await Promise.all(unread.map(n => base44.entities.Notification.update(n.id, { is_read: true })));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      window.dispatchEvent(new Event('bps-unread-refresh'));
     },
   });
 
@@ -47,10 +54,12 @@ export default function NotificationCenter({ user }) {
     mutationFn: (id) => base44.entities.Notification.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      window.dispatchEvent(new Event('bps-unread-refresh'));
     },
   });
 
-  const unreadCount = notifications?.filter(n => !n.is_read).length || 0;
+  const visible=(notifications||[]).filter(n=>!n.scheduled_send_date||Date.parse(n.scheduled_send_date)<=Date.now());
+  const unreadCount=open?visible.filter(n=>!n.is_read).length:unreadTotal;
 
   const getNotificationIcon = (type) => {
     switch (type) {
@@ -75,16 +84,16 @@ export default function NotificationCenter({ user }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative">
+        <Button variant="ghost" size="icon" className="relative h-9 w-9 shrink-0 border border-slate-700 text-slate-200" aria-label="Department notifications">
           <Bell className="w-5 h-5" />
           {unreadCount > 0 && (
             <Badge className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 bg-red-600 text-white text-xs">
-              {unreadCount > 9 ? '9+' : unreadCount}
+              {unreadCount > 99 ? '99+' : unreadCount}
             </Badge>
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-96 p-0" align="end">
+      <PopoverContent className="w-[min(96vw,384px)] p-0" align="end">
         <div className="flex items-center justify-between p-4 border-b">
           <div className="flex items-center gap-2">
             <Bell className="w-5 h-5" />
@@ -106,9 +115,9 @@ export default function NotificationCenter({ user }) {
         </div>
 
         <ScrollArea className="h-96">
-          {notifications && notifications.length > 0 ? (
+          {visible.length > 0 ? (
             <div className="p-2 space-y-2">
-              {notifications.map((notification) => (
+              {visible.map((notification) => (
                 <Card
                   key={notification.id}
                   className={`p-3 cursor-pointer transition-all hover:shadow-md ${
@@ -138,7 +147,7 @@ export default function NotificationCenter({ user }) {
                           <X className="w-3 h-3" />
                         </Button>
                       </div>
-                      <p className="text-xs text-slate-600 mt-1 line-clamp-2">{notification.message}</p>
+                      <p className="text-xs text-slate-600 mt-1 break-words">{notification.message}</p>
                       <div className="flex items-center gap-2 mt-2">
                         <p className="text-xs text-slate-500">
                           {(() => {
@@ -146,6 +155,7 @@ export default function NotificationCenter({ user }) {
                             return isNaN(d.getTime()) ? '' : d.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
                           })()}
                         </p>
+                        {canAccessPage(user,noticePage(notification))&&<Link to={createPageUrl(noticePage(notification))} className="text-xs font-bold text-blue-700 hover:underline" onClick={e=>{e.stopPropagation();if(!notification.is_read)markAsReadMutation.mutate(notification.id);visit(noticePage(notification));setOpen(false);}}>Open tool</Link>}
                         {notification.action_url && (
                           <a
                             href={notification.action_url}

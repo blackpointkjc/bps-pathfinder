@@ -1,3 +1,4 @@
+import NotificationCenter from '@/components/NotificationCenter';
 import '@/components/workspace/operations-workspace.css';
 import {WorkspaceUnreadContext,UnreadBadge,noticePage} from '@/lib/workspaceUnread';
 import { PAGE_TO_CENTERS, DESKTOP_CENTER_PAGE, pageLabel } from '@/lib/workspaceCatalog';
@@ -248,6 +249,7 @@ export default function Layout({ children, currentPageName }) {
   const [activeCenter, setActiveCenterState] = useState(() => allowedCenters(user)[0] || 'cad');
   const [unreadCounts, setUnreadCounts] = useState({});
   const [persistedToolCounts,setPersistedToolCounts]=useState({});
+  const [unreadNotificationTotal,setUnreadNotificationTotal]=useState(0);
   const noticeVisitsRef=useRef({});
   const mainScrollRef = useRef(null);
   const roleHomeEntryHandledRef = useRef(false);
@@ -452,7 +454,7 @@ export default function Layout({ children, currentPageName }) {
     setUnreadCounts(current=>{if(!current[page])return current;const next={...current,[page]:0};try{localStorage.setItem(unreadStorageKey,JSON.stringify(next));}catch{}return next;});
   };
   useEffect(()=>{
-    setPersistedToolCounts({});
+    setPersistedToolCounts({});setUnreadNotificationTotal(0);
     try{noticeVisitsRef.current=JSON.parse(localStorage.getItem(unreadStorageKey+':visited')||'{}');}catch{noticeVisitsRef.current={};}
     if(!user?.email)return;
     let alive=true,timer,pending=false;
@@ -463,13 +465,14 @@ export default function Layout({ children, currentPageName }) {
         const email=String(user.email).trim().toLowerCase();
         const rows=await base44.entities.Notification.filter({recipient_email:email,is_read:false},'-created_date',200);
         if(!alive)return;
-        const counts={};for(const n of rows||[]){
+        const counts={};let actualUnread=0;for(const n of rows||[]){
           if(String(n.recipient_email||'').trim().toLowerCase()!==email||n.is_read===true||(n.scheduled_send_date&&Date.parse(n.scheduled_send_date)>Date.now()))continue;
-          let page=noticePage(n);if(!canAccessPage(user,page)){page=canAccessPage(user,'OfficerInbox')?'OfficerInbox':null;}
+          actualUnread++;
+          let page=noticePage(n);if(!canAccessPage(user,page))page='NotificationCenter';
           if(!page||Date.parse(n.created_date||'')<=Number(noticeVisitsRef.current[page]||0))continue;
           counts[page]=(counts[page]||0)+1;
         }
-        setPersistedToolCounts(counts);
+        setPersistedToolCounts(counts);setUnreadNotificationTotal(actualUnread);
       }catch{}finally{pending=false;}
     };
     const schedule=()=>{clearTimeout(timer);timer=setTimeout(refresh,5500);};
@@ -1157,6 +1160,7 @@ export default function Layout({ children, currentPageName }) {
           )}
           {hasOperationalAccess(user)&&<CadAudioToggle />}
 
+          <NotificationCenter user={user} unreadTotal={unreadNotificationTotal}/>
           {canAccessPage(user,'OfficerInbox')&&<Link to={createPageUrl('OfficerInbox')} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-700" aria-label="Open department messages" title="Messages"><Mail size={16}/><UnreadBadge page="OfficerInbox"/></Link>}
           <HeaderClock />
           <button type="button" onClick={()=>logout(true)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-700" title="Sign out" aria-label="Sign out"><LogOut size={16}/></button>

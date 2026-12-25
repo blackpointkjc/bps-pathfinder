@@ -31,6 +31,7 @@ export default function LiveCommandWorkspace({calls=[],allCalls=[],units=[],load
      const top=Math.max(root.getBoundingClientRect().top,host?.getBoundingClientRect().top||0,0);
      const height=Math.floor(bottom-top-3);
      if(height>0)root.style.setProperty('--command-available-height',(height/standaloneZoom)+'px');
+     if(standaloneZoom!==1&&root.parentElement){const parent=root.parentElement,box=parent.getBoundingClientRect();const width=Math.min(parent.clientWidth,window.innerWidth-Math.max(0,box.left));if(width>0){root.style.width=(width/standaloneZoom)+'px';root.style.maxWidth=(width/standaloneZoom)+'px';}}
    });};
    const observer=typeof ResizeObserver==='function'?new ResizeObserver(measure):null;
    if(host)observer?.observe(host);

@@ -82,3 +82,10 @@
 .pf-cad-console-controls .cad-dispatch-launch{border-color:#8baedc!important;color:#d6e8ff!important;background:#284c75!important}
 @media(max-width:900px){.pf-cad-console-controls .cad-control-tab-label{display:none}.pf-cad-console-controls .cad-control-tab-short{display:inline}.pf-cad-console-controls .cad-terminal-nav button{font-size:10px;padding:3px 6px}.pf-cad-console-controls .cad-terminal-nav button svg{width:13px;height:13px}.pf-cad-console-controls .cad-shared-duty{gap:4px}.pf-cad-console-controls .cad-workstation-tools button span{display:none}}
 @media(max-width:540px){.pf-cad-console-controls .cad-terminal-nav{flex:1 1 100%;gap:3px}.pf-cad-console-controls .cad-terminal-nav button{min-height:32px;flex:1}.pf-cad-console-controls .cad-duty-options button{font-size:10px;padding:4px}.pf-cad-console-controls .cad-workstation-tools{margin-left:0}.pf-cad-console-controls .cad-shared-duty{justify-content:flex-start}}
+
+/* Measure the viewport rather than extending the workstation beyond the screen. */
+.pf-deck-deck,.pf-deck-deck-grid,.pf-deck-metrics,.pf-deck-panel-tabs{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
+.pf-deck-deck-heading{flex-wrap:wrap}.pf-deck-deck-actions{min-width:0;max-width:100%}
+.pf-deck-metrics{grid-template-columns:repeat(5,minmax(0,1fr));overflow-x:visible}
+.pf-deck-deck .pf-deck-panel-tabs button[aria-pressed=true]{color:#112b48!important;background:#bdd9ff!important}
+@container(max-width:760px){.pf-deck-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.pf-deck-panel-tabs button{min-width:0;white-space:normal}}

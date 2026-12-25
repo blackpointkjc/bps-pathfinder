@@ -1,3 +1,4 @@
+import {isDispatchDuty} from "../../shared/dispatchDuty.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { isOutOfOffice } from './absencePolicy.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk';
@@ -325,8 +326,8 @@ Deno.serve(async (req) => {
     // a heartbeat that reads primary.status before updateOfficerStatus writes
     // and then writes after it creates a race that flips the officer back to
     // the old status on the board.
-    if (!primary) liveData.status = user.dispatch_duty_active===true?'Dispatch':String(user.status || 'Out of Service');
-    liveData.dispatch_duty_active=user.dispatch_duty_active===true;
+    if (!primary) liveData.status = isDispatchDuty(user)?'Dispatch':String(user.status || 'Out of Service');
+    liveData.dispatch_duty_active=isDispatchDuty(user);
     // Private GPS still reaches the history stream below, never the public live entity.
     const visiblePosition = Object.fromEntries(Object.entries(liveData).filter(([key]) =>
       /latitude|longitude|heading|speed|accuracy|gps_|reliable_|current_location/.test(key)));

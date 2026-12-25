@@ -1,3 +1,4 @@
+import {isDispatchDuty} from "../../shared/dispatchDuty.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 
@@ -24,7 +25,7 @@ Deno.serve(async (req) => {
 
         // Filter to available units with location
         const availableUnits = allUnits.filter(unit => 
-            unit.status === 'Available' &&
+            !isDispatchDuty(unit)&&unit.status === 'Available' &&
             unit.latitude && unit.longitude
         );
 

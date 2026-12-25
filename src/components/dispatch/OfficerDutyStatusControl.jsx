@@ -6,6 +6,7 @@ export function officerDutyStatuses(user) {
     const fieldRank = ['Colonel','Lt Colonel','Major','Captain','Lieutenant','First Sergeant','Sergeant','Corporal','Senior officer','Officer','Unarmed Officer'].includes(normalizeRank(user?.rank));
     const fieldAccess = user?.role === 'admin' || user?.role === 'officer' || user?.is_supervisor || fieldRank || ['full_access','supervisor','officer','cad_access'].some(r => roles.has(r));
     const dispatchAccess = canAccessDispatchCenter(user);
+    if(dispatchAccess&&user?.role!=='officer'&&!roles.has('officer'))return ['Dispatch','Out of Service'];
     return fieldAccess ? ['Available','Enroute','On Scene','Busy','Out of Service', ...(dispatchAccess ? ['Dispatch'] : [])] : dispatchAccess?['Dispatch','Out of Service']:['Out of Service'];
 }
 
