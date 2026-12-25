@@ -24,7 +24,7 @@ export default function DepartmentFunctionDirectory({modules,results,category,qu
    </div>
    <label className="df-filter">
     <LayoutGrid size={16} aria-hidden="true"/>
-    <select aria-label="Filter department functions" value={selected?.id||'overview'} onChange={event=>onChoose(event.target.value)}>
+    <select aria-label="Filter department functions" value={query?'overview':selected?.id||'overview'} onChange={event=>onChoose(event.target.value)}>
      <option value="overview">All functions</option>
      {sorted.map(m=><option key={m.id} value={m.id}>{m.title} ({m.tools.length})</option>)}
     </select>

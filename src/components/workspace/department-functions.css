@@ -7,7 +7,7 @@
 .ops-workspace-v3 .ops-frequent-tools{margin:0;padding:0 0 0 14px;border:0;border-left:1px solid #2b3b51}
 .ops-workspace-v3 .ops-favorites-band .ops-section-title{margin-bottom:7px}
 .ops-workspace-v3 .ops-favorites-band .ops-section-title h2,.ops-workspace-v3 .ops-favorites-band .ops-section-title h3{font-size:13px;letter-spacing:.005em;color:#e8f0fa}
-.ops-workspace-v3 .ops-favorites-band .ops-quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:4px}
+.ops-workspace-v3 .ops-favorites-band .ops-quick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,185px),1fr));gap:4px}
 .ops-workspace-v3 .ops-favorites-band .ops-tool-tile{min-height:36px;background:#152439;border:1px solid #26384e;border-radius:7px}
 .ops-workspace-v3 .ops-favorites-band .ops-tool-tile:hover{background:#21364d;border-color:#506f94}
 .ops-workspace-v3 .ops-favorites-band .ops-tool-tile strong{font-size:13px;line-height:1.3;font-weight:550}
@@ -77,3 +77,19 @@
 .cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-favorites-band .ops-tool-tile{min-height:48px}
 html:is([data-pf-text=large],[data-pf-text=extra-large]) .department-directory .df-tool-text strong{font-size:var(--pf-small,15px)}
 @media(prefers-reduced-motion:reduce){.department-directory .df-tool{transition:none}}
+
+/* Keep frequently used shortcuts compact on patrol touchscreens, leaving room
+   for the department cards rather than stacking oversized square shortcuts. */
+.cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-field-actions>div{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:6px}
+.cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-field-actions a{flex-direction:row;align-items:center;justify-content:flex-start;min-height:52px;padding:8px 9px;gap:8px;border-radius:8px}
+.cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-field-actions a>svg{flex:none;width:19px;height:19px}
+.cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-field-actions strong{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-field-actions .pf-tool-unread{position:static;flex:none}
+.cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-field-actions h2{font-size:15px;margin-bottom:7px}
+@container (min-width:350px) and (max-width:540px){
+ .cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-favorites-band .ops-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ .cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-favorites-band .ops-tool-icon{display:none}
+ .cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-favorites-band .ops-tool-tile>a{padding:6px 2px 6px 7px}
+ .cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-favorites-band .ops-tool-tile strong{font-size:13px}
+ .cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-favorites-band .ops-pin{width:44px;min-width:44px;height:44px;min-height:44px;margin:0}
+}

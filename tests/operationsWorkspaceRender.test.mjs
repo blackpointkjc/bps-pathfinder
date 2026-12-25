@@ -19,6 +19,24 @@ test('full-page home renders functional cards for combined roles, and the all-to
  }}]});
  const mod={exports:{}};new Function('require','module','exports',result.outputFiles[0].text)(require,mod,mod.exports);
  const render=(user,entry='/Home')=>{globalThis.__testOperationsAuth={user,logout:()=>{}};return renderToStaticMarkup(React.createElement(MemoryRouter,{initialEntries:[entry]},React.createElement(mod.exports.default)))};
+ const admin={id:'6ae7d733d4b1a647cd3e6f38',role:'admin',additional_roles:['full_access','dispatch']};
+ for(const mobile of [false,true]){
+  globalThis.__testMobileField=mobile;
+  const adminHome=render(admin);
+  assert.equal((adminHome.match(/class="df-card"/g)||[]).length,14);
+  assert.equal((adminHome.match(/class="df-tool"/g)||[]).length,50);
+  assert.match(adminHome,/50 tools across 14 functions/);
+  assert.match(adminHome,/aria-label="Filter department functions"/);
+  assert.match(adminHome,/class="ops-favorites ops-favorites-band"/);
+  assert.ok(adminHome.indexOf('data-function="patrol"')<adminHome.indexOf('data-function="records"'));
+  assert.doesNotMatch(adminHome,/class="df-card" data-function="response"|class="ops-module-grid"/);
+  const selected=render(admin,'/Home?module=personnel');
+  assert.equal((selected.match(/class="df-card"/g)||[]).length,1);
+  assert.match(selected,/data-function="personnel"/);
+  assert.match(selected,/data-focused="true"/);
+  assert.doesNotMatch(selected,/data-function="patrol"/);
+ }
+ delete globalThis.__testMobileField;
  const officer=render({id:'test',rank:'Officer',last_name:'Example',role:'user',additional_roles:['officer']});
  assert.match(officer,/<h1>Officer workspace<\/h1>/);assert.match(officer,/Quick access/);assert.match(officer,/Patrol &amp; site checks/);assert.match(officer,/href="\/OfficerDispatchQueue"[^>]*>[^]*Open CAD/);assert.doesNotMatch(officer,/href="\/CADCenter|Open Dispatch|Employee records|AccountingPayroll/);
  const combined=render({id:'test',rank:'Sergeant',role:'user',additional_roles:['officer','cad_access','dispatch','hr']});
