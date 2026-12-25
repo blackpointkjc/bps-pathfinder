@@ -1,3 +1,5 @@
+import {useMobileFieldLayout} from '@/hooks/useMobileFieldLayout';
+import {fieldNavigation,mobileFieldZoom} from '@/lib/mobileFieldLayout';
 import {useCadFitScale} from '@/hooks/useCadFitScale';
 import {readCadDisplaySettings} from '@/lib/cadDisplaySettings';
 import '@/workspace-viewport.css';
@@ -32,7 +34,7 @@ import {
   Building2, Car, Calendar, CalendarClock, ChevronDown, ChevronLeft, ChevronRight,
   ClipboardCheck, ClipboardList, Clock3, DollarSign, DoorOpen, FileText,
   FileWarning, Gauge, GraduationCap, Layers, LogOut, Map as MapIcon, MapPin, Menu,
-  Home, Mail, MessageCircle, Package, Radio, Search, Settings, Shield, ShieldCheck,
+  Home, Mail, MessageCircle, Package, Radio, ScanLine, Search, Settings, Shield, ShieldCheck,
   Siren, Trash2, UserCheck, UserX, Users, Wrench, X, RotateCw
 } from 'lucide-react';
 import { base44, getBase44RequestHealth } from '@/api/base44Client';
@@ -267,7 +269,11 @@ export default function Layout({ children, currentPageName }) {
     }
   }
   const [workspaceScaleId,setWorkspaceScaleId]=useState(()=>readCadDisplaySettings(user?.id).scale);
-  const workspaceScale=useCadFitScale(workspaceScaleId,user?.id);
+  const desktopWorkspaceScale=useCadFitScale(workspaceScaleId,user?.id);
+  const mobileField=useMobileFieldLayout();
+  const workspaceScale=mobileFieldZoom(mobileField,desktopWorkspaceScale);
+  const [fieldControlsOpen,setFieldControlsOpen]=useState(false);
+  useEffect(()=>setFieldControlsOpen(false),[currentPageName,mobileField]);
   useEffect(()=>{const sync=event=>setWorkspaceScaleId(event?.detail?.userId===user?.id&&event?.detail?.scale?event.detail.scale:readCadDisplaySettings(user?.id).scale);sync();window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[user?.id]);
   const unreadStorageKey = `bps-unread-counts:${String(user?.email || user?.id || 'guest').toLowerCase()}`;
 
@@ -910,7 +916,7 @@ export default function Layout({ children, currentPageName }) {
     </div></AcceptableUseGate>;
   }
 
-  return <WorkspaceUnreadContext.Provider value={{counts:combinedUnreadCounts,visit:visitTool}}><AcceptableUseGate user={user}><MicrosoftMailSetupGate user={user} enabled={false}><div data-popup-fit-account={isCompactCadAccount(user?.id)?'true':undefined} data-cad-fit-account={isCompactCadAccount(user?.id)&&isCadWorkspace(currentPageName)?'true':undefined} className="fixed inset-0 flex overflow-hidden bg-[#050a12] text-white cad-app"><PerformanceReviewTaskGate user={user} />{backgroundServicesReady && !isCadWorkspace(currentPageName) && <NotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <OutlookNotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <TeamsNotificationMonitor user={user} />}<SupervisorOperationsMonitor user={user} enabled={backgroundServicesReady} />{hasOperationalAccess(user)&&<CadSourceSyncMonitor user={user} />}<GlobalMessageBanner user={user} />{hasOperationalAccess(user) && <OfficerDistressBanner currentUser={user} isDispatchOrAdmin={user?.role==='admin'||user?.role==='dispatch'||normalizedRoles(user).has('dispatch')||normalizedRoles(user).has('supervisor')||hasWholeAppAccess(user)} />}{hasOperationalAccess(user)&&<CadVoiceBroadcastMonitor user={user} />}{hasOperationalAccess(user) && <WelcomeBriefing user={user} />}<MandatoryReadGate user={user} /><ForcedOOSOverlay /><OfficerAwayMode key={user?.id} user={user} alertActive={!!propertyAlert} />
+  return <WorkspaceUnreadContext.Provider value={{counts:combinedUnreadCounts,visit:visitTool}}><AcceptableUseGate user={user}><MicrosoftMailSetupGate user={user} enabled={false}><div data-mobile-field={mobileField?'true':undefined} data-popup-fit-account={isCompactCadAccount(user?.id)?'true':undefined} data-cad-fit-account={!mobileField&&isCompactCadAccount(user?.id)&&isCadWorkspace(currentPageName)?'true':undefined} className="fixed inset-0 flex overflow-hidden bg-[#050a12] text-white cad-app"><PerformanceReviewTaskGate user={user} />{backgroundServicesReady && !isCadWorkspace(currentPageName) && <NotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <OutlookNotificationMonitor user={user} />}{backgroundServicesReady && !isCadWorkspace(currentPageName) && <TeamsNotificationMonitor user={user} />}<SupervisorOperationsMonitor user={user} enabled={backgroundServicesReady} />{hasOperationalAccess(user)&&<CadSourceSyncMonitor user={user} />}<GlobalMessageBanner user={user} />{hasOperationalAccess(user) && <OfficerDistressBanner currentUser={user} isDispatchOrAdmin={user?.role==='admin'||user?.role==='dispatch'||normalizedRoles(user).has('dispatch')||normalizedRoles(user).has('supervisor')||hasWholeAppAccess(user)} />}{hasOperationalAccess(user)&&<CadVoiceBroadcastMonitor user={user} />}{hasOperationalAccess(user) && <WelcomeBriefing user={user} />}<MandatoryReadGate user={user} /><ForcedOOSOverlay /><OfficerAwayMode key={user?.id} user={user} alertActive={!!propertyAlert} />
     {typeof document !== 'undefined' ? createPortal(<AnimatePresence>{propertyAlert && (
       <motion.div
         initial={{ opacity: 0 }}
@@ -969,8 +975,8 @@ export default function Layout({ children, currentPageName }) {
     )}</AnimatePresence>, document.body) : null}
 
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <header className="pathfinder-header relative z-[300] flex min-h-14 shrink-0 items-center justify-between border-b border-[#1c3049] bg-[#08111f] px-2 pb-0 md:px-5" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-        <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
+      <header data-field-controls-open={fieldControlsOpen} className="pathfinder-header relative z-[300] flex min-h-14 shrink-0 items-center justify-between border-b border-[#1c3049] bg-[#08111f] px-2 pb-0 md:px-5" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        <div className="pf-desktop-header-left flex min-w-0 flex-1 items-center gap-2 md:gap-3">
           <button type="button" onClick={openMobileToolsMenu} hidden={allowedCenters(user).length === 1 && allowedCenters(user)[0] === 'student'} className="pf-field-tools flex min-h-10 items-center gap-2 rounded-lg border border-[#315879] bg-[#10263a] px-3 text-[10px] font-black uppercase tracking-[0.12em] text-cyan-100 shadow-sm transition hover:border-cyan-500/70 hover:bg-[#153552] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 xl:flex" aria-label="Open Pathfinder tools">
             <Layers className="h-4 w-4" />
             <span>Tools</span><UnreadBadge pages={Object.keys(combinedUnreadCounts).filter(p=>canAccessPage(user,p))}/>
@@ -993,9 +999,12 @@ export default function Layout({ children, currentPageName }) {
             <div className="truncate text-[9px] tracking-widest text-[#607c98]"><span className="xl:hidden">FIELD OPERATIONS</span><span className="hidden xl:inline">UNIFIED OPERATIONS PLATFORM</span></div>
           </div>}
         </div>
-        <div className="flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] text-[#7791aa]">
+        {mobileField&&<div className="pf-mobile-title">{!ROOT_PAGES.has(currentPageName)&&<button type="button" aria-label="Go back" onClick={()=>window.history.length>1?navigate(-1):navigate(createPageUrl(userHomePage))}><ChevronLeft size={21}/></button>}<div><small>PATHFINDER</small><strong>{pageLabel(currentPageName)}</strong></div></div>}
+        <div className="pf-header-right flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] text-[#7791aa]">
+          <div className="pf-field-extra-controls" id="pf-field-extra-controls">
+          {mobileField&&<div className="pf-field-control-heading"><strong>Field settings</strong><button type="button" onClick={()=>setFieldControlsOpen(false)} aria-label="Close field settings"><X size={20}/></button></div>}
           <GlobalAppRefresh />
-          <DisplayPreferences key={user?.id || user?.email || 'local'} userId={user?.id || user?.email} externalGps={externalGps.connected===true||externalGps.lockedToAntenna===true||externalGps.portGranted===true} />
+          <DisplayPreferences key={user?.id || user?.email || 'local'} userId={user?.id || user?.email} externalGps={externalGps.connected===true||externalGps.lockedToAntenna===true||externalGps.portGranted===true} mobileField={mobileField} />
           {canAccessPage(user,'SystemStatus')&&<button
             type="button"
             onClick={() => navigate(createPageUrl('SystemStatus'))}
@@ -1153,16 +1162,20 @@ export default function Layout({ children, currentPageName }) {
           )}
           {hasOperationalAccess(user)&&<CadAudioToggle />}
 
+          {mobileField&&canAccessPage(user,'RecordsAssistant')&&<button type="button" className="pf-field-control-button" onClick={()=>{setFieldControlsOpen(false);setRecordsSearchOpen(true)}}><Search size={18}/> Records search</button>}
+          {mobileField&&<button type="button" className="pf-field-control-button" onClick={()=>logout(true)}><LogOut size={18}/> Sign out</button>}
+          </div>
           <NotificationCenter key={user?.id||user?.email} user={user} inbox={notificationInbox}/>
           {canAccessPage(user,'OfficerInbox')&&<Link to={createPageUrl('OfficerInbox')} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-700" aria-label="Open department messages" title="Messages"><Mail size={16}/><UnreadBadge page="OfficerInbox"/></Link>}
-          <HeaderClock />
-          <button type="button" onClick={()=>logout(true)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-700" title="Sign out" aria-label="Sign out"><LogOut size={16}/></button>
+          <div className="pf-desktop-clock"><HeaderClock /></div>
+          {mobileField&&<button className="pf-field-control-toggle" type="button" aria-label="Field settings" aria-controls="pf-field-extra-controls" aria-expanded={fieldControlsOpen} onClick={()=>setFieldControlsOpen(v=>!v)}><Settings size={21}/></button>}
+          <button type="button" onClick={()=>logout(true)} className="pf-desktop-logout flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-700" title="Sign out" aria-label="Sign out"><LogOut size={16}/></button>
 
         </div>
       </header>
       {currentPageName === 'CADCenter' && <div id="pathfinder-cad-header-slot" className="cad-secondary-header-slot" />}
 
-      {currentPageName !== 'CADCenter' && <div className="pf-phone-page-heading xl:hidden" aria-label="Current Pathfinder page">
+      {!mobileField&&currentPageName !== 'CADCenter' && <div className="pf-phone-page-heading xl:hidden" aria-label="Current Pathfinder page">
         <span className="pf-phone-page-eyebrow">BPS PATHFINDER · {centerLabel}</span>
         <strong>{pageLabel(currentPageName)}</strong>
       </div>}
@@ -1174,7 +1187,10 @@ export default function Layout({ children, currentPageName }) {
       {/* Keep mobile tabs INSIDE the column-shaped workspace. As a sibling of
           the workspace they became a full-height FLEX ROW ITEM, squeezing the
           page and stretching Home into a vertical bar on iPhone. */}
-    <nav className="pf-phone-navigation xl:hidden" aria-label="Mobile Pathfinder navigation">
+    {mobileField?<nav className="pf-field-nav" aria-label="Field navigation">
+      {fieldNavigation(page=>canAccessPage(user,page),userHomePage).map(item=>{const Icon=({home:Home,calls:Radio,clock:Clock3,scan:ScanLine,map:MapIcon,report:FileText,calendar:Calendar})[item.icon];return <Link key={item.page} to={createPageUrl(item.page)} aria-current={currentPageName===item.page?'page':undefined} className="pf-phone-nav-item"><Icon aria-hidden="true"/><span>{item.label}</span><UnreadBadge page={item.page}/></Link>})}
+      <button type="button" className="pf-phone-nav-item" onClick={openMobileToolsMenu} aria-label="Open all allowed tools"><Layers aria-hidden="true"/><span>Tools</span><UnreadBadge pages={Object.keys(combinedUnreadCounts).filter(p=>canAccessPage(user,p))}/></button>
+    </nav>:<nav className="pf-phone-navigation xl:hidden" aria-label="Mobile Pathfinder navigation">
       <Link to={createPageUrl(userHomePage)} aria-current={currentPageName === userHomePage ? 'page' : undefined} className="pf-phone-nav-item">
         <Home aria-hidden="true" /><span>Home</span>
       </Link>
@@ -1195,7 +1211,7 @@ export default function Layout({ children, currentPageName }) {
         <Link to={createPageUrl(userHomePage)} className="pf-phone-nav-item"><FileText aria-hidden="true" /><span>Workspace</span></Link>
       )}
       <button type="button" className="pf-phone-nav-item" onClick={openMobileToolsMenu} aria-label="Open all Pathfinder tools"><Layers aria-hidden="true" /><span>Tools</span><UnreadBadge pages={Object.keys(combinedUnreadCounts).filter(p=>canAccessPage(user,p))}/></button>
-    </nav>
+    </nav>}
     </section>
     {canAccessPage(user,'RecordsAssistant')&&<RecordsSearchDialog open={recordsSearchOpen} onOpenChange={setRecordsSearchOpen}/>}
   </div></MicrosoftMailSetupGate></AcceptableUseGate></WorkspaceUnreadContext.Provider>;

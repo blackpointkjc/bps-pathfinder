@@ -1,7 +1,9 @@
+import {FIELD_TASKS} from '@/lib/mobileFieldLayout';
+import {useMobileFieldLayout} from '@/hooks/useMobileFieldLayout';
 import {UnreadBadge} from '@/lib/workspaceUnread.js';
 import { useMemo, useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, LayoutGrid, LogOut, RadioTower, Search, Shield, Star, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, LayoutGrid, LogOut, RadioTower, Search, Shield, Star, X, Clock3, ScanLine, FileText, Calendar, Map as MapIcon } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { operationsModules, searchOperations } from '@/lib/operationsWorkspace';
 import { favoriteTools } from '@/lib/workspaceFavorites';
@@ -28,6 +30,7 @@ function ModuleShortcut({tool,selected,onToggle}){
 
 export default function Home(){
  const {user,logout}=useAuth();
+ const mobileField=useMobileFieldLayout();
  const location=useLocation();const navigate=useNavigate();
  const params=new URLSearchParams(location.search);const category=params.get('module')||'overview';
  const [search,setSearch]=useState('');
@@ -54,6 +57,7 @@ export default function Home(){
     <div className="ops-account"><div>{user?.profile_photo_url?<img src={user.profile_photo_url} alt=""/>:<span className="ops-avatar">{(user?.first_name?.[0]||user?.full_name?.[0]||'P').toUpperCase()}</span>}</div><div><strong>{nameOf(user)}</strong><small>{user?.unit_number?'Unit '+user.unit_number:user?.email}</small></div><button type="button" onClick={()=>logout(true)} title="Sign out" aria-label="Sign out"><LogOut size={18}/></button></div>
    </header>
    <div className="ops-searchbar"><label><Search size={21}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search tasks, forms, records and tools" aria-label="Search all authorized department tools"/>{search&&<button onClick={()=>setSearch('')} type="button" aria-label="Clear search"><X size={18}/></button>}</label><button type="button" className="ops-all-button" onClick={()=>choose(category==='all'?'overview':'all')}><LayoutGrid size={17}/>{category==='all'?'Overview':'All tools'}</button></div>
+   {mobileField&&overview&&FIELD_TASKS.some(([page])=>canAccessPage(user,page))&&<section className="ops-field-actions" aria-label="Officer field tools"><h2>Field tools</h2><div>{FIELD_TASKS.filter(([page])=>canAccessPage(user,page)).map(([page,label,icon])=>{const Icon=({calls:RadioTower,clock:Clock3,scan:ScanLine,report:FileText,calendar:Calendar,map:MapIcon})[icon];return <Link key={page} to={createPageUrl(page)}><Icon size={23}/><strong>{label}</strong><UnreadBadge page={page}/></Link>})}</div></section>}
    <section className="ops-favorites" aria-label="Favorites">
      <div className="ops-section-title"><h2><Star size={19} fill="currentColor"/> Favorites</h2><span>{favorites.length?favorites.length+' saved '+(favorites.length===1?'tool':'tools'):'Star any tool to keep it here.'}</span></div>
      <div className="ops-favorites-status" role="status" aria-live="polite">{favoriteMessage}{favoriteStatus==='saving'?' Saving to your account…':favoriteStatus==='loading'?' Checking saved favorites…':favoriteStatus==='retry'||favoriteStatus==='retry-memory'?<> {favoriteStatus==='retry'?'Favorites are kept on this device; account sync will retry.':'Account sync failed and device storage is unavailable. Keep this workspace open and retry.'} <button className="ops-favorite-retry" type="button" onClick={retry}>Retry now</button></>:favoriteStatus==='saved'&&favoriteMessage?' Saved to your account.':''}</div>
