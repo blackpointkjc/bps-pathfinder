@@ -1,5 +1,5 @@
 import HelpMe from '@/pages/HelpMe';
-import { allowedCenters } from '@/lib/workspaceAccess';
+import { allowedCenters, exclusiveIdentity } from '@/lib/workspaceAccess';
 import { legacyHrTimeDestination } from '@/lib/hrWorkspaceNavigation';
 import {AIReviewGuard} from '@/components/AIRewriteField';
 import {authEntry} from '@/lib/portalAuthFlow';
@@ -209,16 +209,17 @@ const AuthenticatedApp = () => {
     logout,
   } = useAuth();
 
+  const restrictedWorkspace = ['student','visitor'].includes(exclusiveIdentity(user));
   useEffect(() => {
     // Screen changes consume the same persistent GPS owner. Ask that stream for
     // an immediate fresh observation so the newly opened map/status screen does
     // not wait for the next scheduled device refresh. This does not stop or
     // recreate the GPS watch.
-    if (!isAuthenticated || !user?.email) return;
+    if (!isAuthenticated || !user?.email || restrictedWorkspace) return;
     window.dispatchEvent(new CustomEvent('bps-request-location', {
       detail: { reason: 'route_change', path: location.pathname, at: Date.now() },
     }));
-  }, [location.pathname, isAuthenticated, user?.email]);
+  }, [location.pathname, isAuthenticated, user?.email, restrictedWorkspace]);
 
   const needsLogin = !isLoadingPublicSettings && !isLoadingAuth
     && (authError?.type === 'auth_required'
@@ -329,9 +330,9 @@ const AuthenticatedApp = () => {
         {/* One persistent GPS owner for the entire authenticated Pathfinder
             session. Route changes must never unmount/restart the shared browser
             or external GPS stream. Individual pages only consume this stream. */}
-        {user && <BackgroundLocationTracker user={user} />}
-        {user && <OfflineAutoSync user={user} />}
-        <GlobalDataRealtimeSync enabled={Boolean(user)} />
+        {user && !restrictedWorkspace && <BackgroundLocationTracker user={user} />}
+        {user && !restrictedWorkspace && <OfflineAutoSync user={user} />}
+        <GlobalDataRealtimeSync enabled={Boolean(user)&&!restrictedWorkspace} />
         <DataConnectionStatus />
         <OfflineIndicator />
         <AppUpdateNotice />

@@ -18,8 +18,8 @@ for(const [user,page,label] of [
  [{role:'user',additional_roles:['dispatcher']},'DispatchCenter','Dispatch Main'],
  [{role:'user',additional_roles:['support_staff']},'AdminSupportStaffClock','Support Main'],
  [{role:'user',additional_roles:['ia']},'ProfessionalStandards','Professional Standards Main'],
- [{role:'user',additional_roles:['student']},'StudentPortal','Student Main'],
- [{role:'user',additional_roles:['visitor']},'VisitorPortal','Visitor Main'],
+ [{role:'user',additional_roles:['student']},'Home','Student workspace'],
+ [{role:'user',additional_roles:['visitor']},'Home','Visitor workspace'],
  [{role:'user',additional_roles:['client']},'ClientCenter','Client Main']
 ]){assert.equal(home(user).page,page);assert.equal(home(user).label,label);}
 let clock=1_000_000,expired=0,tick;

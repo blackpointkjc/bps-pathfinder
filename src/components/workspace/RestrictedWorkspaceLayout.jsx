@@ -1,3 +1,5 @@
+import {useEffect} from 'react';
+import {recordToolVisit,usageStorage} from '@/lib/workspaceToolUsage';
 import {Link,Navigate} from 'react-router-dom';
 import {GraduationCap,Home,LogOut,UserRound} from 'lucide-react';
 import {canAccessPage,workspaceTitle,exclusiveIdentity} from '@/lib/workspaceAccess';
@@ -9,7 +11,7 @@ import AcceptableUseGate from '../AcceptableUseGate.jsx';
 export default function RestrictedWorkspaceLayout({user,logout,currentPageName,children}){
  const mobileField=useMobileFieldLayout();
  const identity=exclusiveIdentity(user);
- const portal=identity==='student'?'StudentPortal':'VisitorPortal';
+ useEffect(()=>{if(canAccessPage(user,currentPageName))recordToolVisit(usageStorage(),user,currentPageName);},[user?.id,currentPageName]);
  const Icon=identity==='student'?GraduationCap:UserRound;
  const label=workspaceTitle(user);
  if(!canAccessPage(user,currentPageName)){

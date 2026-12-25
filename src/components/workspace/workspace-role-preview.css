@@ -12,7 +12,7 @@
 .ops-role-preview-state strong{color:#fff3c7;font-weight:700}
 .ops-role-preview-state>span{color:#ddc98f;line-height:1.4;min-width:0}
 .ops-role-preview-state>button,.ops-role-preview-inspect>button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:5px 9px;border:1px solid #947639;background:#39301e;border-radius:6px;color:#ffe6a3;font-size:12px;font-weight:650;white-space:nowrap}
-.ops-role-preview-inspect{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;border-top:1px solid #675731;padding:8px 0 2px;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.ops-role-preview-inspect{position:fixed;z-index:900;right:12px;bottom:16px;width:min(420px,calc(100vw - 24px));box-shadow:0 8px 28px #0009;background:#2a281d;border:1px solid #a98d46;border-radius:9px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:12px;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
 .ops-role-preview-inspect strong{color:#fff3c7;font-size:14px;font-weight:650}
 .ops-role-preview-inspect p,.ops-role-preview-inspect small{color:#dbca9a;margin:3px 0}
 .ops-role-preview-inspect>button{flex:none;width:34px;padding:0}
@@ -27,3 +27,5 @@
 .ops-workspace-v3 .df-tool-link[data-preview-tool]{min-width:0}
 @container(max-width:700px){.ops-role-preview-label{width:100%}.ops-role-preview-select{flex:1;min-width:125px}.ops-role-preview-select select{width:100%;min-width:0}.ops-role-preview-state{justify-content:flex-start}}
 .cad-app[data-mobile-field=true] .ops-role-preview-select select,.cad-app[data-mobile-field=true] .ops-role-preview-state>button,.cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-command-actions>button[data-preview-tool]{min-height:44px}
+
+@media(max-width:1279px){.ops-role-preview-inspect{bottom:calc(82px + env(safe-area-inset-bottom,0px))}}

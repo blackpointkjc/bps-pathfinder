@@ -46,6 +46,7 @@ test('client student visitor identities stay exclusive, disabled and pending acc
   const u={...owner,user_type:identity,additional_roles:['full_access','dispatch','officer','hr']};
   assert.deepEqual(allowedCenters(u),[identity]);
   assert.ok(canAccessPage(u,page));
+  assert.ok(canAccessPage(u,'Home'));
   for(const p of ['CADCenter','OfficerCenter','DispatchCenter','HRCenter','AdminCenter','AccountingCenter'])assert.equal(canAccessPage(u,p),false,identity+' '+p);
  }
  for(const patch of [{disabled:true},{portal_approved:false},{account_status:'pending'},{account_status:'suspended'},{employment_status:'terminated'},{termination_date:'2025-01-01'}])

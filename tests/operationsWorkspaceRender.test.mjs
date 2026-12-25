@@ -75,6 +75,46 @@ test('full-page home renders functional cards for combined roles, and the all-to
  const auto=personalized.slice(personalized.indexOf('aria-label="Frequently used tools"'),personalized.indexOf('</section>',personalized.indexOf('aria-label="Frequently used tools"')));
  assert.match(auto,/Schedules &amp; coverage/);assert.match(auto,/Clock in \/ out/);assert.doesNotMatch(auto,/Admin Dashboard/);
  assert.ok(personalized.indexOf('Frequently used')<personalized.indexOf('Department functions'));
+ // Role previews share the actual workspace renderer without opening live
+ // routes or exposing the signed-in account's saved tools.
+ const roleChecks=[
+  ['officer','Officer workspace','TimeClock'],
+  ['admin','Admin workspace','AdminDashboard'],
+  ['supervisor','Supervisor workspace','SupervisorTasks'],
+  ['trainer','Trainer workspace','AdminTrainingCompliance'],
+  ['student','Student workspace','StudentPortal'],
+  ['visitor','Visitor workspace','VisitorPortal'],
+  ['hr','Human Resources workspace','HRManageCompanyEmployees'],
+  ['cad','CAD workspace','CADCenter'],
+  ['dispatch','Dispatch workspace','DispatchCenter'],
+ ];
+ for(const mobile of [false,true]){
+  globalThis.__testMobileField=mobile;
+  for(const [role,title,tool] of roleChecks){
+   const html=render({...admin,email:'private-admin@example.test',last_name:'Private Admin'},'/Home?preview_role='+role);
+   assert.ok(html.includes('<h1>'+title+'</h1>'),role);
+   assert.ok(html.includes('data-preview-tool="'+tool+'"'),role+' '+tool);
+   assert.match(html,/Exit preview/);
+   assert.match(html,/0 preview tools/);
+   assert.doesNotMatch(html,/href="\/|private-admin@example.test|Private Admin/);
+   if(role==='student'||role==='visitor'){
+    assert.doesNotMatch(html,/Open CAD|Open Dispatch|data-preview-tool="AdminDashboard"|data-preview-tool="TimeClock"/);
+    const identity=render({id:'actual-'+role,role:'user',additional_roles:[role]});
+    assert.ok(identity.includes('<h1>'+title+'</h1>'));
+    assert.ok(identity.includes('href="/'+tool+'"'));
+    assert.doesNotMatch(identity,/Preview workspace role|data-preview-tool=|Open CAD|Open Dispatch/);
+   }
+  }
+ }
+ const unauthorized=render({role:'user',id:'restricted',additional_roles:['officer']},'/Home?preview_role=admin');
+ assert.match(unauthorized,/<h1>Officer workspace<\/h1>/);
+ assert.doesNotMatch(unauthorized,/Preview workspace role|data-preview-tool=|AdminDashboard/);
+ const available=render(admin);
+ for(const [role] of roleChecks)assert.ok(available.includes('value="'+role+'"'));
+ const filtered=render(admin,'/Home?preview_role=trainer&module=training');
+ assert.match(filtered,/<h1>Trainer workspace<\/h1>/);
+ assert.doesNotMatch(filtered,/href="\//);
+ delete globalThis.__testMobileField;
  delete globalThis.localStorage;
  delete globalThis.__testOperationsAuth;
 });
