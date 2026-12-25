@@ -25,14 +25,16 @@ test('full-page home renders functional cards for combined roles, and the all-to
   const adminHome=render(admin);
   assert.equal((adminHome.match(/class="df-card"/g)||[]).length,14);
   assert.equal((adminHome.match(/class="df-tool"/g)||[]).length,50);
-  assert.match(adminHome,/50 tools across 14 functions/);
-  assert.match(adminHome,/aria-label="Filter department functions"/);
+  assert.doesNotMatch(adminHome,/tools across [0-9]+ functions/);
+  assert.doesNotMatch(adminHome,/Filter department functions|Back to workspace/);
   assert.match(adminHome,/class="ops-favorites ops-favorites-band"/);
   assert.ok(adminHome.indexOf('data-function="patrol"')<adminHome.indexOf('data-function="records"'));
   assert.doesNotMatch(adminHome,/class="df-card" data-function="response"|class="ops-module-grid"/);
   const selected=render(admin,'/Home?module=personnel');
   assert.equal((selected.match(/class="df-card"/g)||[]).length,1);
   assert.match(selected,/data-function="personnel"/);
+  assert.match(selected,/Back to workspace/);
+  assert.doesNotMatch(selected,/Filter department functions|tools across [0-9]+ functions/);
   assert.match(selected,/data-focused="true"/);
   assert.doesNotMatch(selected,/data-function="patrol"/);
  }
