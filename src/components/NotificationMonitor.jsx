@@ -61,7 +61,7 @@ export default function NotificationMonitor({ user }) {
             title: '✅ Time Off Approved',
             description: `Your request for ${latestRequest.start_date} to ${latestRequest.end_date} was approved`,
             duration: 10000,
-            className: 'bg-green-50 border-green-300',
+            className: 'bg-emerald-950/95 border-emerald-400/60 text-emerald-50',
           });
           playNotificationSound();
           showBrowserNotification('✅ Time Off Approved', 'Your time off request was approved', '✅');
@@ -70,7 +70,7 @@ export default function NotificationMonitor({ user }) {
             title: '❌ Time Off Denied',
             description: `Your request was denied. ${latestRequest.admin_notes || ''}`,
             duration: 10000,
-            className: 'bg-red-50 border-red-300',
+            className: 'bg-red-950/95 border-red-500/60 text-red-50',
           });
           playNotificationSound();
           showBrowserNotification('❌ Time Off Denied', 'Your time off request was denied', '❌');
@@ -116,7 +116,7 @@ export default function NotificationMonitor({ user }) {
         title: '🚨 Overtime Active',
         description: `You have ${(weeklyHours - 40).toFixed(1)} overtime hours this week`,
         duration: 8000,
-        className: 'bg-red-50 border-red-300',
+        className: 'bg-red-950/95 border-red-500/60 text-red-50',
       });
       try { window.localStorage.setItem(storageKey, 'overtime'); } catch {}
     } else if (weeklyHours >= 35 && weeklyHours < 40 && !shown) {
@@ -125,7 +125,7 @@ export default function NotificationMonitor({ user }) {
         title: '⚠️ Overtime Alert',
         description: `You have ${hoursRemaining} hours remaining before overtime this week`,
         duration: 8000,
-        className: 'bg-amber-50 border-amber-300',
+        className: 'bg-amber-950/95 border-amber-400/60 text-amber-50',
       });
       try { window.localStorage.setItem(storageKey, 'approaching'); } catch {}
     }

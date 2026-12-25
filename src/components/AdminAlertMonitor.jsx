@@ -101,7 +101,7 @@ export default function AdminAlertMonitor({ user }) {
         title: "📋 New Reports Pending Approval",
         description: `${newCount} new ${newCount === 1 ? 'report' : 'reports'} submitted by officers awaiting your review`,
         duration: 12000,
-        className: "bg-blue-50 border-blue-200",
+        className: "bg-slate-950/95 border-blue-400/60 text-blue-50",
         action: (
           <Button
             size="sm"
@@ -136,7 +136,7 @@ export default function AdminAlertMonitor({ user }) {
         title: "⚠️ New Supervisor Write-Up for Approval",
         description: `${newCount} new write-up ${newCount === 1 ? 'report' : 'reports'} from supervisors requiring your approval`,
         duration: 15000,
-        className: "bg-amber-50 border-amber-300",
+        className: "bg-amber-950/95 border-amber-400/60 text-amber-50",
         action: (
           <Button
             size="sm"
@@ -172,7 +172,7 @@ export default function AdminAlertMonitor({ user }) {
         title: "🔒 New Confidential Report Submitted",
         description: `${newCount} new confidential ${newCount === 1 ? 'report' : 'reports'} from officer(s) - requires immediate attention`,
         duration: 20000,
-        className: "bg-red-50 border-red-300",
+        className: "bg-red-950/95 border-red-500/60 text-red-50",
         action: (
           <Button
             size="sm"
