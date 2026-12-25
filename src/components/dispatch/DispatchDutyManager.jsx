@@ -1,0 +1,19 @@
+import {useState} from 'react';
+import {RadioTower,ChevronDown,RefreshCw} from 'lucide-react';
+import {base44} from '@/api/base44Client';
+import {invalidateAppDirectory} from '@/lib/appDirectory';
+import {canManageDispatchDuty} from '@/lib/dispatchDuty';
+export default function DispatchDutyManager({user,onChange}){
+ const [open,setOpen]=useState(false),[rows,setRows]=useState([]),[busy,setBusy]=useState(''),[error,setError]=useState('');
+ if(!canManageDispatchDuty(user))return null;
+ const invoke=async body=>{const response=await base44.functions.invoke('manageDispatchDuty',body);const result=response?.data||response;if(result.error)throw Error(result.error);return result;};
+ const load=async()=>{setBusy('list');setError('');try{const result=await invoke({action:'list'});setRows(result.users||[]);}catch(e){setError(e?.response?.data?.error||e.message);}finally{setBusy('');}};
+ const change=async(row,action)=>{setBusy(row.id);setError('');try{const result=await invoke({action,officer_id:row.id});setRows(old=>old.map(x=>x.id===row.id?result.user:x));invalidateAppDirectory();window.dispatchEvent(new CustomEvent('bps-officer-status-changed',{detail:{officer_id:row.id,email:row.email,status:result.user.status,dispatch_duty_active:result.user.dispatch_duty_active,dispatch_duty_locked:result.user.dispatch_duty_locked}}));window.dispatchEvent(new Event('bps:personnel-updated'));onChange?.();if(result.sync_pending)setError('Duty saved. Some live unit records are still reconciling.');}catch(e){setError(e?.response?.data?.error||e.message);}finally{setBusy('');}};
+ return <section className="dispatch-duty-manager min-w-0 flex-none rounded-lg border border-slate-600 bg-slate-900 text-slate-100" aria-label="Dispatch duty management">
+  <button type="button" className="flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left font-semibold" aria-expanded={open} onClick={()=>{setOpen(!open);if(!open)load();}}><RadioTower size={17} className="shrink-0 text-cyan-300"/>Dispatch duty management<ChevronDown size={16} className="ml-auto shrink-0"/></button>
+  {open&&<div className="max-h-[45vh] overflow-auto border-t border-slate-700 p-3"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-slate-300">Assign dispatch-authorized personnel to the desk. Field calls and active officer rosters exclude them until a supervisor releases them.</p><button type="button" className="flex items-center gap-1 rounded border border-slate-500 px-2 py-1 text-sm" onClick={load} disabled={Boolean(busy)}><RefreshCw size={14}/>Refresh</button></div>
+   {error&&<p role="alert" className="mb-2 rounded bg-red-950/60 p-2 text-sm text-red-200">{error}</p>}
+   {busy==='list'?<p role="status" className="text-sm">Loading dispatch-authorized personnel…</p>:!rows.length?<p className="text-sm text-slate-400">No eligible personnel found.</p>:rows.map(row=><div key={row.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-700 py-2"><div><strong>{row.unit_number?'Unit '+row.unit_number+' · ':''}{[row.rank,row.last_name].filter(Boolean).join(' ')||row.full_name||row.email}</strong><p className="text-xs text-slate-300">{row.dispatch_duty_active?(row.dispatch_duty_locked?'Supervisor-assigned dispatch duty':'Dispatch duty'):(row.field_role?row.status||'Field duty not confirmed':'Dispatch-only account')}</p></div>{row.dispatch_duty_active?<button type="button" disabled={Boolean(busy)} className="rounded border border-slate-500 px-3 py-2 text-sm" onClick={()=>change(row,'release')}>Release dispatch duty</button>:<button type="button" disabled={Boolean(busy)} className="rounded bg-cyan-700 px-3 py-2 text-sm font-semibold" onClick={()=>change(row,'assign')}>Assign dispatch duty</button>}</div>)}
+  </div>}
+ </section>;
+}
