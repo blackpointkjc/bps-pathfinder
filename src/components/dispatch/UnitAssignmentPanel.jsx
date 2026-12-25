@@ -7,7 +7,8 @@ import { toast } from 'sonner';
 import { isOperationalOfficer } from '@/lib/directoryUtils';
 import { X, Search } from 'lucide-react';
 
-const isOperationalUnit = isOperationalOfficer;
+import {isDispatchDuty} from '@/lib/dispatchDuty';
+const isOperationalUnit = unit=>isOperationalOfficer(unit)&&!isDispatchDuty(unit);
 const displayUnitName = (unit) => {
     const rank = String(unit?.rank || '').trim();
     const last = String(unit?.last_name || '').trim();
@@ -57,7 +58,7 @@ export default function UnitAssignmentPanel({ call, calls = [], units = [], allA
       .sort((a,b)=>(distanceFor(a)??Infinity)-(distanceFor(b)??Infinity));
     const nearest=eligibleUnits.filter(u=>distanceFor(u)!=null).sort((a,b)=>distanceFor(a)-distanceFor(b))[0];
     const heldUnits=[...units.filter(u=>isOperationalUnit(u)&&holdOf(u))];
-    for(const held of heldRoster){if(!heldUnits.some(u=>String(u.user_id||u.id)===String(held.id)||String(u.email||u.officer_email||'').toLowerCase()===String(held.email||'').toLowerCase()))heldUnits.push(held);} 
+    for(const held of heldRoster){if(!isDispatchDuty(held)&&!heldUnits.some(u=>String(u.user_id||u.id)===String(held.id)||String(u.email||u.officer_email||'').toLowerCase()===String(held.email||'').toLowerCase()))heldUnits.push(held);} 
     const otherActiveUnits=units.filter(u=>isOperationalUnit(u)&&!isAssigned(u)&&!eligibleUnits.includes(u)&&!heldUnits.includes(u));
     const currentCallCount=unit=>(allAssignments||[]).filter(row=>String(row.unit_id)===String(unit.id)&&!['cleared','cancelled','canceled'].includes(String(row.status||'').toLowerCase())).length;
     const changeHold=async(unit,hold)=>{

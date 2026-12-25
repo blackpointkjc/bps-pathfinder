@@ -1,3 +1,4 @@
+import {isDispatchDuty} from '@/lib/dispatchDuty';
 import { comparePersonnel } from '@/utils/rankPolicy';
 import { getAppDirectory } from '@/lib/appDirectory';
 import { useEffect, useMemo, useState } from 'react';
@@ -105,7 +106,7 @@ export default function CADUnitStatusBoard({ units = [], compact = false, curren
   // fall back to the parent's stale roster and resurrect signed-out/OOS units.
   const sourceUnits = canonicalLoaded ? canonicalUnits : units;
   const rosterUnits = useMemo(() => (sourceUnits || []).filter(u =>
-    u?.status && u.status !== 'Dispatch'
+    u?.status && !isDispatchDuty(u)
   ).sort(comparePersonnel), [sourceUnits]);
   const activeUnits = useMemo(() => rosterUnits.filter(u =>
     u.status !== 'Out of Service'
