@@ -1,9 +1,10 @@
-import { useMemo, useState, useEffect, useRef } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, LayoutGrid, LogOut, RadioTower, Search, Shield, Star, X } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { operationsModules, searchOperations } from '@/lib/operationsWorkspace';
-import { favoriteAccountKey, favoriteTools, readFavoritePages, toggleFavoritePage, writeFavoritePages } from '@/lib/workspaceFavorites';
+import { favoriteTools } from '@/lib/workspaceFavorites';
+import { useWorkspaceFavorites } from '@/lib/useWorkspaceFavorites';
 import { canAccessPage, workspaceTitle } from '@/lib/workspaceAccess';
 import { createPageUrl } from '@/utils';
 import '@/components/workspace/operations-workspace.css';
@@ -11,7 +12,6 @@ import '@/components/workspace/operations-workspace.css';
 const PRIORITY=['OfficerDispatchQueue','TimeClock','Schedule','DispatchCenter','IncidentReports','SupervisorTasks','HRManageCompanyEmployees','AdminDashboard','AdminTrainingCompliance','OfficerInbox','ClientDashboard','AdminSupportStaffClock','ProfessionalStandards','AccountingPayroll'];
 const href=tool=>createPageUrl(tool.targetPage||tool.page)+(tool.query?'?'+tool.query:'');
 const nameOf=user=>[user?.rank,user?.last_name].filter(Boolean).join(' ')||user?.full_name||user?.email||'Pathfinder user';
-const browserStorage=()=>{try{return typeof localStorage==='undefined'?null:localStorage}catch{return null}};
 
 function FavoriteButton({tool,selected,onToggle}){
  const label=(selected?'Remove ':'Add ')+tool.label+(selected?' from favorites':' to favorites');
@@ -34,37 +34,8 @@ export default function Home(){
  const modules=useMemo(()=>operationsModules(user),[user]);
  const tools=useMemo(()=>modules.flatMap(m=>m.tools),[modules]);
  const byPage=useMemo(()=>new Map(tools.map(tool=>[tool.page,tool])),[tools]);
- const account=favoriteAccountKey(user);
- const [favoriteState,setFavoriteState]=useState(()=>({account,pages:readFavoritePages(browserStorage(),account)}));
- const current=useRef(favoriteState);
- const [favoriteMessage,setFavoriteMessage]=useState('');
- const [storageWarning,setStorageWarning]=useState(false);
- // The account may change without an unmount. Never render or write another user's favorites.
- const pins=favoriteState.account===account?favoriteState.pages:readFavoritePages(browserStorage(),account);
- useEffect(()=>{
-  const next={account,pages:readFavoritePages(browserStorage(),account)};
-  current.current=next;setFavoriteState(next);setFavoriteMessage('');setStorageWarning(false);
-  const refresh=event=>{
-   if(event.key===null||event.key==='pf-workspace-favorites:v1:'+account){
-    const refreshed={account,pages:readFavoritePages(browserStorage(),account)};
-    current.current=refreshed;setFavoriteState(refreshed);
-   }
-  };
-  if(typeof window!=='undefined')window.addEventListener('storage',refresh);
-  return()=>{if(typeof window!=='undefined')window.removeEventListener('storage',refresh)};
- },[account]);
- const pin=page=>{
-  if(!byPage.has(page))return;
-  const before=current.current.account===account?current.current.pages:readFavoritePages(browserStorage(),account);
-  const next={account,pages:toggleFavoritePage(before,page)};
-  // Write from the interaction, not from a render/state updater. Rapid clicks
-  // use the latest ref and never lose a selection or truncate the list.
-  current.current=next;
-  setFavoriteState(next);
-  const saved=writeFavoritePages(browserStorage(),account,next.pages);
-  setStorageWarning(!saved);
-  setFavoriteMessage(byPage.get(page).label+(next.pages.includes(page)?' added to Favorites.':' removed from Favorites.'));
- };
+ const {pins,status:favoriteStatus,message:favoriteMessage,toggle,retry}=useWorkspaceFavorites(user);
+ const pin=page=>{const tool=byPage.get(page);if(tool)toggle(page,tool.label)};
  const favorites=favoriteTools(pins,tools);
  const starred=new Set(pins);
  const quick=PRIORITY.map(p=>byPage.get(p)).filter(Boolean).slice(0,6);
@@ -84,8 +55,8 @@ export default function Home(){
    <div className="ops-searchbar"><label><Search size={21}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search tasks, forms, records and tools" aria-label="Search all authorized department tools"/>{search&&<button onClick={()=>setSearch('')} type="button" aria-label="Clear search"><X size={18}/></button>}</label><button type="button" className="ops-all-button" onClick={()=>choose(category==='all'?'overview':'all')}><LayoutGrid size={17}/>{category==='all'?'Overview':'All tools'}</button></div>
    <section className="ops-favorites" aria-label="Favorites">
      <div className="ops-section-title"><h2><Star size={19} fill="currentColor"/> Favorites</h2><span>{favorites.length?favorites.length+' saved '+(favorites.length===1?'tool':'tools'):'Star any tool to keep it here.'}</span></div>
-     <div className="ops-favorites-status" role="status" aria-live="polite">{favoriteMessage}{storageWarning?' Favorites are available for this session, but could not be saved on this device.':''}</div>
-     {favorites.length?<div className="ops-quick-grid">{favorites.map(renderTile)}</div>:<div className="ops-favorites-empty"><Star size={18}/><span>No favorites yet. Select the star beside any tool.</span></div>}
+     <div className="ops-favorites-status" role="status" aria-live="polite">{favoriteMessage}{favoriteStatus==='saving'?' Saving to your account…':favoriteStatus==='loading'?' Checking saved favorites…':favoriteStatus==='retry'?<> Favorites are kept on this device; account sync will retry. <button className="ops-favorite-retry" type="button" onClick={retry}>Retry now</button></>:favoriteStatus==='saved'&&favoriteMessage?' Saved to your account.':''}</div>
+     {favorites.length?<div className="ops-quick-grid">{favorites.map(renderTile)}</div>:<div className="ops-favorites-empty"><Star size={18}/><span>{favoriteStatus==='loading'?'Loading account favorites…':'No favorites yet. Select the star beside any tool.'}</span></div>}
    </section>
    {overview&& <>{(cad||dispatch)&&<section className="ops-command-launch" aria-label="Emergency communications and CAD">
       <div className="ops-command-copy"><div className="ops-command-icon"><RadioTower size={26}/></div><div><h2>Computer-aided dispatch</h2><p>Incident command, live unit status and field response.</p></div></div>
