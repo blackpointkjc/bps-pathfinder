@@ -13,7 +13,16 @@ async function __portalLoginIsCurrent(request,sdk,user){
 }
 const __limitFullAccess = (user:any) => user && String(user.id)!=='6ae7d733d4b1a647cd3e6f38' ? {...user,additional_roles:(user.additional_roles||[]).filter((role:any)=>String(role).toLowerCase()!=='full_access')} : user;
 
-const rolesOf = (user: any) => new Set((user?.additional_roles || []).map((role: string) => String(role).toLowerCase()));
+const normalized = (value: unknown) => String(value || '').trim().toLowerCase();
+const rolesOf = (user: any) => new Set([user?.role, ...(Array.isArray(user?.additional_roles) ? user.additional_roles : [])].map(normalized));
+const canManageHrTime = (user: any) => {
+  if (!user || user.disabled || user.termination_date || user.portal_approved === false ||
+      [user.account_status,user.employment_status].some(value=>['denied','suspended','terminated','disabled','inactive','pending'].includes(normalized(value)))) return false;
+  const roles=rolesOf(user);
+  if (['client','student','visitor'].some(identity=>roles.has(identity)||normalized(user.user_type)===identity||normalized(user.rank)===identity)) return false;
+  return normalized(user.role)==='admin' || roles.has('hr') || normalized(user.rank)==='human resources' ||
+    (String(user.id)==='6ae7d733d4b1a647cd3e6f38' && roles.has('full_access'));
+};
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 async function readRowsWithRetry(label: string, loader: () => Promise<any[]>, optional = false) {
@@ -292,21 +301,13 @@ Deno.serve(async (req) => {
     // Pending account identities cannot call operational service-role endpoints.
     const __portalCaller = await base44.auth.me().then(__portalAppIdentity).then(__limitFullAccess).catch(()=>null);
     if(__portalCaller&&!__portalCaller.is_service&&!await __portalLoginIsCurrent(req,base44,__portalCaller))return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
-    let __portalService=false;
-    if(!__portalCaller && req.headers.get('Authorization')){try{await base44.entities.SystemScanRun.list('-created_date',1);__portalService=true;}catch{}}
-    if ((!__portalCaller && !__portalService) || (__portalCaller && ((__portalCaller.additional_roles||[]).includes('visitor') || __portalCaller.disabled || __portalCaller.termination_date || String(__portalCaller.employment_status||'').toLowerCase()==='terminated' || (!__portalCaller.is_service && __portalCaller.role!=='admin' && !(__portalCaller.additional_roles||[]).length && !['investigator','reviewer'].includes(__portalCaller.ps_role))))) return Response.json({error:'Approved portal access required'},{status:403});
-    base44.auth.me = async () => __portalCaller;
-
-    const user = await base44.auth.me().then(__portalAppIdentity).then(__limitFullAccess);
+    // Time-entry access uses the same administrator/HR rule as the portal
+    // route. Never let rank alone, a stale Full Access grant, or a private
+    // identity bypass authorization. The existing portal session check remains.
+    const user = __portalCaller;
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-
-    const roles = rolesOf(user);
-    const hasHR = user.role === 'admin'
-      || roles.has('hr')
-      || roles.has('full_access')
-      || String(user.rank || '').trim().toLowerCase() === 'human resources';
+    if (!canManageHrTime(user)) return Response.json({ error: 'HR or administrator time-entry access required' }, { status: 403 });
     const hasPayrollAuthority = String(user.id)==='6ae7d733d4b1a647cd3e6f38';
-    if (!hasHR) return Response.json({ error: 'HR access required' }, { status: 403 });
 
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     const action = body.action || 'list';

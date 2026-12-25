@@ -13,6 +13,14 @@ export function exclusiveIdentity(user){
 export function activeWorkspaceAccount(user){
  return !!user&&!user.disabled&&!user.termination_date&&user.portal_approved!==false&&![user.account_status,user.employment_status].some(value=>['denied','suspended','terminated','disabled','inactive','pending'].includes(lower(value)));
 }
+// Admins already have server-side employee time-entry authority. A limited HR
+// landing page makes that authority usable without granting all HR tools.
+export function hasFullHrWorkspace(user){
+ return activeWorkspaceAccount(user)&&!exclusiveIdentity(user)&&(hasWholeAppAccess(user)||roleSet(user).has('hr')||lower(user.rank)==='human resources');
+}
+export function canManageEmployeeTime(user){
+ return activeWorkspaceAccount(user)&&!exclusiveIdentity(user)&&(lower(user.role)==='admin'||hasFullHrWorkspace(user));
+}
 export function allowedCenters(user){
  if(!activeWorkspaceAccount(user))return [];
  const identity=exclusiveIdentity(user);
@@ -26,7 +34,7 @@ export function allowedCenters(user){
  if(full||roles.has('supervisor')||user.is_supervisor===true||SUPERVISOR_RANKS.has(rank))centers.push('supervisor','officer');
  if(full||roles.has('cad_access'))centers.push('cad');
  if(canAccessDispatchCenter(user))centers.push('dispatch');
- if(full||roles.has('hr')||rank==='human resources')centers.push('hr');
+ if(canManageEmployeeTime(user))centers.push('hr');
  if(full||roles.has('support')||roles.has('support_staff')||rank==='support staff')centers.push('support');
  if(canAccessAccounting(user))centers.push('accounting');
  if(full||roles.has('trainer'))centers.push('training');
@@ -64,12 +72,13 @@ export function canAccessPage(user,pageName){
  if(identity)return routes[identity].has(pageName)||(identity==='client'&&pageName==='Home');
  if(!centers.length)return false;
  if (pageName === 'ProfessionalStandards') return hasIAAccess(user);
+ if (pageName === 'HRCenter'||pageName === 'ManageTimeEntries') return canManageEmployeeTime(user);
  if (pageName === 'DispatchCenter' || pageName === 'DispatcherShiftReports') return canAccessDispatchCenter(user);
  if(['CallHistory','CadResponseAnalytics'].includes(pageName))return hasCadAccess(user)&&canAccessCadAdminPages(user);
  if(['Personnel','PathfinderReports','AdminPortal'].includes(pageName))return hasWholeAppAccess(user);
  if(pageName==='PostOrders')return centers.includes('officer')||centers.includes('cad');
  if(employeeShared.has(pageName))return true;
- return centers.some(center=>routes[center]?.has(pageName));
+ return centers.some(center=>(center!=='hr'||hasFullHrWorkspace(user))&&routes[center]?.has(pageName));
 }
 
 // A single heading describes the highest authorized workspace, not a new

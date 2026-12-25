@@ -52,7 +52,7 @@ export default function AdminPTOLossReport() {
 
 
   const { data: hrTimeSnapshot = { entries: [], call_outs: [] } } = useQuery({
-    queryKey: ['hrTimeEntriesSnapshot'],
+    queryKey: ['hrTimeEntriesSnapshot',user?.id],
     queryFn: async () => {
       const result = await base44.functions.invoke('manageHRTimeEntries', { action: 'list' });
       const payload = result?.data || result || {};

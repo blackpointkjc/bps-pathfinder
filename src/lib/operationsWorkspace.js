@@ -87,6 +87,7 @@ export const OPERATIONS_MODULES=[
  ]),
  group('personnel','Personnel & organization','Personnel files, workforce structure, assignments, ranks and promotions.',Users,[
   item('OfficerProfile','My personnel profile',UserCheck),
+  item('HRCenter','HR center',Users,'Authorized human resources and employee time tools'),
   item('HRManageCompanyEmployees','Employee records',Users),
   item('HROverview','Workforce overview',Users),
   item('ManageCompanyEmployees','Company directory',Users),

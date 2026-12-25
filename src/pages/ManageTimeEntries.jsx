@@ -19,7 +19,7 @@ import { findDirectoryUser, listDirectoryLocations, listDirectoryUsers } from '@
 import { useAuth } from '@/lib/AuthContext';
 import { isOperationalOfficer } from '@/lib/directoryUtils';
 import { calculatePaidHours } from '@/lib/payrollCalculations';
-import { createPageUrl } from '@/utils';
+import { canManageEmployeeTime } from '@/lib/workspaceAccess';
 
 // Date-range membership is based only on the clock-in calendar date as shown
 // in the user's local time zone. An overnight clock-out must not pull a shift
@@ -38,7 +38,6 @@ export default function ManageTimeEntries() {
   const navigate = useNavigate();
   const requestedEntryId = new URLSearchParams(location.search).get('entry_id') || '';
   const queueKind = new URLSearchParams(location.search).get('queue_kind') || '';
-  const queueTaskId = new URLSearchParams(location.search).get('queue_task') || '';
   const openedEntryRef = useRef('');
   const [entryStart,setEntryStart]=useState('');
   const [entryEnd,setEntryEnd]=useState('');
@@ -47,6 +46,7 @@ export default function ManageTimeEntries() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [selectedOfficer, setSelectedOfficer] = useState("all");
   const [editingEntry, setEditingEntry] = useState(null);
+  const [expandedEntryIds,setExpandedEntryIds]=useState(()=>new Set());
   const [payrollEntryId, setPayrollEntryId] = useState(null);
   const [payrollForm, setPayrollForm] = useState({
     decision: 'relief_delay_approved',
@@ -88,27 +88,21 @@ export default function ManageTimeEntries() {
 
   const { user, isLoadingAuth } = useAuth();
 
-  const roles = new Set((user?.additional_roles || []).map(role => String(role).toLowerCase()));
-  const isHR = roles.has('hr') || roles.has('full_access') || String(user?.rank || '').toLowerCase() === 'human resources';
-  const isAdmin = user?.role === 'admin';
+  const hasTimeAccess=canManageEmployeeTime(user);
   const hasPayrollAuthority = canAccessAccounting(user);
 
-  const returnToRoleCenter = () => {
-    if (!queueTaskId) {
-      clearTaskDeepLink();
-      return;
-    }
-    const destination = isAdmin
-      ? `${createPageUrl('AdminCenter')}?admin_center=admin&admin_ops_section=command&admin_ops_tool=dashboard`
-      : `${createPageUrl('HRCenter')}?section=overview&tool=overview`;
-    navigate(destination, { replace: true });
-    window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  // Saving is not a workspace navigation action. Keep the user in the exact
+  // HR/direct time-entry surface, even if their highest rank is administrator.
+  const finishEntryAction = () => {
+    clearTaskDeepLink();
+    queryClient.invalidateQueries({ queryKey: ['adminDashboardWorkQueue'] });
+    queryClient.invalidateQueries({ queryKey: ['hrOverviewSnapshot'] });
   };
 
   const { data: allUsers = [], isLoading: usersLoading, error: usersError } = useQuery({
-    queryKey: ['appDirectoryUsers', 'manageTimeEntries'],
+    queryKey: ['appDirectoryUsers', 'manageTimeEntries',user?.id],
     queryFn: () => listDirectoryUsers('last_name', 1000),
-    enabled: isAdmin || isHR,
+    enabled: hasTimeAccess,
     placeholderData: [],
     staleTime: 5 * 60 * 1000,
     refetchOnMount: false,
@@ -125,21 +119,21 @@ export default function ManageTimeEntries() {
       const direct = await base44.entities.Location.list('site_name', 1000);
       return (direct || []).filter(loc => loc.active !== false);
     },
-    enabled: isAdmin || isHR,
+    enabled: hasTimeAccess,
     placeholderData: [],
     staleTime: 10 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
 
   const { data: hrTimeSnapshot = { entries: [], call_outs: [] }, isPending: timeEntriesPending, error: timeEntriesError, refetch: retryTimeEntries } = useQuery({
-    queryKey: ['hrTimeEntriesSnapshot'],
+    queryKey: ['hrTimeEntriesSnapshot',user?.id],
     queryFn: async () => {
       const result = await base44.functions.invoke('manageHRTimeEntries', { action: 'list' });
       const payload = result?.data || result || {};
       if (payload.error) throw new Error(payload.error);
       return { entries: payload.entries || [], call_outs: payload.call_outs || [] };
     },
-    enabled: isAdmin || isHR,
+    enabled: hasTimeAccess,
     staleTime: 2 * 60 * 1000,
     refetchInterval: 10 * 60 * 1000,
     refetchOnWindowFocus: false,
@@ -155,7 +149,7 @@ export default function ManageTimeEntries() {
   });
 
   useEffect(() => {
-    if (!isAdmin && !isHR) return undefined;
+    if (!hasTimeAccess) return undefined;
     let refreshTimer;
     let unsubscribe;
     const scheduleRefresh = () => {
@@ -169,7 +163,7 @@ export default function ManageTimeEntries() {
       window.clearTimeout(refreshTimer);
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [isAdmin, isHR, queryClient]);
+  }, [hasTimeAccess, queryClient]);
 
   const createEntryMutation = useMutation({
     mutationFn: async (data) => {
@@ -231,7 +225,7 @@ export default function ManageTimeEntries() {
       queryClient.invalidateQueries({ queryKey: ['currentUser'] });
       invalidatePayrollViews();
       setEditingEntry(null);
-      returnToRoleCenter();
+      finishEntryAction();
       setEditFormData({
         clock_in: "",
         clock_out: "",
@@ -274,7 +268,7 @@ export default function ManageTimeEntries() {
       queryClient.invalidateQueries({ queryKey: ['hrOverviewSnapshot'] });
       invalidatePayrollViews();
       setPayrollEntryId(null);
-      returnToRoleCenter();
+      finishEntryAction();
     },
     onError: (error) => {
       alert(error?.message || 'Unable to save the payroll decision');
@@ -300,6 +294,7 @@ export default function ManageTimeEntries() {
 
   const handleStartEdit = (entry) => {
     setEditingEntry(entry.id);
+    setExpandedEntryIds(current=>new Set([...current,String(entry.id)]));
     setEditFormData({
       clock_in: format(parseISO(entry.clock_in), "yyyy-MM-dd'T'HH:mm"),
       clock_out: entry.clock_out ? format(parseISO(entry.clock_out), "yyyy-MM-dd'T'HH:mm") : "",
@@ -372,20 +367,22 @@ export default function ManageTimeEntries() {
     // time-entry refresh re-ran this effect and forced an HR user's officer
     // filter back to "All Officers".
     if (openedEntryRef.current.startsWith(`${location.search}:`)) return;
-    if (selectedOfficer !== 'all') {
-      setSelectedOfficer('all');
-      return;
+    if(!hasTimeAccess)return;
+    const entry=allTimeEntries.find(item=>String(item.id)===String(requestedEntryId));
+    if(!entry)return;
+    if(selectedOfficer!=='all'||entryStart||entryEnd||entrySearch||entryState!=='all'){
+      setSelectedOfficer('all');setEntryStart('');setEntryEnd('');setEntrySearch('');setEntryState('all');return;
     }
-    const entry = timeEntries.find(item => String(item.id) === String(requestedEntryId));
-    if (!entry) return;
     const openKey = `${location.search}:${entry.id}`;
     if (openedEntryRef.current === openKey) return;
     openedEntryRef.current = openKey;
-    if (hasPayrollAuthority && entry.clock_out) openPayrollDecision(entry);
+    setExpandedEntryIds(current=>new Set([...current,String(entry.id)]));
+    if (hasPayrollAuthority && entry.clock_out && queueKind==='late_clock_out') openPayrollDecision(entry);
+    else handleStartEdit(entry);
     window.requestAnimationFrame(() => {
       document.getElementById(`time-entry-${entry.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
-  }, [requestedEntryId, location.search, timeEntries, selectedOfficer, hasPayrollAuthority]);
+  }, [requestedEntryId, location.search, allTimeEntries, selectedOfficer, entryStart, entryEnd, entrySearch, entryState, hasTimeAccess, hasPayrollAuthority, queueKind]);
 
   const groupByOfficer = (entries) => {
     const grouped = {};
@@ -399,7 +396,7 @@ export default function ManageTimeEntries() {
   };
 
   if (isLoadingAuth) return <div className="p-8 text-center text-slate-500">Loading HR access…</div>;
-  if (!isAdmin && !isHR) {
+  if (!hasTimeAccess) {
     return (
       <div className="p-8 text-center">
         <Shield className="w-16 h-16 mx-auto mb-4 text-slate-400" />
@@ -415,7 +412,7 @@ export default function ManageTimeEntries() {
   return (
     <div className="bps-command-page min-h-screen bg-[#080d16] p-4 text-white md:p-8">
       <div className="max-w-7xl mx-auto space-y-8">
-        <WorkspaceHeader eyebrow="Administration / Employee time" title="Manage Time Entries" description="Review attendance, correct punches and document changes. Open an entry to edit its full record." metrics={[
+        <WorkspaceHeader eyebrow="Human Resources / Employee time" title="Manage Time Entries" description="Review attendance, correct punches and document changes. Open an entry to edit its full record." metrics={[
           {label:'Entries shown',value:timeEntries.length},{label:'Active shifts',value:timeEntries.filter(e=>!e.clock_out).length},{label:'Completed paid hours',value:timeEntries.filter(e=>e.clock_out).reduce((sum,e)=>sum+calculatePaidHours(e),0).toFixed(2)+' h'}
         ]}><Button variant="outline" onClick={()=>retryTimeEntries()}>Refresh</Button><Button onClick={()=>setShowAddForm(true)} className="bg-cyan-700 hover:bg-cyan-600"><Plus className="mr-2 h-4 w-4"/>Add entry</Button></WorkspaceHeader>
         <div className="grid gap-3 rounded-xl border border-slate-700 bg-slate-900 p-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -427,6 +424,7 @@ export default function ManageTimeEntries() {
         </div>
 
         {timeEntriesError && <div role="alert" className="rounded-xl border border-red-500/50 bg-red-950/40 p-4 text-red-200">Time entries could not load: {timeEntriesError.message}<Button variant="outline" size="sm" className="ml-3" onClick={() => retryTimeEntries()}>Retry</Button></div>}
+        {updateEntryMutation.error&&<div role="alert" className="rounded-xl border border-red-500/50 bg-red-950/40 p-4 text-red-200">Time entry could not be saved: {updateEntryMutation.error.message}</div>}
         {showAddForm && (
           <Card className="border-slate-700 bg-slate-900 text-slate-100 shadow-xl">
             <CardHeader className="border-b border-slate-700 bg-slate-800">
@@ -548,7 +546,7 @@ export default function ManageTimeEntries() {
               <CardContent className="p-6">
                 <div className="space-y-3">
                   {entries.map((entry) => (
-                    <details key={entry.id} id={`time-entry-${entry.id}`}  open={editingEntry===entry.id||payrollEntryId===entry.id||String(entry.id)===String(requestedEntryId)} className="overflow-hidden rounded-xl border border-slate-700 bg-slate-950"><summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 p-4 hover:bg-slate-800"><div><strong className="text-sm text-white">{entry.location||"Location unavailable"}</strong><p className="mt-1 text-xs text-slate-400">{format(parseISO(entry.clock_in),"MMM d, yyyy h:mm a")} · {entry.clock_out?format(parseISO(entry.clock_out),"h:mm a"):"Still clocked in"}</p></div><div className="text-right"><strong className="text-sm text-cyan-200">{entry.clock_out?calculatePaidHours(entry).toFixed(2)+" paid h":"Active shift"}</strong><p className="mt-1 text-xs text-slate-400">Open record / edit</p></div></summary><div className="border-t border-slate-700 p-3">
+                    <details key={entry.id} id={`time-entry-${entry.id}`}  open={expandedEntryIds.has(String(entry.id))||editingEntry===entry.id||payrollEntryId===entry.id||String(entry.id)===String(requestedEntryId)} onToggle={event=>{const nextOpen=event.currentTarget.open;setExpandedEntryIds(current=>{const key=String(entry.id);if(current.has(key)===nextOpen)return current;const next=new Set(current);if(nextOpen)next.add(key);else next.delete(key);return next;});}} className="overflow-hidden rounded-xl border border-slate-700 bg-slate-950"><summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 p-4 hover:bg-slate-800"><div><strong className="text-sm text-white">{entry.location||"Location unavailable"}</strong><p className="mt-1 text-xs text-slate-400">{format(parseISO(entry.clock_in),"MMM d, yyyy h:mm a")} · {entry.clock_out?format(parseISO(entry.clock_out),"h:mm a"):"Still clocked in"}</p></div><div className="text-right"><strong className="text-sm text-cyan-200">{entry.clock_out?calculatePaidHours(entry).toFixed(2)+" paid h":"Active shift"}</strong><p className="mt-1 text-xs text-slate-400">Open record / edit</p></div></summary><div className="border-t border-slate-700 p-3">
                       {editingEntry === entry.id ? (
                         <div className="p-4 bg-blue-50 rounded-lg border-2 border-blue-400">
                           <div className="space-y-3">
