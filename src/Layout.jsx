@@ -104,7 +104,7 @@ function _desktopToolRoute(pageName) {
 }
 
 const FULL_ACCESS_PAGES = new Set(['Personnel', 'PathfinderReports', 'AdminPortal']);
-const ROOT_PAGES = new Set(['CommandDashboard', 'Dashboard', 'OfficerInbox']);
+const ROOT_PAGES = new Set(['Home','CommandDashboard', 'Dashboard', 'OfficerInbox']);
 const CENTER_UNREAD_PAGES = {
   // CAD message counts are shown on the in-workspace MSG control, not the side menu.
   cad: [],
@@ -229,7 +229,7 @@ function Sidebar({ collapsed, mobile, mobileSection, user, activeCenter, setActi
       <div className="border-b border-[#1b3048] bg-[#091827]/90 px-3 py-2.5 backdrop-blur-xl">
         <div className={`flex items-center ${collapsed && !mobile ? 'justify-center' : 'gap-3'}`}>
           {(!collapsed || mobile) && <div className="min-w-0 flex-1">
-            <div className="text-[12px] font-black tracking-[0.16em] text-white">{mobile ? mobileTitle : 'BPS PATHFINDER'}</div>
+            <div className="text-[12px] font-black tracking-[0.16em] text-white">{mobile ? (mobileSection==='reports'?'REPORTS':'PATHFINDER TOOLS') : 'BPS PATHFINDER'}</div>
             <div className="text-[9px] tracking-[0.16em] text-[#7290ad]">{'YOUR WORKSPACE'}</div>
           </div>}
           {mobile && (
@@ -1290,7 +1290,7 @@ export default function Layout({ children, currentPageName }) {
       <button type="button" className="pf-phone-nav-item" onClick={openMobileToolsMenu} aria-label="Open all Pathfinder tools" aria-expanded={mobileOpen}><Menu aria-hidden="true" /><span>Tools</span></button>
     </nav>
     </section>
-    <RecordsSearchDialog open={recordsSearchOpen} onOpenChange={setRecordsSearchOpen}/>
+    {canAccessPage(user,'RecordsAssistant')&&<RecordsSearchDialog open={recordsSearchOpen} onOpenChange={setRecordsSearchOpen}/>}
   </div></MicrosoftMailSetupGate></AcceptableUseGate>;
 }
 export {canAccessPage};

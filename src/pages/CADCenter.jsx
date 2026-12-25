@@ -9,6 +9,7 @@ import usePropertyAssignmentCalls from '@/hooks/usePropertyAssignmentCalls';
 import { withoutClosedPropertyCalls } from '@/lib/cadWorkspaceModel';
 import {useAuth} from '@/lib/AuthContext';
 import {canAccessDispatchCenter,canAccessCadAdminPages} from '@/lib/dispatchPermissions';
+import {hasCadAccess,allowedCenters} from '@/lib/workspaceAccess';
 import useCadMonitorSelection from '@/hooks/useCadMonitorSelection';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Activity, AlertTriangle, ClipboardList, History, LayoutDashboard, Map, MoreHorizontal, RadioTower, Search, Shield, Users } from 'lucide-react';
@@ -254,12 +255,17 @@ function CadShell({ embedded = false }) {
     </section>;
   }
 
-  const toolbar = <div className="cad-workstation-toolbar cad-unified-controls">
+  const toolbar = <div className="cad-workstation-toolbar cad-unified-controls pf-cad-console-controls">
       <div className="cad-shell-identity">
         {branding?.logo_url && <img src={branding.logo_url} alt="" width="28" height="28" />}
         <span><b>{branding?.app_name || 'Pathfinder'}</b><small>Black Point · CAD</small></span>
       </div>
       <nav className="cad-terminal-nav" aria-label="CAD workstations">
+      <button type="button" className="cad-operations-center-button" aria-pressed={active.id === OVERVIEW.id}
+        aria-label="Operations Center" title="Operations Center" onClick={() => select('live', OVERVIEW.id)}>
+        <LayoutDashboard size={14} aria-hidden="true" /><span className="cad-control-tab-label">Operations Center</span><span className="cad-control-tab-short" aria-hidden="true">Ops Center</span>
+      </button>
+
         {workstations.map(item => {
           const Icon = item.icon;
           const shortcut = permittedTools.live.findIndex(tool => tool.id === item.id) + 1;
@@ -278,10 +284,6 @@ function CadShell({ embedded = false }) {
           </button>;
         })}
       </nav>
-      <button type="button" className="cad-operations-center-button" aria-pressed={active.id === OVERVIEW.id}
-        aria-label="Operations Center" title="Operations Center" onClick={() => select('live', OVERVIEW.id)}>
-        <LayoutDashboard size={14} aria-hidden="true" /><span className="cad-control-tab-label">Operations Center</span><span className="cad-control-tab-short" aria-hidden="true">Ops Center</span>
-      </button>
       <div className="cad-workstation-tools">
         {rateLimited && <span role="status" className="cad-inline-feed-warning">Feed delayed</span>}
         <button type="button" aria-label="Incident monitor" aria-pressed={monitorOpen} onClick={toggleMonitor} title="Incident monitor">
@@ -291,7 +293,7 @@ function CadShell({ embedded = false }) {
           <Search size={16} aria-hidden="true" /><span>Find</span>
         </button>
       </div>
-      <CadMyStatus key={user?.id} user={user} />
+      {allowedCenters(user).some(center=>['officer','supervisor'].includes(center))&&<CadMyStatus key={user?.id} user={user} />}
       <button type="button" className="cad-page-tools-toggle" aria-label={active.label + ' controls'}
         title={active.label + ' controls'} aria-controls="cad-current-page-tools" aria-expanded={pageToolsOpen}
         onClick={() => setPageToolsOpen(open => !open)}>
@@ -344,7 +346,9 @@ function CadShell({ embedded = false }) {
 export default function CADCenter({ embedded = false }) {
   // One live CAD queue owns the shell. Nested workstations reuse it instead of
   // mounting their own provider.
+  const {user}=useAuth();
   const existing = useOptionalDashboardData();
+  if(!hasCadAccess(user))return <section className="p-6 text-slate-200" role="alert">CAD access is not assigned to this account.</section>;
   if (existing) return <CadRosterProvider><CadShell embedded={embedded} /></CadRosterProvider>;
   return <DashboardDataProvider loadRoster={false}><CadRosterProvider><CadShell embedded={embedded} /></CadRosterProvider></DashboardDataProvider>;
 }

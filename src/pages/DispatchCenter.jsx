@@ -17,7 +17,6 @@ import TacticalCommandMap from '@/components/dispatch/TacticalCommandMap';
 import AIRewriteField from '@/components/AIRewriteField';
 import AddressCallHistory from '@/components/map/AddressCallHistory';
 import PropertyCallLinkControl from '@/components/dispatch/PropertyCallLinkControl';
-import { cadDestination } from '@/lib/cadNavigation';
 import { incidentPriority,priorityCode } from '@/lib/incidentPriority';
 import IncidentPrioritySelect from '@/components/dispatch/IncidentPrioritySelect';
 import { canEditIncidentPriority } from '@/lib/dispatchPermissions';
