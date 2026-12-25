@@ -77,6 +77,26 @@ export default function NotificationCenter({ user, inbox }) {
     onError:onWriteError,
   });
 
+  const acknowledgeNoticeMutation=useMutation({
+    mutationFn:async notice=>{
+      if(!requiresNoticeAcknowledgment(notice)||String(notice.recipient_email||'').trim().toLowerCase()!==inbox.email)throw Error('This notification cannot be acknowledged.');
+      // A receipt acknowledges the message, not the dispatch assignment,
+      // welfare check, training requirement or underlying operational task.
+      const at=new Date().toISOString();
+      if(['shift_posted','schedule_changed'].includes(notice.type)){
+        const response=await base44.functions.invoke('acknowledgeScheduleNotification',{notification_id:notice.id});
+        const data=response?.data||response;
+        if(!data?.success)throw Error(data?.error||'Acknowledgment could not be confirmed.');
+        return {ids:data.cleared_ids||[notice.id],at:data.acknowledged_at||at};
+      }
+      await base44.entities.Notification.update(notice.id,{is_read:true,acknowledged_at:at,requires_acknowledgment:false});
+      return {ids:[notice.id],at};
+    },
+    onMutate:cancelReads,
+    onSuccess:result=>{updateConfirmed(result.ids,{acknowledgedAt:result.at});toast.success('Notification receipt acknowledged.');},
+    onError:onWriteError,
+  });
+
   const deleteAllMutation=useMutation({
     mutationFn:()=>deleteAllDepartmentNotices(base44.entities.Notification,inbox.email,{onProgress:setDeleteProgress}),
     onMutate:async()=>{setDeleteProgress({completed:0,total:0});await cancelReads();},
@@ -100,7 +120,7 @@ export default function NotificationCenter({ user, inbox }) {
   };
 
   const toggleOpen=next=>{setOpen(next);if(next){setHistoryPage(0);inbox.refresh();}};
-  const busy=markAsReadMutation.isPending||markAllAsReadMutation.isPending||deleteNotificationMutation.isPending||deleteAllMutation.isPending;
+  const busy=markAsReadMutation.isPending||markAllAsReadMutation.isPending||deleteNotificationMutation.isPending||deleteAllMutation.isPending||acknowledgeNoticeMutation.isPending;
   const getNotificationIcon = (type) => {
     switch (type) {
       case 'training_assigned': return <GraduationCap className="w-5 h-5 text-blue-600" />;
@@ -156,7 +176,7 @@ export default function NotificationCenter({ user, inbox }) {
           )}
           <Button type="button" variant="outline" size="sm" className="ml-auto min-h-10 border-red-300 text-red-700 hover:bg-red-50" onClick={requestDeleteAll} disabled={busy||!inbox.email}><Trash2 className="mr-1 h-4 w-4"/>{deleteAllMutation.isPending?'Deleting…':'Delete all'}</Button>
         </div>
-        {deleteAllMutation.isPending&&<p role="status" className="border-b px-3 py-2 text-sm text-slate-600">{deleteProgress?.total?'Deleted '+deleteProgress.completed+' of '+deleteProgress.total+' (checking history)':'Checking all notification history…'}</p>}
+        {deleteAllMutation.isPending&&<p role="status" className="border-b px-3 py-2 text-sm text-slate-600">{deleteProgress?.total?'Deleted '+deleteProgress.completed+' of '+deleteProgress.total+' notifications':'Checking all notification history…'}</p>}
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs">
           <div className="flex items-center gap-2">
@@ -204,7 +224,7 @@ export default function NotificationCenter({ user, inbox }) {
                         </Button>
                       </div>
                       <p className="text-xs text-slate-600 mt-1 break-words">{notification.message}</p>
-                      {requiresNoticeAcknowledgment(notification)&&<p className="mt-1 text-xs font-semibold text-amber-700">Acknowledgment required</p>}
+                      {requiresNoticeAcknowledgment(notification)&&<div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs font-semibold text-amber-700">Acknowledgment required</span><Button type="button" size="sm" variant="outline" className="min-h-9 text-xs" disabled={busy} title="Acknowledge receipt only; does not complete the associated task or update call status" onClick={e=>{e.stopPropagation();acknowledgeNoticeMutation.mutate(notification);}}>Acknowledge receipt</Button></div>}
                       <div className="flex items-center gap-2 mt-2">
                         <p className="text-xs text-slate-500">
                           {(() => {

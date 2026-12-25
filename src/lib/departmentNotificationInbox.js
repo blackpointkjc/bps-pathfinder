@@ -19,9 +19,9 @@ export function recentDepartmentNotices(rows,email,now=Date.now()){
  return visibleDepartmentNotices((Array.isArray(rows)?rows:[]).slice(0,DEPARTMENT_NOTICE_PAGE_SIZE),email,now);
 }
 export const countDepartmentUnread=notices=>(notices||[]).filter(n=>n.is_read!==true).length;
-export function applyDepartmentNoticeChange(rows,ids,{deleted=false}={}){
+export function applyDepartmentNoticeChange(rows,ids,{deleted=false,acknowledgedAt}={}){
  const changed=new Set((ids||[]).map(String));
- return (rows||[]).flatMap(row=>!changed.has(String(row.id))?[row]:deleted?[]:[{...row,is_read:true}]);
+ return (rows||[]).flatMap(row=>!changed.has(String(row.id))?[row]:deleted?[]:[{...row,is_read:true,...(acknowledgedAt?{acknowledged_at:acknowledgedAt,requires_acknowledgment:false}:{})}]);
 }
 
 // Deleting an inbox item must not bypass an active acknowledgment workflow.
@@ -56,7 +56,7 @@ export async function deleteAllDepartmentNotices(entity,email,{now=Date.now(),on
  let deleted=0,failed=0;const confirmed=[];
  for(let offset=0;offset<ids.length;offset+=100){
   const batch=ids.slice(offset,offset+100);
-  onProgress({completed:offset,total:ids.length});
+  onProgress({completed:deleted,total:ids.length});
   try{
    const result=await entity.deleteMany({recipient_email:email,id:{$in:batch}});
    if(result?.success!==true||!Number.isInteger(result.deleted)||result.deleted<0||result.deleted>batch.length)throw Error('Deletion not confirmed');
