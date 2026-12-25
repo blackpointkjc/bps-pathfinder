@@ -49,3 +49,20 @@ test('global Tools navigation opens a page, not the former departmental drawer',
  assert.ok(home.includes('Department functions')&&home.includes('Quick access')&&home.includes('ops-command-launch'));
  assert.ok(!home.includes('workspaceSections'));
 });
+
+test('tools are classified by actual functions rather than rank or access group',()=>{
+ const categoryByPage=new Map(OPERATIONS_MODULES.flatMap(m=>m.tools.map(t=>[t.page,m.id])));
+ assert.equal(categoryByPage.size,OPERATIONS_MODULES.flatMap(m=>m.tools).length);
+ const expected={
+  CADCenter:'response',DispatchCenter:'response',AdminAutoDispatchControls:'response',ActiveTracker:'response',
+  TimeClock:'scheduling',Schedule:'scheduling',AdminPTOApproval:'scheduling',DutySupervisorScheduling:'scheduling',ManageTimeEntries:'scheduling',
+  VATrespassNotices:'enforcement',VACriminalComplaints:'enforcement',ParkingRecords:'enforcement',Summons:'enforcement',
+  SupervisorFieldOversight:'command',SupervisorTasks:'command',AdminDashboard:'command',
+  RankStructure:'personnel',RankDuties:'personnel',AdminPromotions:'personnel',HRManageCompanyEmployees:'personnel',
+  AdminSupervisorCodes:'patrol',AdminQRCenter:'patrol',QRPatrolScan:'patrol',
+  DispatcherShiftReports:'records',AdminQRReports:'records',IncidentReports:'records',
+  AdminLocations:'sites',AdminPropertyDutyRules:'sites',AdminEquipment:'fleet',FleetVehicleAssignments:'fleet',
+  ManageClients:'client',AdminSpecialRequests:'client',AdminClientFeedback:'client',AdminUsers:'management',SystemStatus:'management',
+ };
+ for(const [page,category] of Object.entries(expected))assert.equal(categoryByPage.get(page),category,page);
+});

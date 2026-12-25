@@ -18,10 +18,25 @@ test('full-page home renders functional cards for combined roles, and the all-to
  const mod={exports:{}};new Function('require','module','exports',result.outputFiles[0].text)(require,mod,mod.exports);
  const render=(user,entry='/Home')=>{globalThis.__testOperationsAuth={user,logout:()=>{}};return renderToStaticMarkup(React.createElement(MemoryRouter,{initialEntries:[entry]},React.createElement(mod.exports.default)))};
  const officer=render({id:'test',rank:'Officer',last_name:'Example',role:'user',additional_roles:['officer']});
- assert.match(officer,/Department workspace/);assert.match(officer,/Quick access/);assert.match(officer,/Patrol &amp; field operations/);assert.doesNotMatch(officer,/Open CAD console|Dispatch workstation|Employee records|AccountingPayroll/);
+ assert.match(officer,/Department workspace/);assert.match(officer,/Quick access/);assert.match(officer,/Patrol &amp; site checks/);assert.doesNotMatch(officer,/Open CAD console|Dispatch workstation|Employee records|AccountingPayroll/);
  const combined=render({id:'test',rank:'Sergeant',role:'user',additional_roles:['officer','cad_access','dispatch','hr']});
- assert.match(combined,/Open CAD console/);assert.match(combined,/Dispatch workstation/);assert.match(combined,/Personnel &amp; duty management/);assert.match(combined,/Reports &amp; records/);
+ assert.match(combined,/Open CAD console/);assert.match(combined,/Dispatch workstation/);assert.match(combined,/Personnel &amp; organization/);assert.match(combined,/Reports &amp; records/);
  const all=render({role:'user',id:'hr',additional_roles:['hr']},'/Home?module=all');
  assert.match(all,/Employee records/);assert.match(all,/Adjust PTO balances/);assert.doesNotMatch(all,/Incident report|Open CAD console|Dispatch workstation/);
+ // Seed the actual per-account browser favorites store before rendering.
+ const saved=['TimeClock','Schedule','IncidentReports','DailyActivityReports','PostOrders','QRPatrolScan','OfficerDispatchQueue','VirginiaFieldLawAssistant','ParkingRecords','OfficerAvailability','CADCenter'];
+ globalThis.localStorage={getItem:key=>key==='pf-workspace-favorites:v1:favorites-user'?JSON.stringify(saved):null};
+ const pinnedUser={id:'favorites-user',role:'user',additional_roles:['officer']};
+ for(const entry of ['/Home','/Home?module=all','/Home?module=records']){
+  const page=render(pinnedUser,entry);
+  const favoriteSection=page.slice(page.indexOf('aria-label="Favorites"'),page.indexOf('</section>',page.indexOf('aria-label="Favorites"')));
+  assert.match(favoriteSection,/10 saved tools/);
+  assert.match(favoriteSection,/Remove Clock in \/ out from favorites/);
+  assert.match(favoriteSection,/Remove My availability from favorites/);
+  assert.doesNotMatch(favoriteSection,/CAD command console/);
+  assert.ok(favoriteSection.indexOf('Clock in / out')<favoriteSection.indexOf('My availability'));
+  assert.ok(page.indexOf('aria-label="Favorites"')<page.indexOf(entry==='/Home'?'Department functions':'ops-tool-directory'));
+ }
+ delete globalThis.localStorage;
  delete globalThis.__testOperationsAuth;
 });
