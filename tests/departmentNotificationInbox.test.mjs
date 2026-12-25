@@ -1,21 +1,33 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {recentDepartmentNotices,visibleDepartmentNotices,countDepartmentUnread,applyDepartmentNoticeChange,departmentNotificationKey,DEPARTMENT_NOTICE_PAGE_SIZE} from '../src/lib/departmentNotificationInbox.js';
+import {recentDepartmentNotices,historicalDepartmentNotices,countDepartmentUnread,applyDepartmentNoticeChange,departmentNotificationKey,DEPARTMENT_NOTICE_RECENT_MS,departmentNoticeCutoff,recentDepartmentNoticeQuery,historyDepartmentNoticeQuery,loadRecentDepartmentNotices} from '../src/lib/departmentNotificationInbox.js';
 const email='officer@example.test';
 const now=Date.parse('2026-12-24T22:00:00Z');
-const notice=(id,is_read,extra={})=>({id:String(id),recipient_email:email,is_read,...extra});
+const aged=ms=>new Date(now-ms).toISOString();
+const notice=(id,is_read,extra={})=>({id:String(id),recipient_email:email,is_read,created_date:aged(1000),...extra});
 
 test('a panel with one new item never displays 99+ because of unread records in older history',()=>{
- const rows=[notice('new',false),...Array.from({length:49},(_,i)=>notice('read-'+i,true)),...Array.from({length:200},(_,i)=>notice('old-'+i,false))];
+ const rows=[notice('new',false),...Array.from({length:49},(_,i)=>notice('read-'+i,true)),...Array.from({length:200},(_,i)=>notice('old-'+i,false,{created_date:aged(DEPARTMENT_NOTICE_RECENT_MS+i)}))];
  const recent=recentDepartmentNotices(rows,email,now);
  assert.equal(recent.length,50);
  assert.equal(countDepartmentUnread(recent),1);
- assert.equal(countDepartmentUnread(visibleDepartmentNotices(rows.slice(DEPARTMENT_NOTICE_PAGE_SIZE),email,now)),200);
+ assert.equal(countDepartmentUnread(historicalDepartmentNotices(rows,email,now)),200);
  const confirmed=applyDepartmentNoticeChange(rows,['new']);
  assert.equal(countDepartmentUnread(recentDepartmentNotices(confirmed,email,now)),0);
- assert.equal(countDepartmentUnread(visibleDepartmentNotices(confirmed.slice(DEPARTMENT_NOTICE_PAGE_SIZE),email,now)),200);
+ assert.equal(countDepartmentUnread(historicalDepartmentNotices(confirmed,email,now)),200);
  assert.equal(rows[0].is_read,false);
+});
+test('exactly seven days old belongs to history, not recent, even with few notices',()=>{
+ const rows=[notice('recent',false,{created_date:aged(DEPARTMENT_NOTICE_RECENT_MS-1)}),notice('boundary',false,{created_date:aged(DEPARTMENT_NOTICE_RECENT_MS)}),notice('old',false,{created_date:aged(DEPARTMENT_NOTICE_RECENT_MS+1),requires_acknowledgment:true}),notice('future',false,{created_date:aged(-1)}),notice('invalid',false,{created_date:'not-a-date'})];
+ assert.deepEqual(recentDepartmentNotices(rows,email,now).map(r=>r.id),['recent']);
+ assert.deepEqual(historicalDepartmentNotices(rows,email,now).map(r=>r.id),['boundary','old']);
+ assert.ok(!historicalDepartmentNotices(rows,email,now)[1].is_read);
+ assert.equal(historicalDepartmentNotices(rows,email,now)[1].requires_acknowledgment,true);
+ assert.deepEqual(recentDepartmentNotices(rows.slice(0,3),email,now+1),[]);
+ assert.deepEqual(historicalDepartmentNotices(rows,email,now+1).map(r=>r.id),['recent','boundary','old']);
+ assert.deepEqual(recentDepartmentNoticeQuery(email,now),{recipient_email:email,created_date:{$gt:departmentNoticeCutoff(now),$lte:new Date(now).toISOString()}});
+ assert.deepEqual(historyDepartmentNoticeQuery(email,now),{recipient_email:email,created_date:{$lte:departmentNoticeCutoff(now)}});
 });
 test('only due, unique notifications addressed to the active user contribute to new count',()=>{
  const rows=[notice('a',false),notice('a',false),notice('b',false,{recipient_email:'other@example.test'}),notice('future',false,{scheduled_send_date:'2026-12-25'}),notice('invalid',false,{scheduled_send_date:'not-a-date'}),notice('read',true),notice('due',false,{scheduled_send_date:'2026-12-24'})];
@@ -25,15 +37,40 @@ test('only due, unique notifications addressed to the active user contribute to 
  assert.equal(countDepartmentUnread(applyDepartmentNoticeChange(recent,['a'],{deleted:true})),1);
  assert.notDeepEqual(departmentNotificationKey('one',email),departmentNotificationKey('two',email));
 });
+test('more than 50 recent notifications are all reachable and counted across API pages',async()=>{
+ const records=Array.from({length:235},(_,i)=>notice(i,false,{created_date:aged(i+1)}));
+ const calls=[];
+ const entity={filter:async(query,options)=>{
+  calls.push({query,options});
+  return options.cursor?{items:records.slice(200),has_more:false,next_cursor:null}:{items:records.slice(0,200),has_more:true,next_cursor:'page-2'};
+ }};
+ const loaded=await loadRecentDepartmentNotices(entity,email,now);
+ assert.equal(loaded.length,235);
+ assert.equal(countDepartmentUnread(recentDepartmentNotices(loaded,email,now)),235);
+ assert.equal(calls.length,2);
+ assert.deepEqual(calls[0].query,recentDepartmentNoticeQuery(email,now));
+ assert.deepEqual(calls[1].query,calls[0].query);
+ assert.equal(calls[1].options.cursor,'page-2');
+});
+test('a scheduled record can become visible when its due time arrives without refetching',async()=>{
+ const scheduled=notice('scheduled',false,{scheduled_send_date:new Date(now+60000).toISOString()});
+ const loaded=await loadRecentDepartmentNotices({filter:async()=>({items:[scheduled],has_more:false})},email,now);
+ assert.equal(recentDepartmentNotices(loaded,email,now).length,0);
+ assert.equal(recentDepartmentNotices(loaded,email,now+60000).length,1);
+});
 test('the bell and panel use one always-shared query result with history separate',()=>{
  const panel=readFileSync('src/components/NotificationCenter.jsx','utf8'),layout=readFileSync('src/Layout.jsx','utf8'),hook=readFileSync('src/hooks/useDepartmentNotificationInbox.js','utf8');
  assert.match(panel,/const unreadCount=inbox\.unreadCount/);
  assert.match(panel,/\{unreadCount\} new/);
- assert.match(panel,/historyPage>0\?visibleDepartmentNotices\(history\.data,inbox\.email\):inbox\.recent/);
+ assert.ok(panel.includes('historyPage>0?historicalDepartmentNotices('));
+ assert.ok(panel.includes('historyDepartmentNoticeQuery(inbox.email,inbox.now)'));
+ assert.ok(panel.includes('(historyPage-1)*DEPARTMENT_NOTICE_PAGE_SIZE'));
+ assert.ok(panel.includes('inbox.recent.slice(0,recentLimit)'));
  assert.ok(!panel.includes('unreadTotal'));
  assert.ok(!panel.includes("99+"));
  assert.match(layout,/useDepartmentNotificationInbox\(user\)/);
  assert.match(layout,/inbox=\{notificationInbox\}/);
  assert.ok(!layout.includes('Notification.filter({recipient_email:email,is_read:false}'));
- assert.match(hook,/Notification\.filter\(\{recipient_email:email\},'-created_date',DEPARTMENT_NOTICE_PAGE_SIZE\)/);
+ assert.ok(hook.includes('loadRecentDepartmentNotices(base44.entities.Notification,email,nowRef.current)'));
+ assert.ok(hook.includes('setInterval(advanceClock,60000)'));
 });

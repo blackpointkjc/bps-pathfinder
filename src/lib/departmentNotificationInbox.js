@@ -46,7 +46,9 @@ export async function loadRecentDepartmentNotices(entity,email,now=Date.now()){
   if(!next||seenCursors.has(next))throw Error('Recent notification list could not be fully loaded.');
   seenCursors.add(next);cursor=next;
  }
- return recentDepartmentNotices(rows,email,now);
+ // Keep future scheduled notices in the cache so they can become visible
+ // on the clock tick when due, without depending on a new network request.
+ return rows;
 }
 export const countDepartmentUnread=notices=>(notices||[]).filter(n=>n.is_read!==true).length;
 export function applyDepartmentNoticeChange(rows,ids,{deleted=false,acknowledgedAt}={}){
