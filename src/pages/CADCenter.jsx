@@ -17,6 +17,7 @@ import { CadClock } from '@/components/dispatch/CadTerminal';
 import '@/components/dispatch/cad-center-terminal.css';
 import '@/components/dispatch/cad/cad-workspace-layout.css';
 import '@/components/dispatch/cad/cad-operations.css';
+import '@/components/dispatch/cad/cad-command-deck.css';
 import { Navigate,useLocation, useNavigate } from 'react-router-dom';
 import { DashboardDataProvider, useDashboardData, useOptionalDashboardData } from '@/lib/DashboardDataContext';
 import useCadRoster,{CadRosterProvider} from '@/hooks/useCadRoster';
@@ -124,6 +125,14 @@ function CadShell({ embedded = false }) {
 
   const openCall = call => {
     if (call?.id) select('live', 'command', { call_id: call.id });
+  };
+
+  const openDispatch = (call=null,create=false) => {
+    if(!dispatchAllowed)return;
+    const next=new URLSearchParams();
+    if(call?.id)next.set('call_id',String(call.id));
+    if(create)next.set('new','1');
+    navigate(createPageUrl('DispatchCenter')+(next.size?'?'+next.toString():''));
   };
 
   const refreshAll = useCallback(() => {
@@ -283,6 +292,7 @@ function CadShell({ embedded = false }) {
             <span className="cad-control-tab-short" aria-hidden="true">{item.id === 'officerqueue' ? 'Queue' : item.short}</span>
           </button>;
         })}
+        {dispatchAllowed&&<button type="button" className="cad-dispatch-launch" onClick={()=>openDispatch()} title="Open dispatch workstation"><RadioTower size={15}/><span>Dispatch</span></button>}
       </nav>
       <div className="cad-workstation-tools">
         {rateLimited && <span role="status" className="cad-inline-feed-warning">Feed delayed</span>}
@@ -309,7 +319,7 @@ function CadShell({ embedded = false }) {
         collapsible monitored drawer, so the shell rows are not repeated there. */}
     {monitorOpen && monitoredIds.length > 0 && active.id !== 'response' && <CadIncidentMonitor calls={calls} loading={loading} onOpen={openCall} onCollapse={toggleMonitor} selectedIds={monitoredIds} onTogglePin={togglePin} propertyIds={propertyIds} />}
     {universalHeader ? createPortal(toolbar, universalHeader) : toolbar}
-    {!['command','units','response'].includes(active.id)&&<CadStatusBar
+    {!['overview','command','units','response'].includes(active.id)&&<CadStatusBar
       calls={calls}
       propertyIds={propertyIds}
       rosterLoading={rosterLoading}
@@ -321,7 +331,9 @@ function CadShell({ embedded = false }) {
     <div className={'cad-active-screen cad-terminal-screen cad-screen-' + active.id} role="region" aria-label={active.label}>
       <CadHeaderTarget.Provider value={headerTarget}>
       <Suspense fallback={<CadToolLoading label={active.label}/>}>{active.id === 'overview' ? <CadOperations calls={calls} units={units} propertyIds={propertyIds}
-          loading={loading} propertyLog={propertyLog} onOpenCall={openCall} onOpenUnit={unit => select('live', 'units', { cad_unit: unit.unit_number || unit.email })}
+          loading={loading} propertyLog={propertyLog} rosterLoading={rosterLoading} rosterError={rosterError||directoryError} lastRosterVerifiedAt={lastVerifiedAt} rateLimited={rateLimited}
+          dispatchAllowed={dispatchAllowed} onRefresh={()=>{refreshAll();propertyLog.refresh?.()}} onNewIncident={()=>openDispatch(null,true)} onDispatchCall={call=>openDispatch(call)}
+          onOpenCall={openCall} onOpenUnit={unit => select('live', 'units', { cad_unit: unit.unit_number || unit.email })}
           onMap={() => select('live', 'map')} />
           : active.id === 'units' ? <CadResourceBoard key={(params.get('cad_status')||'All')+'|'+(params.get('cad_unit')||'')} calls={calls} units={units} loading={loading} rosterLoading={rosterLoading} rosterError={rosterError || directoryError} onRefresh={()=>refreshRoster(true)} initialStatus={params.get('cad_status')||'All'} initialUnitSearch={params.get('cad_unit')||''} onOpenCall={openCall} />
           : active.id === 'response'

@@ -1,85 +1,105 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
-import { ArrowUpRight, List, Map as MapIcon, Users } from 'lucide-react';
-import { cadPriority, cadReferenceValue } from '@/lib/cadOperationalStatus';
-import { assignedCadUnitIds, isOpenIncident, isVerifiedPropertyCall, recentPropertyRows } from '@/lib/cadWorkspaceModel';
-import { signedInCommandUnits, unitDutyLabel, unitPresence } from '@/lib/cadUnitPresentation';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Activity, AlertTriangle, ArrowRight, ArrowUpRight, Clock, Crosshair, FileText, List, Map as MapIcon, MapPin, Phone, Plus, RadioTower, RefreshCw, Search, Shield, Users, X } from 'lucide-react';
+import { cadAgeLabel, cadAgeMinutes, cadAnchor, cadPriority, cadReferenceValue } from '@/lib/cadOperationalStatus';
+import { assignedCadUnitIds, isOpenIncident } from '@/lib/cadWorkspaceModel';
+import { unitDutyLabel, unitPresence, unitOpenCalls } from '@/lib/cadUnitPresentation';
+import { buildCadDeck, deckQueue, deckAssignedUnits } from '@/lib/cadDeckModel';
 
 const TacticalCommandMap = lazy(() => import('../TacticalCommandMap'));
-const priorityOrder = ['critical','high','medium','low'];
-
-export default function CadOperations({ calls, units, propertyIds, loading, propertyLog, onOpenCall, onOpenUnit, onMap }) {
-  const [scope, setScope] = useState('property');
-  const [panel, setPanel] = useState('calls');
-  const [selectedId, setSelectedId] = useState(null);
-  const incidents = useMemo(() => calls.filter(isOpenIncident).sort((a, b) =>
-    priorityOrder.indexOf(cadPriority(a)) - priorityOrder.indexOf(cadPriority(b))
-  ), [calls]);
-  const liveProperty = incidents.filter(call => isVerifiedPropertyCall(call, propertyIds));
-  const recentProperty = recentPropertyRows(propertyLog?.rows || []);
-  const property = [...new Map([...recentProperty, ...liveProperty].map(call => [String(call.id), call])).values()];
-  const propertyKeys = new Set(property.map(call => String(call.id)));
-  const agency = incidents.filter(call => !propertyKeys.has(String(call.id)));
-  const queue = scope === 'property' ? property : agency;
-  const selected = incidents.find(call => call.id === selectedId);
-  const roster = useMemo(() => signedInCommandUnits(units), [units]);
-  const visibleUnits = useMemo(() => units.filter(unit => unit.live_location_hidden !== true), [units]);
-
-  return <div className="cad-operations" data-panel={panel}>
-    <div className="cad-operations-mobile" role="group" aria-label="Operations panels">
-      {[['calls', 'Calls', List], ['map', 'Map', MapIcon], ['units', 'Units', Users]].map(([id, label, Icon]) =>
-        <button type="button" key={id} aria-pressed={panel === id} onClick={() => setPanel(id)}>
-          <Icon size={16} aria-hidden="true" />{label}
-        </button>)}
+const code={critical:'P1',high:'P2',medium:'P3',low:'P4'};
+const name=unit=>[unit?.rank,unit?.last_name].filter(Boolean).join(' ')||unit?.full_name||'Officer';
+const key=call=>String(call?.id||'');
+const displayTime=call=>{const time=cadAnchor(call);return time?new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(time)+' ET':'Not recorded'};
+const status=call=>isOpenIncident(call)?call.status||'Reported':'Closed';
+export default function CadOperations({ calls=[], units=[], propertyIds=new Set(), loading=false, propertyLog={}, rosterLoading=false, rosterError='', lastRosterVerifiedAt, rateLimited=false, onOpenCall, onOpenUnit, onMap, onDispatchCall, onNewIncident, onRefresh, dispatchAllowed=false }) {
+ const [scope,setScope]=useState('property');
+ const [filter,setFilter]=useState('all');
+ const [query,setQuery]=useState('');
+ const [unitSearch,setUnitSearch]=useState('');
+ const [panel,setPanel]=useState('calls');
+ const [selectedId,setSelectedId]=useState(null);
+ const [now,setNow]=useState(()=>Date.now());
+ useEffect(()=>{const interval=setInterval(()=>setNow(Date.now()),15000);return()=>clearInterval(interval)},[]);
+ const deck=useMemo(()=>buildCadDeck(calls,propertyLog.rows||[],propertyIds,units,cadPriority),[calls,propertyLog.rows,propertyIds,units]);
+ const lanes=useMemo(()=>deckQueue(deck,scope,filter,query,cadPriority),[deck,scope,filter,query]);
+ const selected=deck.live.find(c=>key(c)===selectedId)||deck.property.find(c=>key(c)===selectedId);
+ const assigned=selected?deckAssignedUnits(selected,units):[];
+ const visibleUnits=useMemo(()=>units.filter(unit=>unit.live_location_hidden!==true),[units]);
+ const roster=deck.roster.filter(u=>[u.unit_number,name(u),unitDutyLabel(u),unitPresence(u)].join(' ').toLowerCase().includes(unitSearch.toLowerCase().trim()));
+ const chooseCall=call=>{setSelectedId(key(call));setPanel('incident')};
+ const chooseScope=value=>{setScope(value);setFilter('all');setPanel('calls')};
+ const statFilter=value=>{setScope(value==='pending'?'property':'all');setFilter(value);setPanel('calls')};
+ const knownRoster=lastRosterVerifiedAt||units.length>0;
+ return <div className="pf-cad-deck" data-panel={panel}>
+  <div className="pf-cad-deck-heading">
+    <div className="pf-cad-deck-title"><RadioTower size={21}/><div><h1>Live operations</h1><span>{rateLimited?'Feed delayed · last received data':loading?'Connecting to CAD feed…':'Computer-aided dispatch'}</span></div></div>
+    <div className="pf-cad-deck-actions">
+      <button type="button" onClick={onRefresh||propertyLog.refresh} disabled={propertyLog.refreshing}><RefreshCw size={15}/><span>Refresh</span></button>
+      {dispatchAllowed&&<button type="button" className="pf-cad-new" onClick={onNewIncident}><Plus size={17}/> New incident</button>}
     </div>
-    <section className="cad-operations-calls" aria-label="Active call queue">
-      <header><h2>{scope === 'property' ? 'Property calls · last 12 hours' : 'Active agency calls'}</h2>{scope === 'property' && <button type="button" onClick={propertyLog?.refresh}
-        disabled={propertyLog?.refreshing}>{propertyLog?.refreshing ? 'Refreshing…' : 'Refresh'}</button>}</header>
-      <div className="cad-operations-scopes" role="group" aria-label="Call source">
-        <button type="button" aria-pressed={scope === 'property'} onClick={() => setScope('property')}>Property <b>{property.length}</b></button>
-        <button type="button" aria-pressed={scope === 'agency'} onClick={() => setScope('agency')}>Government Agency <b>{agency.length}</b></button>
+  </div>
+  <div className="pf-cad-metrics" aria-label="Live workload">
+    <button type="button" onClick={()=>statFilter('active')} data-tone="blue"><Activity size={19}/><span><small>Live incidents</small><b>{loading&&!deck.live.length?'—':deck.live.length}</b></span></button>
+    <button type="button" onClick={()=>statFilter('pending')} data-tone="amber"><List size={19}/><span><small>Property awaiting assignment</small><b>{loading&&!deck.live.length?'—':deck.pending.length}</b></span></button>
+    <button type="button" onClick={()=>statFilter('urgent')} data-tone="red"><AlertTriangle size={19}/><span><small>Priority 1 / 2</small><b>{loading&&!deck.live.length?'—':deck.urgent.length}</b></span></button>
+    <button type="button" onClick={()=>{setUnitSearch('Available');setPanel('units')}} data-tone="green"><Shield size={19}/><span><small>Available units</small><b>{knownRoster?deck.unitSummary.ready:'—'}</b></span></button>
+    <button type="button" onClick={()=>{setUnitSearch('');setPanel('units')}} data-tone="blue"><Users size={19}/><span><small>Signed-in units</small><b>{knownRoster?deck.roster.length:'—'}</b></span></button>
+  </div>
+  <div className="pf-cad-panel-tabs" role="group" aria-label="Operations panels">
+    {[['calls','Incidents',List],['map','Map',MapIcon],['incident','Details',FileText],['units','Units',Users]].map(([id,label,Icon])=><button key={id} type="button" aria-pressed={panel===id} onClick={()=>setPanel(id)}><Icon size={15}/>{label}</button>)}
+  </div>
+  <div className="pf-cad-deck-grid">
+   <section className="pf-cad-queue pf-cad-pane" aria-label="Incident queues">
+    <header className="pf-cad-pane-head"><div><h2>Incident queue</h2><small>{scope==='property'?'Property calls · last 12 hours':scope==='agency'?'Active government agency calls':'All current calls and property history'}</small></div>{query&&<button type="button" aria-label="Clear incident search" onClick={()=>setQuery('')}><X size={16}/></button>}</header>
+    <div className="pf-cad-queue-controls">
+      <div className="pf-cad-source-tabs" role="group" aria-label="Call source">
+        <button type="button" aria-pressed={scope==='property'} onClick={()=>chooseScope('property')}>Property <b>{deck.property.length}</b></button>
+        <button type="button" aria-pressed={scope==='agency'} onClick={()=>chooseScope('agency')}>Government Agency <b>{deck.agency.length}</b></button>
+        <button type="button" aria-pressed={scope==='all'} onClick={()=>chooseScope('all')}>All</button>
       </div>
-      <div className="cad-operations-scroll" tabIndex={0} role="region" aria-label="Call list">
-        {scope === 'property' && propertyLog?.error && <p role="status">{propertyLog.error}</p>}
-        {queue.map(call => {
-          const priority = cadPriority(call);
-          const unitCount = scope === 'property' ? assignedCadUnitIds(call).length : 0;
-          return <div className="cad-operations-call" key={call.id} data-priority={priority} data-selected={selectedId === call.id}>
-            <button type="button" aria-pressed={selectedId === call.id} onClick={() => {
-              if (!isOpenIncident(call)) { onOpenCall(call); return; }
-              setSelectedId(call.id);
-              setPanel('map');
-            }}>
-              <span className="cad-operations-priority">{String(priority).toUpperCase()}</span>
-              <span><b>{call.incident || 'Call for service'}</b><small>{call.location || 'Location pending'}</small>
-                <small>{cadReferenceValue(call)} · {isOpenIncident(call) ? call.status || 'Reported' : 'Closed'}{unitCount ? ' · ' + unitCount + (unitCount === 1 ? ' unit' : ' units') : ''}</small></span>
-            </button>
-            <button type="button" title="Open incident record" aria-label={'Open incident ' + cadReferenceValue(call)} onClick={() => onOpenCall(call)}>
-              <ArrowUpRight size={16} aria-hidden="true" />
-            </button>
-          </div>;
-        })}
-        {!queue.length && <p role="status">{loading || (scope === 'property' && propertyLog?.loading) ? 'Loading calls…' : scope === 'property' ? (propertyLog?.error ? 'Reconnecting to the property log…' : 'No property calls in the last 12 hours.') : 'No active government agency calls.'}</p>}
-      </div>
-    </section>
-    <section className="cad-operations-map" aria-label="Operations map">
-      <header><h2>{selected ? cadReferenceValue(selected) : 'Live operations map'}</h2>
-        <button type="button" onClick={selected ? () => onOpenCall(selected) : onMap}>{selected ? 'Open incident' : 'Navigation'} <ArrowUpRight size={13} /></button>
-      </header>
-      <Suspense fallback={<p role="status">Loading map…</p>}>
-        <TacticalCommandMap calls={incidents} units={visibleUnits} selectedCall={selected} onCallClick={call => setSelectedId(call.id)} />
-      </Suspense>
-    </section>
-    <section className="cad-operations-units" aria-label="Signed-in units">
-      <header><h2>Units <span>{roster.length}</span></h2></header>
-      <div className="cad-operations-scroll" tabIndex={0} role="region" aria-label="Unit status list">
-        {roster.map(unit => <button type="button" className="cad-operations-unit" key={unit.id || unit.email}
-          onClick={() => onOpenUnit(unit)}>
-          <b>{unit.unit_number || '—'}</b>
-          <span><strong>{[unit.rank, unit.last_name].filter(Boolean).join(' ') || unit.full_name || 'Officer'}</strong>
-          <small data-presence={unitPresence(unit)}>{unitDutyLabel(unit)} · {unitPresence(unit)}</small></span>
-        </button>)}
-        {!roster.length && <p>No signed-in units in the roster.</p>}
-      </div>
-    </section>
-  </div>;
+      <div className="pf-cad-search"><Search size={15}/><input aria-label="Search incidents" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Incident, reference or address"/></div>
+      <div className="pf-cad-filter" role="group" aria-label="Incident status filter">{[['all','All'],['pending','Awaiting'],['active','Active'],['urgent','P1 / P2']].map(([id,label])=><button type="button" key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{label}</button>)}</div>
+    </div>
+    <div className="pf-cad-pane-scroll" tabIndex={0}>
+      {scope!=='agency'&&propertyLog.error&&<div className="pf-cad-notice" role="status">{propertyLog.error}</div>}
+      {lanes.filter(l=>l.rows.length||l.id==='pending'&&scope!=='agency'&&(filter==='all'||filter==='pending')).map(lane=><section className={'pf-cad-lane pf-cad-lane-'+lane.id} key={lane.id}><h3><span>{lane.label}</span><b>{lane.rows.length}</b></h3>
+       {lane.rows.map(call=>{const priority=cadPriority(call),open=isOpenIncident(call);return <button className="pf-cad-incident-row" type="button" key={key(call)} data-priority={priority} data-closed={!open} aria-pressed={selectedId===key(call)} onClick={()=>chooseCall(call)} onDoubleClick={()=>onOpenCall?.(call)}>
+        <div className="pf-cad-row-top"><span className="pf-cad-priority" data-priority={priority}>{code[priority]}</span><strong>{call.incident||'Call for service'}</strong><time>{open&&cadAnchor(call)?cadAgeLabel(cadAgeMinutes(call,now)):''}</time></div>
+        <div className="pf-cad-row-address"><MapPin size={13}/>{call.location||'Location pending'}</div>
+        <div className="pf-cad-row-meta"><span>{cadReferenceValue(call)}</span><span>{status(call)}</span>{assignedCadUnitIds(call).length>0&&<span>{assignedCadUnitIds(call).length} unit(s)</span>}</div>
+        {call.hazards&&<small className="pf-cad-hazard"><AlertTriangle size={13}/> Safety alert</small>}
+       </button>})}
+       {!lane.rows.length&&<p className="pf-cad-empty">{loading?'Loading incidents…':'No calls waiting for assignment.'}</p>}
+      </section>)}
+      {!lanes.some(l=>l.rows.length)&&!(scope!=='agency'&&(filter==='pending'||filter==='all'))&&<p className="pf-cad-empty">{loading||propertyLog.loading?'Loading incident feed…':'No incidents match this view.'}</p>}
+    </div>
+   </section>
+   <section className="pf-cad-map pf-cad-pane" aria-label="Live operations map">
+    <header className="pf-cad-pane-head"><div><h2>Live operations map</h2><small>{selected?cadReferenceValue(selected):'Incident and unit locations'}</small></div><button type="button" onClick={onMap}><Crosshair size={16}/> Navigation <ArrowUpRight size={13}/></button></header>
+    <div className="pf-cad-map-content"><Suspense fallback={<div className="pf-cad-empty" role="status">Loading tactical map…</div>}><TacticalCommandMap calls={deck.live} units={visibleUnits} selectedCall={selected&&isOpenIncident(selected)?selected:null} onCallClick={chooseCall}/></Suspense></div>
+    <div className="pf-cad-map-footer"><span><MapPin size={14}/> {deck.live.length} live incident{deck.live.length!==1?'s':''}</span><span>Location visibility follows unit permissions.</span></div>
+   </section>
+   <section className="pf-cad-detail pf-cad-pane" aria-label="Selected incident details">
+    <header className="pf-cad-pane-head"><div><h2>Incident details</h2><small>{selected?cadReferenceValue(selected):'Select a call to inspect'}</small></div>{selected&&<button type="button" aria-label="Clear selected incident" onClick={()=>setSelectedId(null)}><X size={15}/></button>}</header>
+    {selected?<><div className="pf-cad-detail-body">
+       <div className="pf-cad-detail-main"><span className="pf-cad-priority" data-priority={cadPriority(selected)}>{code[cadPriority(selected)]}</span><div><h3>{selected.incident||'Call for service'}</h3><p><MapPin size={15}/>{selected.location||'Location pending'}</p></div><span className="pf-cad-detail-status">{status(selected)}</span></div>
+       <dl><div><dt>Received</dt><dd>{displayTime(selected)}</dd></div><div><dt>Assigned</dt><dd>{assigned.length} unit{assigned.length!==1?'s':''}</dd></div><div><dt>Reference</dt><dd>{cadReferenceValue(selected)}</dd></div></dl>
+       {assigned.length>0&&<p className="pf-cad-assigned">{assigned.map(u=>u.label).join(' · ')}</p>}
+       {selected.hazards&&<p className="pf-cad-hazard"><AlertTriangle size={15}/> {selected.hazards}</p>}
+       {selected.description&&<p className="pf-cad-narrative">{selected.description}</p>}
+     </div><footer className="pf-cad-detail-actions">
+       <button type="button" aria-label={'Open incident '+cadReferenceValue(selected)} onClick={()=>onOpenCall?.(selected)}><FileText size={16}/> Open incident record <ArrowRight size={16}/></button>
+       {dispatchAllowed&&isOpenIncident(selected)&&<button type="button" className="pf-cad-new" onClick={()=>onDispatchCall?.(selected)}><RadioTower size={16}/> Manage / assign</button>}
+     </footer></>:<div className="pf-cad-detail-empty"><FileText size={23}/><p>Select a queue entry or map marker to view its information.</p><button type="button" onClick={()=>{setPanel('calls')}}>Browse incidents <ArrowRight size={15}/></button></div>}
+   </section>
+   <section className="pf-cad-units pf-cad-pane" aria-label="Signed-in unit status">
+    <header className="pf-cad-pane-head"><div><h2>Unit status</h2><small>{rosterError?'Roster unavailable / last confirmed':rosterLoading?'Checking unit status…':deck.roster.length+' signed in'}</small></div></header>
+    <div className="pf-cad-unit-summary"><span data-tone="green"><b>{knownRoster?deck.unitSummary.ready:'—'}</b> Ready</span><span data-tone="blue"><b>{knownRoster?deck.unitSummary.assigned:'—'}</b> Assigned</span><span data-tone="muted"><b>{knownRoster?deck.unitSummary.unavailable:'—'}</b> Other</span></div>
+    <div className="pf-cad-search pf-cad-unit-search"><Search size={15}/><input aria-label="Find unit" placeholder="Unit, name or status" value={unitSearch} onChange={e=>setUnitSearch(e.target.value)}/>{unitSearch&&<button type="button" onClick={()=>setUnitSearch('')} aria-label="Clear unit search"><X size={15}/></button>}</div>
+    <div className="pf-cad-pane-scroll" tabIndex={0}>{roster.map(unit=>{const presence=unitPresence(unit),duty=unitDutyLabel(unit),open=unitOpenCalls(unit,deck.live);return <button key={unit.id||unit.email} className="pf-cad-unit-row" type="button" onClick={()=>onOpenUnit?.(unit)}><span className="pf-cad-unit-number">{unit.unit_number||'—'}</span><span className="pf-cad-unit-info"><strong>{name(unit)}</strong><small>{open.length?open.length+' active assignment'+(open.length!==1?'s':''):presence==='stale'?'Last connection stale':duty}</small><span data-presence={presence} data-duty={duty.toLowerCase()}><i/>{duty} · {presence}</span></span><ArrowUpRight size={14}/></button>})}
+     {!roster.length&&<p className="pf-cad-empty">{rosterLoading?'Loading units…':unitSearch?'No units match this filter.':'No signed-in units reported.'}</p>}
+    </div>
+   </section>
+  </div>
+ </div>;
 }

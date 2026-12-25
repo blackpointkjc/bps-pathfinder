@@ -512,6 +512,17 @@ function DispatchWorkspace({embedded=false}) {
         handleSelectCall(match);
     },[activeCalls,location.search]);
 
+    // A CAD console link can open the existing intake form, but only from
+    // inside the dispatch-authorized workspace. No incidents are created by navigation.
+    const intakeRequested=React.useRef(false);
+    useEffect(()=>{
+        const requested=new URLSearchParams(location.search).get('new')==='1';
+        if(!requested){intakeRequested.current=false;return;}
+        if(intakeRequested.current)return;
+        intakeRequested.current=true;
+        setIntakeSource('dispatch');setShowCreateDialog(true);setMobileView('detail');setShowPriorCalls(false);setShowDispatchLog(false);
+    },[location.search]);
+
     // Keep the selected call's shared note stream live. Field officers and dispatch
     // write to the same CallNote entity, so either side sees the other's update
     // without reselecting or refreshing the call.
