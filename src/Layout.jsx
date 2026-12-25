@@ -273,6 +273,7 @@ export default function Layout({ children, currentPageName }) {
   const mobileField=useMobileFieldLayout();
   const workspaceScale=mobileFieldZoom(mobileField,desktopWorkspaceScale);
   const [fieldControlsOpen,setFieldControlsOpen]=useState(false);
+  const FieldControlsContainer=mobileField?'div':React.Fragment;
   useEffect(()=>setFieldControlsOpen(false),[currentPageName,mobileField]);
   useEffect(()=>{const sync=event=>setWorkspaceScaleId(event?.detail?.userId===user?.id&&event?.detail?.scale?event.detail.scale:readCadDisplaySettings(user?.id).scale);sync();window.addEventListener('storage',sync);window.addEventListener('bps-cad-display-changed',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('bps-cad-display-changed',sync);};},[user?.id]);
   const unreadStorageKey = `bps-unread-counts:${String(user?.email || user?.id || 'guest').toLowerCase()}`;
@@ -1001,7 +1002,7 @@ export default function Layout({ children, currentPageName }) {
         </div>
         {mobileField&&<div className="pf-mobile-title">{!ROOT_PAGES.has(currentPageName)&&<button type="button" aria-label="Go back" onClick={()=>window.history.length>1?navigate(-1):navigate(createPageUrl(userHomePage))}><ChevronLeft size={21}/></button>}<div><small>PATHFINDER</small><strong>{pageLabel(currentPageName)}</strong></div></div>}
         <div className="pf-header-right flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] text-[#7791aa]">
-          <div className="pf-field-extra-controls" id="pf-field-extra-controls">
+          <FieldControlsContainer {...(mobileField?{className:"pf-field-extra-controls",id:"pf-field-extra-controls"}:{})}>
           {mobileField&&<div className="pf-field-control-heading"><strong>Field settings</strong><button type="button" onClick={()=>setFieldControlsOpen(false)} aria-label="Close field settings"><X size={20}/></button></div>}
           <GlobalAppRefresh />
           <DisplayPreferences key={user?.id || user?.email || 'local'} userId={user?.id || user?.email} externalGps={externalGps.connected===true||externalGps.lockedToAntenna===true||externalGps.portGranted===true} mobileField={mobileField} />
@@ -1164,12 +1165,12 @@ export default function Layout({ children, currentPageName }) {
 
           {mobileField&&canAccessPage(user,'RecordsAssistant')&&<button type="button" className="pf-field-control-button" onClick={()=>{setFieldControlsOpen(false);setRecordsSearchOpen(true)}}><Search size={18}/> Records search</button>}
           {mobileField&&<button type="button" className="pf-field-control-button" onClick={()=>logout(true)}><LogOut size={18}/> Sign out</button>}
-          </div>
+          </FieldControlsContainer>
           <NotificationCenter key={user?.id||user?.email} user={user} inbox={notificationInbox}/>
           {canAccessPage(user,'OfficerInbox')&&<Link to={createPageUrl('OfficerInbox')} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-700" aria-label="Open department messages" title="Messages"><Mail size={16}/><UnreadBadge page="OfficerInbox"/></Link>}
-          <div className="pf-desktop-clock"><HeaderClock /></div>
+          {!mobileField&&<HeaderClock />}
           {mobileField&&<button className="pf-field-control-toggle" type="button" aria-label="Field settings" aria-controls="pf-field-extra-controls" aria-expanded={fieldControlsOpen} onClick={()=>setFieldControlsOpen(v=>!v)}><Settings size={21}/></button>}
-          <button type="button" onClick={()=>logout(true)} className="pf-desktop-logout flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-700" title="Sign out" aria-label="Sign out"><LogOut size={16}/></button>
+          {!mobileField&&<button type="button" onClick={()=>logout(true)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-700" title="Sign out" aria-label="Sign out"><LogOut size={16}/></button>}
 
         </div>
       </header>

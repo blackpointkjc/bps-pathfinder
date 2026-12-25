@@ -205,3 +205,17 @@ body:has(.cad-app[data-mobile-field=true]) .pf-navigation-workspace .pf-map-head
 body:has(.cad-app[data-mobile-field=true]) .bps-dialog:not(.pf-display-fit){max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important;overflow-y:auto;overscroll-behavior:contain}
 body:has(.cad-app[data-mobile-field=true]) .bps-viewport-popover{max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important;overflow-y:auto}
 body:has(.cad-app[data-mobile-field=true]) .pf-display-fit :is(.pf-display-actions button,.pf-choice-row button,.pf-text-controls button){min-height:44px}
+/* Put the scan action and camera before hourly history on handhelds. */
+.cad-app[data-mobile-field=true] .pf-field-qr-page{display:flex;flex-direction:column;gap:12px}
+.cad-app[data-mobile-field=true] .pf-field-qr-page>*{margin-block:0!important;min-width:0}
+.cad-app[data-mobile-field=true] .pf-field-qr-heading{order:-3}
+.cad-app[data-mobile-field=true] .pf-field-qr-page>[role=alert]{order:-2}
+.cad-app[data-mobile-field=true] .pf-field-qr-primary{order:-1}
+.cad-app[data-mobile-field=true] #qr-scanner-container{max-width:100%;overflow:hidden}
+.cad-app[data-mobile-field=true] #qr-scanner-container :is(video,canvas){max-width:100%!important;height:auto!important}
+/* The emergency control stays on-screen while the status choices can scroll. */
+.cad-app[data-mobile-field=true] .cad-shared-duty .pf-emergency-compact{position:sticky!important;right:0;flex:none;z-index:3;background:#142237;box-shadow:-5px 0 10px #142237}
+.cad-app[data-mobile-field=true] .cad-shared-duty .cad-duty-options{flex:1 1 0;min-width:0;overflow-x:auto;scrollbar-width:thin}
+.cad-app[data-mobile-field=true] .cad-shared-duty .cad-duty-unit{flex:none;white-space:nowrap;font-size:12px}
+.cad-app[data-mobile-field=true] .cad-shared-duty>.cad-duty-privacy{flex:none}
+@media(max-width:799px){.cad-app[data-mobile-field=true] .cad-shared-duty .cad-duty-unit{display:none}.cad-app[data-mobile-field=true] .cad-shared-duty .cad-duty-options{flex:1 1 0!important}}

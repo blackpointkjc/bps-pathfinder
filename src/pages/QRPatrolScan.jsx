@@ -491,8 +491,8 @@ export default function QRPatrolScan() {
   };
 
   return (
-    <div className="bps-command-page mx-auto max-w-3xl space-y-4 bg-[#080d16] p-4 pb-10 text-white md:p-6">
-      <div className="flex items-center gap-3 mb-2">
+    <div className="pf-field-qr-page bps-command-page mx-auto max-w-3xl space-y-4 bg-[#080d16] p-4 pb-10 text-white md:p-6">
+      <div className="pf-field-qr-heading flex items-center gap-3 mb-2">
         <div className="bg-blue-600 p-2 rounded-xl">
           <QrCode className="w-6 h-6 text-white" />
         </div>
@@ -538,7 +538,7 @@ export default function QRPatrolScan() {
       {!scanning && !processing && (
         <Button
           onClick={startCamera}
-          className="w-full h-20 text-xl bg-blue-600 hover:bg-blue-700 rounded-2xl shadow-lg"
+          className="pf-field-qr-primary w-full h-20 text-xl bg-blue-600 hover:bg-blue-700 rounded-2xl shadow-lg"
         >
           <Camera className="w-8 h-8 mr-3" />
           Scan QR Code
@@ -546,7 +546,7 @@ export default function QRPatrolScan() {
       )}
 
       {processing && (
-        <Card className="border-2 border-blue-300 bg-blue-50">
+        <Card className="pf-field-qr-primary border-2 border-blue-300 bg-blue-50">
           <CardContent className="p-6 text-center">
             <div className="w-8 h-8 border-4 border-blue-400 border-t-blue-700 rounded-full animate-spin mx-auto mb-3" />
             <p className="text-blue-800 font-semibold">Processing scan...</p>
@@ -555,7 +555,7 @@ export default function QRPatrolScan() {
       )}
 
       {scanning && (
-        <Card className="border-2 border-blue-400 overflow-hidden">
+        <Card className="pf-field-qr-primary border-2 border-blue-400 overflow-hidden">
           <CardHeader className="flex flex-row items-center justify-between pb-2 bg-blue-600">
             <CardTitle className="text-white flex items-center gap-2 text-base">
               <ScanLine className="w-5 h-5" /> Point camera at QR code

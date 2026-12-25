@@ -5,7 +5,8 @@ export const mobileFieldZoom = (field, desktopZoom) => field ? 1 : desktopZoom;
 export function fieldNavigation(canAccess, home = 'Home') {
   const items = [{ page: home, label: 'Home', icon: 'home' }];
   // Personal assignments take priority for officers who also have CAD access.
-  const primary = [['OfficerDispatchQueue','My calls','calls'],['DispatchCenter','Dispatch','calls'],['CADCenter','CAD','calls'],['ManageTimeEntries','Time records','clock']].find(([page]) => canAccess(page));
+  const personal=['OfficerDispatchQueue','My calls','calls'];
+  const primary = [...(canAccess('TimeClock')?[personal]:[]),['DispatchCenter','Dispatch','calls'],['CADCenter','CAD','calls'],personal,['ManageTimeEntries','Time records','clock']].find(([page]) => canAccess(page));
   if (primary) items.push({page:primary[0],label:primary[1],icon:primary[2]});
   const clock = ['TimeClock', 'AdminSupportStaffClock'].find(page => canAccess(page));
   if (clock) items.push({page:clock,label:'Clock',icon:'clock'});

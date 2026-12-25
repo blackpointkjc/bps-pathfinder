@@ -143,7 +143,7 @@ export default function OfficerDispatchQueue() {
         const rows = (old?.queue || []).filter(c => savedStatus !== 'Cleared' || c.id !== callId).map(c => c.id === callId ? {...c,assignment:{...c.assignment,status:assignmentStatus}} : c);
         return {...old,queue:rows,count:rows.length,current_call_id:rows[0]?.id || ''};
       });
-      if (savedStatus === 'Cleared') {setDisposition('');setSelectedId(data.next_call_id || '');}
+      if (savedStatus === 'Cleared') {setDisposition('');setSelectedId(data.next_call_id || '');setFieldTab('call');}
       else void refetchNotes();
       void queryClient.invalidateQueries({queryKey:['myDispatchQueue']});
       if (status === 'Cleared') {
