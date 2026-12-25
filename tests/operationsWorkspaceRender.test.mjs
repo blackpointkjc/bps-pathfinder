@@ -7,7 +7,7 @@ import {MemoryRouter} from 'react-router-dom';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 const require=createRequire(import.meta.url);
-test('full-page home renders functional cards for combined roles, and the all-tools route renders individual tools',async()=>{
+test('full-page home renders functional cards for combined roles, and the all-tools route renders consolidated tools',async()=>{
  const result=await build({entryPoints:['src/pages/Home.jsx'],bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime','react-dom','react-router-dom'],plugins:[{name:'mock-auth',setup(builder){
   builder.onResolve({filter:/^@\/lib\/AuthContext$/},()=>({path:'auth',namespace:'mock'}));
   builder.onLoad({filter:/^auth$/,namespace:'mock'},()=>({contents:'export const useAuth=()=>globalThis.__testOperationsAuth;'}));
@@ -22,7 +22,7 @@ test('full-page home renders functional cards for combined roles, and the all-to
  const combined=render({id:'test',rank:'Sergeant',role:'user',additional_roles:['officer','cad_access','dispatch','hr']});
  assert.match(combined,/Open CAD console/);assert.match(combined,/Dispatch workstation/);assert.match(combined,/Personnel &amp; organization/);assert.match(combined,/Reports &amp; records/);
  const all=render({role:'user',id:'hr',additional_roles:['hr']},'/Home?module=all');
- assert.match(all,/Employee records/);assert.match(all,/Adjust PTO balances/);assert.doesNotMatch(all,/Incident report|Open CAD console|Dispatch workstation/);
+ assert.match(all,/Personnel &amp; roster/);assert.match(all,/Leave &amp; time requests/);assert.doesNotMatch(all,/Incident report|Open CAD console|Dispatch workstation/);
  // Seed the actual per-account browser favorites store before rendering.
  const saved=['TimeClock','Schedule','IncidentReports','DailyActivityReports','PostOrders','QRPatrolScan','OfficerDispatchQueue','VirginiaFieldLawAssistant','ParkingRecords','OfficerAvailability','CADCenter'];
  globalThis.localStorage={getItem:key=>key==='pf-workspace-favorites:v1:favorites-user'?JSON.stringify(saved):null};
@@ -30,17 +30,17 @@ test('full-page home renders functional cards for combined roles, and the all-to
  for(const entry of ['/Home','/Home?module=all','/Home?module=records']){
   const page=render(pinnedUser,entry);
   const favoriteSection=page.slice(page.indexOf('aria-label="Favorites"'),page.indexOf('</section>',page.indexOf('aria-label="Favorites"')));
-  assert.match(favoriteSection,/10 saved tools/);
+  assert.match(favoriteSection,/9 saved tools/);
   assert.match(favoriteSection,/Remove Clock in \/ out from favorites/);
-  assert.match(favoriteSection,/Remove My availability from favorites/);
+  assert.match(favoriteSection,/Remove Schedules &amp; coverage from favorites/);
   assert.doesNotMatch(favoriteSection,/CAD command console/);
-  assert.ok(favoriteSection.indexOf('Clock in / out')<favoriteSection.indexOf('My availability'));
+  assert.ok(favoriteSection.indexOf('Clock in / out')<favoriteSection.indexOf('Schedules &amp; coverage'));
   assert.ok(page.indexOf('aria-label="Favorites"')<page.indexOf(entry==='/Home'?'Department functions':'ops-tool-directory'));
  }
  globalThis.localStorage={getItem:key=>key==='bps-unread-counts:usage@example.test:visited'?JSON.stringify({Schedule:Date.now()-1000,TimeClock:Date.now()-5000,AdminDashboard:Date.now()}):null};
  const personalized=render({id:'usage',email:'usage@example.test',role:'officer'});
  const auto=personalized.slice(personalized.indexOf('aria-label="Frequently used tools"'),personalized.indexOf('</section>',personalized.indexOf('aria-label="Frequently used tools"')));
- assert.match(auto,/My schedule/);assert.match(auto,/Clock in \/ out/);assert.doesNotMatch(auto,/Admin Dashboard/);
+ assert.match(auto,/Schedules &amp; coverage/);assert.match(auto,/Clock in \/ out/);assert.doesNotMatch(auto,/Admin Dashboard/);
  assert.ok(personalized.indexOf('Frequently used')<personalized.indexOf('Department functions'));
  delete globalThis.localStorage;
  delete globalThis.__testOperationsAuth;

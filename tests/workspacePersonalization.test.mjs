@@ -35,7 +35,7 @@ test('private usage entity is creator scoped; personalized section and manual pi
  const schema=JSON.parse(readFileSync('base44/entities/WorkspaceToolUsage.jsonc','utf8'));
  for(const verb of ['read','update','delete'])assert.deepEqual(schema.rls[verb],{created_by_id:'{{user.id}}'});
  assert.deepEqual(schema.rls.create.$and,[{created_by_id:'{{user.id}}'},{'data.owner_user_id':'{{user.id}}'}]);
- assert.match(readFileSync('src/pages/Home.jsx','utf8'),/frequentTools\(usage,tools,pins\)/);
+ assert.match(readFileSync('src/pages/Home.jsx','utf8'),/frequentTools\(usage,tools,\[\.\.\.starred\]\)/);
  assert.match(readFileSync('src/Layout.jsx','utf8'),/canAccessPage\(user,page\)\)recordToolVisit/);
 });
 const notice=(id,extra={})=>({id:String(id),recipient_email:user.email,created_date:new Date(now-10000).toISOString(),...extra});

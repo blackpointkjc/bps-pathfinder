@@ -27,7 +27,7 @@ test('field tabs preserve explicit officer, dispatch, CAD and HR access',()=>{
 test('desktop header remains original and field-only layout controls are isolated',()=>{
  const layout=readFileSync('src/Layout.jsx','utf8'),css=readFileSync('src/mobile-field-workspace.css','utf8'),queue=readFileSync('src/pages/OfficerDispatchQueue.jsx','utf8'),prefs=readFileSync('src/components/DisplayPreferences.jsx','utf8');
  assert.ok(layout.includes("mobileField?'div':React.Fragment"));
- assert.ok(layout.includes('mobileFieldZoom(mobileField,desktopWorkspaceScale)'));
+ assert.ok(layout.includes("mobileFieldZoom(mobileField,currentPageName==='Home'?Math.min(1,desktopWorkspaceScale):desktopWorkspaceScale)"));
  assert.ok(layout.includes('data-mobile-field={mobileField?'));
  assert.ok(css.includes('.cad-app[data-mobile-field=true] main[data-page].mobile-field-content{zoom:1!important'));
  assert.ok(css.includes('.pf-deck-deck[data-panel=map] .pf-deck-map{position:relative!important'));

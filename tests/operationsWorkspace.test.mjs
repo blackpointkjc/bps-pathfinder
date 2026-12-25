@@ -41,11 +41,12 @@ test('search respects authorized scope, phrases and tool names',()=>{
  assert.equal(searchOperations(modules,'computer-aided dispatch').length,0);
  assert.ok(searchOperations(operationsModules(owner),'auto-dispatch').flatMap(m=>m.tools).some(t=>t.page==='AdminAutoDispatchControls'));
 });
-test('global Tools navigation opens a page, not the former departmental drawer',()=>{
+test('single rank-aware workspace navigation replaces the former departmental drawer',()=>{
  const layout=readFileSync('src/Layout.jsx','utf8'),home=readFileSync('src/pages/Home.jsx','utf8');
  assert.ok(!layout.includes('pathfinder-mobile-drawer'));
  assert.ok(!layout.includes('<Sidebar'));
- assert.ok(layout.includes("'?module=all'"));
+ assert.ok(layout.includes('workspaceTitle(user)'));
+ assert.ok(!layout.includes('Open Pathfinder tools')&&!layout.includes('Open all allowed tools'));
  assert.ok(home.includes('Department functions')&&home.includes('Quick access')&&home.includes('ops-command-launch'));
  assert.ok(!home.includes('workspaceSections'));
 });
