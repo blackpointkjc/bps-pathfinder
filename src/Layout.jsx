@@ -255,6 +255,7 @@ function StaffWorkspaceLayout({ children, currentPageName }) {
   const reviewTool=currentPageName!=='Home'&&Boolean(reviewRole);
   const clientReview=portalReview==='client';
   const [readyClientReview,setReadyClientReview]=useState('');
+  useEffect(()=>{if(!clientReview)setReadyClientReview('');},[clientReview]);
   useAbsenceReconciliation(user);
   useFleetScheduling(user);
   const [isMobileViewport, setIsMobileViewport] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1279px)').matches);
@@ -1195,7 +1196,7 @@ function StaffWorkspaceLayout({ children, currentPageName }) {
           the workspace they became a full-height FLEX ROW ITEM, squeezing the
           page and stretching Home into a vertical bar on iPhone. */}
     {mobileField?<nav className="pf-field-nav" aria-label="Field navigation">
-      {fieldNavigation(page=>canAccessPage(user,page)&&!isOperationalWorkspacePage(page),userHomePage).map(item=>{const Icon=({home:Home,calls:Radio,clock:Clock3,scan:ScanLine,map:MapIcon,report:FileText,calendar:Calendar})[item.icon];return <Link key={item.page} to={createPageUrl(item.page)} aria-current={currentPageName===item.page?'page':undefined} className="pf-phone-nav-item"><Icon aria-hidden="true"/><span>{item.page===userHomePage?userHomeLabel:item.label}</span><UnreadBadge pages={item.page===userHomePage?workspaceUnreadPages:[item.page]}/></Link>})}
+      {fieldNavigation(page=>canAccessPage(user,page)&&!isOperationalWorkspacePage(page),userHomePage).map(item=>{const Icon=({home:Home,calls:Radio,clock:Clock3,scan:ScanLine,map:MapIcon,report:FileText,calendar:Calendar})[item.icon];return <Link key={item.page} to={item.page===userHomePage?userHomeHref:createPageUrl(item.page)} aria-current={currentPageName===item.page?'page':undefined} className="pf-phone-nav-item"><Icon aria-hidden="true"/><span>{item.page===userHomePage?userHomeLabel:item.label}</span><UnreadBadge pages={item.page===userHomePage?workspaceUnreadPages:[item.page]}/></Link>})}
     </nav>:<nav className="pf-phone-navigation xl:hidden" aria-label="Mobile Pathfinder navigation">
       <Link to={userHomeHref} aria-current={currentPageName === userHomePage ? 'page' : undefined} className="pf-phone-nav-item">
         <Home aria-hidden="true" /><span>{userHomeLabel}</span><UnreadBadge pages={workspaceUnreadPages}/>

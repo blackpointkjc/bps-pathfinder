@@ -9,13 +9,14 @@ const admin={id:'lt-col-admin-test',role:'admin',rank:'Lt Colonel',additional_ro
 const hr={id:'hr-test',role:'user',rank:'Human Resources',additional_roles:['hr'],portal_approved:true};
 const ordinary={id:'lt-col-supervisor-test',role:'user',rank:'Lt Colonel',additional_roles:['supervisor','officer'],portal_approved:true};
 const owner={id:'6ae7d733d4b1a647cd3e6f38',role:'admin',rank:'Colonel',additional_roles:['full_access'],portal_approved:true};
-test('lieutenant colonel with actual admin grant can open HR and edit time entries without unrelated HR escalation',()=>{
+test('lieutenant colonel with actual admin grant can open HR and edit time entries and open general HR tools without accounting or IA escalation',()=>{
  assert.ok(allowedCenters(admin).includes('hr'));
  assert.equal(canManageEmployeeTime(admin),true);
  assert.equal(canAccessPage(admin,'HRCenter'),true);
  assert.equal(canAccessPage(admin,'ManageTimeEntries'),true);
- assert.equal(hasFullHrWorkspace(admin),false);
- for(const p of ['HRManageCompanyEmployees','AdminManualPTO','AdminPTOLossReport','AccountingPayroll','ProfessionalStandards'])assert.equal(canAccessPage(admin,p),false,p);
+ assert.equal(hasFullHrWorkspace(admin),true);
+ for(const p of ['HRManageCompanyEmployees','AdminManualPTO','AdminPTOLossReport'])assert.equal(canAccessPage(admin,p),true,p);
+ for(const p of ['AccountingPayroll','ProfessionalStandards'])assert.equal(canAccessPage(admin,p),false,p);
  assert.ok(operationsModules(admin).flatMap(m=>m.tools).some(tool=>tool.page==='ManageTimeEntries'));
  assert.ok(operationsModules(admin).flatMap(m=>m.tools).some(tool=>tool.page==='HRCenter'));
  for(const u of [hr,owner,{...admin,additional_roles:['hr']},{...hr,role:'hr',additional_roles:[]}]){

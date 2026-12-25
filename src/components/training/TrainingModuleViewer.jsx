@@ -95,11 +95,11 @@ function clearProgress(moduleId) {
   } catch {}
 }
 
-export default function TrainingModuleViewer({ module, onComplete, isPending }) {
-  const totalSeconds = (module.duration_minutes || 0) * 60;
+export default function TrainingModuleViewer({ module, onComplete, isPending, reviewOnly = false }) {
+  const totalSeconds = reviewOnly?0:(module.duration_minutes || 0) * 60;
 
   // Restore saved progress or start fresh
-  const savedProgress = loadProgress(module.id);
+  const savedProgress = reviewOnly?null:loadProgress(module.id);
 
   const [currentStep, setCurrentStep] = useState(savedProgress?.currentStep || null);
   const [completedSteps, setCompletedSteps] = useState(savedProgress?.completedSteps || []);
@@ -161,7 +161,7 @@ export default function TrainingModuleViewer({ module, onComplete, isPending }) 
 
   // Auto-save progress every 10 seconds
   useEffect(() => {
-    if (!currentStep) return;
+    if (reviewOnly || !currentStep) return;
     const interval = setInterval(() => {
       saveProgress(module.id, {
         currentStep,
@@ -178,7 +178,7 @@ export default function TrainingModuleViewer({ module, onComplete, isPending }) 
 
   // Also save whenever step changes
   useEffect(() => {
-    if (!currentStep) return;
+    if (reviewOnly || !currentStep) return;
     saveProgress(module.id, {
       currentStep,
       completedSteps,
@@ -201,7 +201,7 @@ export default function TrainingModuleViewer({ module, onComplete, isPending }) 
   };
 
   const handleComplete = (extraArgs = {}) => {
-    clearProgress(module.id);
+    if(!reviewOnly)clearProgress(module.id);
     onComplete({ notes: completionNotes, ...extraArgs });
   };
 
@@ -390,7 +390,7 @@ export default function TrainingModuleViewer({ module, onComplete, isPending }) 
           <div className="p-6 bg-green-50 border border-green-200 rounded-xl text-center">
             <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-3" />
             <h3 className="text-lg font-bold text-green-900 mb-1">All Sections Complete!</h3>
-            <p className="text-sm text-green-700">You've reviewed all training materials. Click below to record your completion.</p>
+            <p className="text-sm text-green-700">You've reviewed all training materials. {reviewOnly?'Finish the review without recording training credit.':'Click below to record your completion.'}</p>
           </div>
           <Textarea placeholder="Add notes (optional)..." value={completionNotes} onChange={(e) => setCompletionNotes(e.target.value)} rows={2} />
           <Button
@@ -400,7 +400,7 @@ export default function TrainingModuleViewer({ module, onComplete, isPending }) 
             title={!timerExpired ? "Wait for the timer to finish before completing" : ""}
           >
             <CheckCircle className="w-5 h-5 mr-2" />
-            {isPending ? "Recording..." : timerExpired ? "Mark Training as Complete" : "Wait for timer…"}
+            {reviewOnly?"Finish review":isPending ? "Recording..." : timerExpired ? "Mark Training as Complete" : "Wait for timer…"}
           </Button>
         </div>
       )}

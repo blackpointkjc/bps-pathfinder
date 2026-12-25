@@ -381,6 +381,7 @@ export default function StudentPortal({ onboardingOnly = false }) {
             <div className="flex-1 overflow-y-auto py-4">
               <TrainingModuleViewer
                 module={viewingModule}
+                reviewOnly={adminReview}
                 isPending={completeTrainingMutation.isPending}
                 onComplete={({ notes, quizScore } = {}) => {
                   if(adminReview){setViewingModule(null);toast.info('Training review complete. No student credit was recorded.');return;}

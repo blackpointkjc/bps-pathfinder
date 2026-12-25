@@ -1,18 +1,19 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {workspacePreviewOptions,workspacePreviewProfile,canPreviewWorkspace} from '../src/lib/workspaceRolePreview.js';
+import {workspacePreviewOptions,workspacePreviewProfile,canPreviewWorkspace,workspacePreviewHref,workspacePreviewHomeHref,portalReviewRole} from '../src/lib/workspaceRolePreview.js';
 import {allowedCenters,canAccessPage,workspaceHome,workspaceTitle} from '../src/lib/workspaceAccess.js';
+import {departmentOperationsModules,operationalWorkspaceLaunches} from '../src/lib/departmentWorkspace.js';
 const owner={id:'6ae7d733d4b1a647cd3e6f38',role:'admin',additional_roles:['full_access','dispatch'],first_name:'Real',email:'real@example.test'};
-test('preview profiles mirror role-based route policy and do not impersonate other accounts',()=>{
+const admin={id:'ordinary-admin',role:'admin'};
+test('only department role options remain and the Admin tab is the actual administrator workspace',()=>{
  const snapshot=JSON.stringify(owner);
+ assert.equal(workspacePreviewOptions(owner)[0].id,'admin');
+ for(const removed of ['admin','cad','dispatch','support','full-admin','unknown'])assert.equal(workspacePreviewProfile(owner,removed),null);
  for(const [role,centers,permitted] of [
   ['officer',['officer'],'TimeClock'],
   ['supervisor',['supervisor','officer'],'SupervisorTasks'],
-  ['admin',['admin','hr'],'AdminDashboard'],
   ['trainer',['training'],'ManageStudents'],
   ['student',['student'],'StudentPortal'],
-  ['cad',['cad'],'CADCenter'],
-  ['dispatch',['dispatch'],'DispatchCenter'],
   ['hr',['hr'],'ManageTimeEntries'],
   ['client',['client'],'ClientDashboard'],
   ['visitor',['visitor'],'VisitorPortal']
@@ -23,29 +24,41 @@ test('preview profiles mirror role-based route policy and do not impersonate oth
   assert.equal(profile.email,undefined);
   assert.equal(profile.first_name,'Role');
   assert.equal(workspaceHome(profile),'Home');
-  if(role!=='admin')assert.equal(canAccessPage(profile,'AdminDashboard'),false,role);
-  if(role==='student'||role==='visitor'){
-   assert.ok(canAccessPage(profile,'Home'));
-   assert.equal(canAccessPage(profile,'OfficerInbox'),false);
-   assert.equal(canAccessPage(profile,'CADCenter'),false);
-   assert.equal(canAccessPage(profile,'DispatchCenter'),false);
-  }
+  assert.equal(canAccessPage(profile,'AdminDashboard'),false,role);
  }
  assert.equal(JSON.stringify(owner),snapshot);
- assert.equal(workspacePreviewProfile(owner,'unknown'),null);
  assert.equal(workspaceTitle(workspacePreviewProfile(owner,'trainer')),'Trainer workspace');
 });
-test('preview controls reject unauthorized, restricted or inactive actors and keep special roles owner-only',()=>{
+test('every visible preview destination is reachable under actual admin permissions or explicit portal review, without impersonation',()=>{
+ for(const actor of [owner,admin]){
+  for(const {id} of workspacePreviewOptions(actor)){
+   const profile=workspacePreviewProfile(actor,id);
+   if(!profile)continue;
+   const pages=departmentOperationsModules(profile).flatMap(m=>m.tools.flatMap(t=>[t.targetPage||t.page,...(t.sections||[]).map(s=>s.targetPage||s.page)]));
+   const {cad,dispatch}=operationalWorkspaceLaunches(profile);
+   for(const page of [...pages,cad,dispatch].filter(Boolean))assert.ok(canAccessPage(actor,page)||portalReviewRole(actor,page)===id,id+' '+page);
+  }
+ }
+ assert.equal(workspacePreviewHref('/Schedule?section=week#today','officer','scheduling'),'/Schedule?section=week&preview_role=officer&preview_module=scheduling#today');
+ assert.equal(workspacePreviewHomeHref('officer','scheduling'),'/Home?preview_role=officer&module=scheduling');
+ assert.equal(workspacePreviewHomeHref('','overview'),'/Home');
+});
+test('actual admins can review general tools while special dispatch, accounting and IA grants and exclusive identities remain protected',()=>{
  for(const u of [null,{role:'officer'},{role:'user',additional_roles:['supervisor']},{...owner,disabled:true},{...owner,portal_approved:false},{...owner,user_type:'student'},{...owner,user_type:'visitor'},{...owner,user_type:'client'}]){
   assert.ok(!canPreviewWorkspace(u));
   assert.deepEqual(workspacePreviewOptions(u),[]);
-  assert.equal(workspacePreviewProfile(u,'admin'),null);
+  assert.equal(workspacePreviewProfile(u,'trainer'),null);
+  for(const page of ['StudentPortal','VisitorPortal','ClientDashboard'])assert.equal(portalReviewRole(u,page),'');
  }
- const admin={id:'ordinary',role:'admin'};
  assert.ok(canPreviewWorkspace(admin));
- assert.equal(workspacePreviewProfile(admin,'full-admin'),null);
  assert.equal(workspacePreviewProfile(admin,'accounting'),null);
- assert.ok(canAccessPage(workspacePreviewProfile(owner,'full-admin'),'CADCenter'));
+ assert.equal(workspacePreviewProfile(admin,'standards'),null);
+ for(const page of ['TimeClock','SupervisorTasks','ManageStudents','HRManageCompanyEmployees'])assert.ok(canAccessPage(admin,page),page);
+ for(const page of ['CADCenter','DispatchCenter','AccountingPayroll','ProfessionalStandards'])assert.equal(canAccessPage(admin,page),false,page);
+ assert.equal(portalReviewRole(admin,'StudentPortal'),'student');
+ assert.equal(portalReviewRole(admin,'VisitorPortal'),'visitor');
+ assert.equal(portalReviewRole(admin,'ClientDashboard'),'client');
+ assert.equal(portalReviewRole(admin,'Home'),'');
+ assert.equal(portalReviewRole(admin,'AccountingPayroll'),'');
  assert.ok(canAccessPage(workspacePreviewProfile(owner,'accounting'),'AccountingPayroll'));
- assert.ok(!canAccessPage(workspacePreviewProfile(owner,'admin'),'CADCenter'));
 });
