@@ -1,0 +1,79 @@
+/* The department directory is a full-width launchpad, not a second sidebar.
+   All surfaces are scoped to the Home workspace; no CAD or dispatch styles. */
+.ops-workspace-v3 .ops-overview-grid{display:flex;flex-direction:column;align-items:stretch;gap:18px}
+.ops-workspace-v3 .ops-favorites.ops-favorites-band{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:14px;padding:12px 14px;background:#101c2b;border:1px solid #293a50;border-radius:12px}
+.ops-workspace-v3 .ops-favorites-band:not([data-has-secondary=true]){grid-template-columns:minmax(0,1fr)}
+.ops-workspace-v3 .ops-favorite-main,.ops-workspace-v3 .ops-frequent-tools{min-width:0}
+.ops-workspace-v3 .ops-frequent-tools{margin:0;padding:0 0 0 14px;border:0;border-left:1px solid #2b3b51}
+.ops-workspace-v3 .ops-favorites-band .ops-section-title{margin-bottom:7px}
+.ops-workspace-v3 .ops-favorites-band .ops-section-title h2,.ops-workspace-v3 .ops-favorites-band .ops-section-title h3{font-size:13px;letter-spacing:.005em;color:#e8f0fa}
+.ops-workspace-v3 .ops-favorites-band .ops-quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:4px}
+.ops-workspace-v3 .ops-favorites-band .ops-tool-tile{min-height:36px;background:#152439;border:1px solid #26384e;border-radius:7px}
+.ops-workspace-v3 .ops-favorites-band .ops-tool-tile:hover{background:#21364d;border-color:#506f94}
+.ops-workspace-v3 .ops-favorites-band .ops-tool-tile strong{font-size:13px;line-height:1.3;font-weight:550}
+.ops-workspace-v3 .ops-favorites-band .ops-tool-icon{background:#203249;color:#a8c7e9}
+.ops-workspace-v3 .department-directory{--df-surface:#111e2d;--df-pale:#1a2b3f;--df-border:#2a3c51;--df-text:#e6edf7;--df-muted:#9daec3;--df-icon:#99bbdc;display:block;width:100%;min-width:0;padding:0;background:transparent;border:0;border-radius:0;container-type:inline-size;container-name:department-directory}
+.department-directory .df-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:2px 0 11px;border-bottom:1px solid var(--df-border);margin-bottom:13px}
+.department-directory .df-heading{min-width:0;flex:1}
+.department-directory .df-heading h2{font-size:20px;line-height:1.3;font-weight:700;letter-spacing:-.025em;color:#f1f6fd;margin:0}
+.department-directory .df-heading>span{display:block;font:500 12px/1.4 system-ui,sans-serif;color:var(--df-muted);margin-top:3px}
+.department-directory .df-filter{position:relative;display:flex;align-items:center;flex:none;min-width:0;max-width:100%;border:1px solid #3d516b;background:#172638;color:#b7cbe3;border-radius:8px;gap:8px;padding:0 11px;min-height:38px}
+.department-directory .df-filter:focus-within{border-color:#91bfff;box-shadow:0 0 0 2px #91bfff40}
+.department-directory .df-filter select{appearance:none;cursor:pointer;background:transparent;border:0;color:var(--df-text);font:600 13px/1.25 system-ui,sans-serif;outline:none;min-width:0;max-width:100%;width:190px;height:36px;padding:0 20px 0 0;text-overflow:ellipsis}
+.department-directory .df-filter option{background:#162438;color:#e9f1fa}
+.department-directory .df-filter>svg{flex:none}
+.department-directory .df-filter-chevron{position:absolute;right:10px;pointer-events:none}
+.department-directory .df-search-status{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;margin:0 0 12px;padding:8px 11px;border:1px solid var(--df-border);border-radius:8px;background:#152335;color:var(--df-muted);font-size:13px;overflow-wrap:anywhere}
+.department-directory .df-search-status strong{color:var(--df-text)}
+.department-directory :is(.df-search-status,.df-empty) button{font-size:13px;font-weight:650;color:#a9ceff;min-height:32px;white-space:nowrap}
+.department-directory .df-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+.department-directory .df-card{--df-accent:#a9cafa;--df-accent-bg:#223b58;min-width:0;background:var(--df-surface);border:1px solid var(--df-border);border-radius:12px;overflow:hidden;box-shadow:0 2px 5px #050b121f}
+.department-directory .df-card[data-function=patrol]{--df-accent:#9ad8c8;--df-accent-bg:#1c3c40}
+.department-directory .df-card[data-function=records]{--df-accent:#a9cafa;--df-accent-bg:#223b58}
+.department-directory .df-card[data-function=scheduling]{--df-accent:#b8c2f4;--df-accent-bg:#303a5b}
+.department-directory .df-card[data-function=enforcement]{--df-accent:#f0cd92;--df-accent-bg:#483a29}
+.department-directory .df-card[data-function=communications]{--df-accent:#8dd8ea;--df-accent-bg:#20404d}
+.department-directory .df-card[data-function=command]{--df-accent:#9fbdfe;--df-accent-bg:#283c61}
+.department-directory .df-card[data-function=personnel]{--df-accent:#c7b7f4;--df-accent-bg:#393451}
+.department-directory .df-card[data-function=accountability]{--df-accent:#e2bb9d;--df-accent-bg:#46382f}
+.department-directory .df-card[data-function=training]{--df-accent:#b5d7f3;--df-accent-bg:#263e54}
+.department-directory .df-card[data-function=sites]{--df-accent:#abd3bb;--df-accent-bg:#2a403a}
+.department-directory .df-card[data-function=fleet]{--df-accent:#d1c3a9;--df-accent-bg:#3d3b35}
+.department-directory .df-card[data-function=finance]{--df-accent:#a7d7bd;--df-accent-bg:#253e39}
+.department-directory .df-card[data-function=client]{--df-accent:#d0b8ee;--df-accent-bg:#38334c}
+.department-directory .df-card[data-function=management]{--df-accent:#b2c7de;--df-accent-bg:#2d3b4e}
+.department-directory .df-card-header{display:flex;align-items:center;gap:10px;padding:11px 12px;background:linear-gradient(105deg,var(--df-accent-bg) 0%,#142235 54%);border-bottom:1px solid var(--df-border);min-height:64px}
+.department-directory .df-card-icon{width:39px;height:39px;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--df-accent) 22%,transparent);background:var(--df-accent-bg);color:var(--df-accent);border-radius:10px;flex:none}
+.department-directory .df-card-heading{min-width:0;flex:1}
+.department-directory .df-card-heading h3{font-size:14px;line-height:1.27;letter-spacing:-.012em;font-weight:680;color:#f0f5fd;margin:0;overflow-wrap:anywhere}
+.department-directory .df-card-heading h3>.pf-tool-unread{margin-left:3px}
+.department-directory .df-card-heading>span{color:#a8b9cd;font-size:11px;font-weight:500;line-height:1.3;display:block;margin-top:3px}
+.department-directory .df-tool-list{display:flex;flex-direction:column;gap:2px;list-style:none;margin:0;padding:6px}
+.department-directory .df-tool{display:flex;align-items:stretch;gap:2px;min-width:0;border:1px solid transparent;border-radius:7px;transition:background .12s,border-color .12s}
+.department-directory .df-tool:hover,.department-directory .df-tool:focus-within{background:#1c2f46;border-color:#344f6a}
+.department-directory .df-tool[data-favorite=true]{background:#18273a}
+.department-directory .df-tool-link{display:flex;align-items:center;gap:8px;min-height:35px;padding:6px 4px 6px 7px;min-width:0;flex:1;color:var(--df-text);text-decoration:none}
+.department-directory .df-tool-icon{flex:none;color:var(--df-accent);opacity:.83}
+.department-directory .df-tool-text{flex:1;min-width:0;display:block}
+.department-directory .df-tool-text strong{display:block;font-size:13px;font-weight:550;line-height:1.35;overflow-wrap:anywhere;letter-spacing:-.006em}
+.department-directory .df-tool-text small{display:block;font-size:11px;font-weight:450;line-height:1.35;color:var(--df-muted);margin-top:2px;overflow-wrap:anywhere}
+.department-directory .df-tool-arrow{flex:none;color:#8ca2bc;opacity:.8}
+.department-directory .df-tool-link:hover .df-tool-arrow{color:#d2e7ff;opacity:1}
+.department-directory .df-tool .ops-pin{align-self:center;flex:none;margin:0 3px 0 0;width:30px;height:32px;min-width:30px;min-height:32px;border-radius:6px;color:#8fa4bf}
+.department-directory .df-tool .ops-pin[aria-pressed=true]{color:#f0c36c;background:#42382366}
+.department-directory .df-tool .ops-pin:hover{background:#344963;color:#f3cd83}
+.department-directory .df-tool :is(a,button):focus-visible{outline:2px solid #b6d8ff;outline-offset:-2px}
+.department-directory .df-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:120px;text-align:center;border:1px dashed #3b5068;border-radius:12px;color:#abbfd6;background:#142131}
+.department-directory .df-empty strong{font-size:14px;font-weight:600}
+@container department-directory (min-width:560px){.department-directory .df-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.department-directory .df-grid[data-focused=true]{grid-template-columns:minmax(0,1fr)}.department-directory .df-grid[data-focused=true] .df-tool-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}}
+@container department-directory (min-width:860px){.department-directory .df-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.department-directory .df-grid[data-focused=true]{grid-template-columns:minmax(0,1fr)}.department-directory .df-grid[data-focused=true] .df-tool-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container department-directory (min-width:1200px){.department-directory .df-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.department-directory .df-grid[data-focused=true]{grid-template-columns:minmax(0,1fr)}.department-directory .df-grid[data-focused=true] .df-tool-list{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container (max-width:850px){.ops-workspace-v3 .ops-favorites.ops-favorites-band{grid-template-columns:minmax(0,1fr)}.ops-workspace-v3 .ops-frequent-tools{border-left:0;border-top:1px solid #2b3b51;padding:10px 0 0}}
+@container (max-width:540px){.ops-workspace-v3 .ops-favorites-band .ops-quick-grid{grid-template-columns:minmax(0,1fr)}.ops-workspace-v3 .ops-overview-grid[data-overview=false] .ops-favorites-band{display:none}.department-directory .df-toolbar{gap:8px}.department-directory .df-filter{width:100%}.department-directory .df-filter select{width:100%}.department-directory .df-heading h2{font-size:19px}.department-directory .df-card-header{min-height:57px}}
+.cad-app[data-mobile-field=true] .ops-workspace-v3 .department-directory .df-tool-link{min-height:46px;padding-block:8px}
+.cad-app[data-mobile-field=true] .ops-workspace-v3 .department-directory .df-tool-text strong{font-size:15px;line-height:1.35}
+.cad-app[data-mobile-field=true] .ops-workspace-v3 .department-directory .df-tool .ops-pin{width:44px;height:44px;min-width:44px;min-height:44px}
+.cad-app[data-mobile-field=true] .ops-workspace-v3 .department-directory .df-filter select{min-height:44px;font-size:14px}
+.cad-app[data-mobile-field=true] .ops-workspace-v3 .ops-favorites-band .ops-tool-tile{min-height:48px}
+html:is([data-pf-text=large],[data-pf-text=extra-large]) .department-directory .df-tool-text strong{font-size:var(--pf-small,15px)}
+@media(prefers-reduced-motion:reduce){.department-directory .df-tool{transition:none}}
