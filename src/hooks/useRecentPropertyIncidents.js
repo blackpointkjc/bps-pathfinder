@@ -26,5 +26,7 @@ export default function useRecentPropertyIncidents(userId,enabled=true){
    window.addEventListener('bps-operational-resume',schedule);
    return()=>{clearTimeout(timer);unsubscribe?.();window.removeEventListener('bps-operational-resume',schedule);};
  },[userId,enabled,refetch]);
- return {rows:query.data?.rows||[],loading:query.isPending,refreshing:query.isFetching,fetchedAt:query.data?.fetchedAt,error:query.isError?(query.data?.rows?.length?'Property incident log delayed. Last available records shown; refreshing automatically.':'Property incident log delayed; refreshing automatically.'):query.data?.warning||'',refresh};
+ // Successful saved-record recovery needs no banner; each row already marks unavailable status.
+ const warning=query.data?.warning==='Property alerts recovered from saved records; any unavailable status is marked per call'?'':query.data?.warning||'';
+ return {rows:query.data?.rows||[],loading:query.isPending,refreshing:query.isFetching,fetchedAt:query.data?.fetchedAt,error:query.isError?(query.data?.rows?.length?'Property incident log delayed. Last available records shown; refreshing automatically.':'Property incident log delayed; refreshing automatically.'):warning,refresh};
 }
