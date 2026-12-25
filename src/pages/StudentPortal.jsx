@@ -12,6 +12,8 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import TrainingModuleViewer from "../components/training/TrainingModuleViewer";
 import { getCurrentDirectoryUser, invalidateAppDirectory } from '@/lib/appDirectory';
+import {useAuth} from '@/lib/AuthContext';
+import {portalReviewRole} from '@/lib/workspaceRolePreview';
 
 export default function StudentPortal({ onboardingOnly = false }) {
   const [viewingModule, setViewingModule] = useState(null);
@@ -19,9 +21,11 @@ export default function StudentPortal({ onboardingOnly = false }) {
   const [profileForm, setProfileForm] = useState({});
   const [savingProfile, setSavingProfile] = useState(false);
   const queryClient = useQueryClient();
+  const {user:actor}=useAuth();
+  const adminReview=!onboardingOnly&&portalReviewRole(actor,'StudentPortal')==='student';
 
   const { data: user, isLoading: userLoading } = useQuery({
-    queryKey: ['studentPortalIdentity'],
+    queryKey: ['studentPortalIdentity',actor?.id],
     queryFn: async () => (await base44.auth.me()) || getCurrentDirectoryUser(),
     staleTime: 0,
     refetchOnMount: 'always',
@@ -29,18 +33,18 @@ export default function StudentPortal({ onboardingOnly = false }) {
 
   const roles = new Set([user?.role, ...(user?.additional_roles || [])].filter(Boolean).map(value => String(value).toLowerCase()));
   const isStudent = roles.has('student') || String(user?.user_type || '').toLowerCase() === 'student';
-  const isPreview = user?.__officer_preview === true;
+  const isPreview = adminReview||user?.__officer_preview === true;
 
   const { data: trainingModules = [] } = useQuery({
     queryKey: ['trainingModules'],
     queryFn: () => base44.entities.TrainingModule.list('-created_date'),
-    enabled: isStudent,
+    enabled: isStudent||adminReview,
   });
 
   const { data: myCompletions = [] } = useQuery({
     queryKey: ['myTrainingCompletions', user?.email],
     queryFn: () => base44.entities.TrainingCompletion.filter({ officer_email: user.email }),
-    enabled: !!user?.email && isStudent,
+    enabled: !!user?.email && isStudent && !adminReview,
   });
 
   const completeTrainingMutation = useMutation({
@@ -109,7 +113,7 @@ export default function StudentPortal({ onboardingOnly = false }) {
     );
   }
 
-  if (!isStudent && !onboardingOnly) {
+  if (!isStudent && !onboardingOnly && !adminReview) {
     return (
       <div className="p-8 text-center">
         <ShieldAlert className="w-16 h-16 mx-auto mb-4 text-slate-400" />
@@ -127,7 +131,7 @@ export default function StudentPortal({ onboardingOnly = false }) {
   }
 
   // Profile gate — required fields before class access
-  const profileComplete = user?.first_name && user?.last_name && user?.date_of_birth && user?.ssn && user?.dcjs_number;
+  const profileComplete = adminReview||(user?.first_name && user?.last_name && user?.date_of_birth && user?.ssn && user?.dcjs_number);
 
   if (onboardingOnly && profileComplete) {
     const submitCompletedRegistration = async () => {
@@ -236,6 +240,7 @@ export default function StudentPortal({ onboardingOnly = false }) {
   // Get assigned modules
   const assignedModules = trainingModules.filter(module => {
     if (!module.active) return false;
+    if(adminReview)return !module.assigned_to?.length&&!module.assigned_divisions?.length&&(!module.assigned_ranks?.length||module.assigned_ranks.some(rank=>String(rank).toLowerCase()==='student'));
     if (module.assigned_to?.includes(user.email)) return true;
     if (module.assigned_divisions?.includes(user.division)) return true;
     if (module.assigned_ranks?.includes(user.rank)) return true;
@@ -245,8 +250,8 @@ export default function StudentPortal({ onboardingOnly = false }) {
     return false;
   });
 
-  const completedModules = assignedModules.filter(m => myCompletions.some(c => c.training_module_id === m.id && c.completed));
-  const pendingModules = assignedModules.filter(m => !myCompletions.some(c => c.training_module_id === m.id && c.completed));
+  const completedModules = adminReview?[]:assignedModules.filter(m => myCompletions.some(c => c.training_module_id === m.id && c.completed));
+  const pendingModules = adminReview?assignedModules:assignedModules.filter(m => !myCompletions.some(c => c.training_module_id === m.id && c.completed));
 
   return (
     <div className="min-h-full bg-gradient-to-b from-violet-50 via-slate-50 to-white p-4 md:p-8">
@@ -258,7 +263,7 @@ export default function StudentPortal({ onboardingOnly = false }) {
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-violet-500 mb-0.5">Black Point Protection</p>
             <h1 className="text-2xl font-black text-slate-900 md:text-3xl">Student Learning Dashboard</h1>
-            <p className="text-slate-500 text-sm">Welcome back, {user.first_name}. Your courses, progress, and completed learning are all here.</p>
+            <p className="text-slate-500 text-sm">{adminReview?'Preview of general student courses. No individual student progress or profile is loaded.':('Welcome back, '+user?.first_name+'. Your courses, progress, and completed learning are all here.')}</p>
           </div>
         </div>
 
@@ -311,7 +316,7 @@ export default function StudentPortal({ onboardingOnly = false }) {
                       <Badge className="bg-blue-100 text-blue-800 text-xs">DCJS Training</Badge>
                     )}
                     <Button onClick={() => setViewingModule(module)} className="w-full bg-gradient-to-r from-violet-600 to-purple-600 text-white" size="sm">
-                      Start Training →
+                      {adminReview?'Review training':'Start Training →'}
                     </Button>
                   </CardContent>
                 </Card>
@@ -378,6 +383,7 @@ export default function StudentPortal({ onboardingOnly = false }) {
                 module={viewingModule}
                 isPending={completeTrainingMutation.isPending}
                 onComplete={({ notes, quizScore } = {}) => {
+                  if(adminReview){setViewingModule(null);toast.info('Training review complete. No student credit was recorded.');return;}
                   setCompletionNotes(notes || "");
                   completeTrainingMutation.mutate({
                     moduleId: viewingModule.id,

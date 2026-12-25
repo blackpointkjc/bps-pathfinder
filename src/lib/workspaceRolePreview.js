@@ -1,6 +1,6 @@
 // Workspace role samples affect presentation only. The signed-in actor
 // remains the authenticated identity for all live tools and backend requests.
-import {activeWorkspaceAccount,exclusiveIdentity,roleSet,canAccessPage} from './workspaceAccess.js';
+import {activeWorkspaceAccount,exclusiveIdentity,canAccessPage} from './workspaceAccess.js';
 import {hasWholeAppAccess,isFullAccessOwner,hasIAAccess} from './portalAccess.js';
 
 const profiles=[

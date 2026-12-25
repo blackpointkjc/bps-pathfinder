@@ -30,7 +30,7 @@ import { useFleetScheduling } from '@/hooks/useFleetScheduling';
 import { useAbsenceReconciliation } from '@/hooks/useAbsenceReconciliation';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity, AlertTriangle, Award, BarChart3, Bell, BookOpen, Bot, Briefcase,
@@ -66,6 +66,8 @@ import WelcomeBriefing from '@/components/WelcomeBriefing';
 import PerformanceReviewTaskGate from '@/components/PerformanceReviewTaskGate';
 import AdminClientPreviewBar from '@/components/AdminClientPreviewBar';
 import RestrictedWorkspaceLayout from '@/components/workspace/RestrictedWorkspaceLayout';
+import {activeWorkspacePreviewRole,workspacePreviewProfile,portalReviewRole,workspacePreviewHomeHref} from '@/lib/workspaceRolePreview';
+import {WorkspaceReviewReturn} from '@/components/workspace/WorkspaceRolePreviewBar';
 import ForcedOOSOverlay from '@/components/ForcedOOSOverlay';
 import MicrosoftMailSetupGate from '@/components/MicrosoftMailSetupGate';
 import OutlookNotificationMonitor from '@/components/OutlookNotificationMonitor';
@@ -243,6 +245,16 @@ export default function Layout(props) {
 function StaffWorkspaceLayout({ children, currentPageName }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const location=useLocation();
+  const previewParams=new URLSearchParams(location.search);
+  const requestedReview=activeWorkspacePreviewRole(user,previewParams.get('preview_role'));
+  const portalReview=portalReviewRole(user,currentPageName);
+  const reviewRole=portalReview||requestedReview;
+  const reviewProfile=workspacePreviewProfile(user,reviewRole);
+  const reviewModule=previewParams.get('preview_module')||'overview';
+  const reviewTool=currentPageName!=='Home'&&Boolean(reviewRole);
+  const clientReview=portalReview==='client';
+  const [readyClientReview,setReadyClientReview]=useState('');
   useAbsenceReconciliation(user);
   useFleetScheduling(user);
   const [isMobileViewport, setIsMobileViewport] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1279px)').matches);
@@ -897,7 +909,7 @@ function StaffWorkspaceLayout({ children, currentPageName }) {
     }
   };
 
-  if (!canAccessPage(user, currentPageName)) {
+  if (!canAccessPage(user, currentPageName) && !portalReview) {
     return currentPageName==='Home' ? <div className="fixed inset-0 grid place-items-center bg-slate-950 text-white"><div className="text-center"><h1 className="text-xl font-semibold">No workspace access</h1><p className="mt-2 text-slate-400">Contact an administrator for assigned access.</p><button className="mt-4 rounded border px-4 py-2" onClick={()=>logout(true)}>Sign out</button></div></div> : <Navigate to={createPageUrl(workspaceHome(user))} replace />;
   }
 
@@ -907,7 +919,8 @@ function StaffWorkspaceLayout({ children, currentPageName }) {
   const criticalOutage = outages.some(item => item.severity === 'outage');
   const centerLabel = isCadWorkspace(currentPageName) && currentPageName!=='DispatchCenter' && currentPageName!=='OfficerDispatchQueue' ? 'CAD Operations' : currentPageName==='DispatchCenter'||currentPageName==='DispatcherShiftReports'?'Dispatch':pageLabel(currentPageName);
   const userHomePage = workspaceHome(user);
-  const userHomeLabel = workspaceTitle(user);
+  const userHomeLabel = reviewTool?workspaceTitle(reviewProfile):workspaceTitle(user);
+  const userHomeHref = reviewRole?workspacePreviewHomeHref(reviewRole,reviewModule):createPageUrl(userHomePage);
   const workspaceUnreadPages = Object.keys(combinedUnreadCounts).filter(p=>canAccessPage(user,p));
 
   // Keep OAuth completion listeners available without blocking any workspace.
@@ -977,7 +990,7 @@ function StaffWorkspaceLayout({ children, currentPageName }) {
             <button onClick={() => window.history.length > 1 ? navigate(-1) : navigate(createPageUrl(userHomePage))} className="pf-field-back flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#294867] text-[#a8c3dc] xl:hidden" aria-label="Go back"><ChevronLeft className="h-5 w-5" /></button>
           )}
           <Link
-            to={createPageUrl(userHomePage)}
+            to={userHomeHref}
             className="pf-field-home flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-blue-400/80 bg-blue-600/25 px-2.5 text-[10px] font-black uppercase tracking-wider text-blue-50 shadow-sm hover:bg-blue-600/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 sm:gap-2 sm:px-3"
             aria-label={`Return to ${userHomeLabel}`}
             title={`Return to ${userHomeLabel}`}
@@ -1174,16 +1187,17 @@ function StaffWorkspaceLayout({ children, currentPageName }) {
       {hasOperationalAccess(user)&&<GlobalOperationsTicker user={user} currentPageName={currentPageName} />}
       <CommandPromotionBanner user={user}/>
 
-      <AdminClientPreviewBar user={user} activeCenter={activeCenter} />
-      <WorkspaceToolSwitcher user={user} page={currentPageName}/>
-      <main ref={mainScrollRef} data-page={currentPageName} data-workspace-scale={workspaceScaleId} style={{zoom:workspaceScale}} className={`bps-command-page mobile-field-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y ${OFFICER_MODERN_PAGES.has(currentPageName) ? 'officer-modern-workspace' : ''} ${MODERNIZED_WORKSPACE_PAGES.has(currentPageName) ? 'pathfinder-modern-page' : ''} ${DARK_WORKSPACE_PAGES.has(currentPageName) ? 'dark-workspace bg-[#07101b] text-white' : 'night-workspace bg-[#0b1420] text-slate-100'}`}>{children}</main>
+      {reviewTool&&<WorkspaceReviewReturn role={reviewRole} title={workspaceTitle(reviewProfile)} module={reviewModule}/>}
+      <AdminClientPreviewBar user={user} activeCenter={clientReview?'client':activeCenter} onSelectionChange={clientReview?setReadyClientReview:undefined} />
+      <WorkspaceToolSwitcher user={reviewTool&&reviewProfile?reviewProfile:user} page={currentPageName} previewRole={reviewTool?reviewRole:''} previewModule={reviewModule}/>
+      <main ref={mainScrollRef} data-page={currentPageName} data-workspace-scale={workspaceScaleId} style={{zoom:workspaceScale}} className={`bps-command-page mobile-field-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y ${OFFICER_MODERN_PAGES.has(currentPageName) ? 'officer-modern-workspace' : ''} ${MODERNIZED_WORKSPACE_PAGES.has(currentPageName) ? 'pathfinder-modern-page' : ''} ${DARK_WORKSPACE_PAGES.has(currentPageName) ? 'dark-workspace bg-[#07101b] text-white' : 'night-workspace bg-[#0b1420] text-slate-100'}`}>{clientReview&&!readyClientReview?<div className="mx-auto max-w-xl p-6 text-slate-200"><h2 className="text-lg font-semibold">Select a client to review this tool</h2><p className="mt-2 text-sm text-slate-400">Choose an authorized client above to load the actual portal page.</p></div>:children}</main>
       {/* Keep mobile tabs INSIDE the column-shaped workspace. As a sibling of
           the workspace they became a full-height FLEX ROW ITEM, squeezing the
           page and stretching Home into a vertical bar on iPhone. */}
     {mobileField?<nav className="pf-field-nav" aria-label="Field navigation">
       {fieldNavigation(page=>canAccessPage(user,page)&&!isOperationalWorkspacePage(page),userHomePage).map(item=>{const Icon=({home:Home,calls:Radio,clock:Clock3,scan:ScanLine,map:MapIcon,report:FileText,calendar:Calendar})[item.icon];return <Link key={item.page} to={createPageUrl(item.page)} aria-current={currentPageName===item.page?'page':undefined} className="pf-phone-nav-item"><Icon aria-hidden="true"/><span>{item.page===userHomePage?userHomeLabel:item.label}</span><UnreadBadge pages={item.page===userHomePage?workspaceUnreadPages:[item.page]}/></Link>})}
     </nav>:<nav className="pf-phone-navigation xl:hidden" aria-label="Mobile Pathfinder navigation">
-      <Link to={createPageUrl(userHomePage)} aria-current={currentPageName === userHomePage ? 'page' : undefined} className="pf-phone-nav-item">
+      <Link to={userHomeHref} aria-current={currentPageName === userHomePage ? 'page' : undefined} className="pf-phone-nav-item">
         <Home aria-hidden="true" /><span>{userHomeLabel}</span><UnreadBadge pages={workspaceUnreadPages}/>
       </Link>
       {canAccessPage(user, 'ShiftReports') ? (

@@ -5,7 +5,7 @@ import { getClientPreviewId, setClientPreviewId } from '@/utils/clientPreview';
 import { listDirectoryLocations, listDirectoryUsers } from '@/lib/appDirectory';
 import { isClientAccount } from '@/lib/directoryUtils';
 
-export default function AdminClientPreviewBar({ user, activeCenter }) {
+export default function AdminClientPreviewBar({ user, activeCenter, onSelectionChange }) {
   const queryClient=useQueryClient();
   const [clients, setClients] = useState([]);
   const [selected, setSelected] = useState(() => getClientPreviewId());
@@ -40,10 +40,20 @@ export default function AdminClientPreviewBar({ user, activeCenter }) {
     }).catch(() => setClients([]));
   }, [canPreview, user?.id, activeCenter]);
 
+  const current = clients.find(client => client.id === selected);
+  useEffect(()=>{
+    if(!onSelectionChange)return;
+    if(canPreview&&activeCenter==='client'&&current){
+      setClientPreviewId(current.id,current);
+      onSelectionChange(current.id);
+    }else onSelectionChange('');
+  },[canPreview,activeCenter,current,onSelectionChange]);
+
   if (!canPreview || activeCenter !== 'client') return null;
 
   const apply = id => {
     const profile = clients.find(client => client.id === id) || null;
+    onSelectionChange?.('');
     setSelected(id);
     setClientPreviewId(id, profile);
     // Switch previews in-place; a full browser reload can drop the admin
@@ -51,7 +61,6 @@ export default function AdminClientPreviewBar({ user, activeCenter }) {
     queryClient.invalidateQueries({predicate:q=>/^client/i.test(String(q.queryKey[0]||''))});
   };
 
-  const current = clients.find(client => client.id === selected);
   const clientDisplayName = client => [client?.first_name, client?.last_name].filter(Boolean).join(' ').trim() || client?.email || 'Unnamed Client';
 
   return (
