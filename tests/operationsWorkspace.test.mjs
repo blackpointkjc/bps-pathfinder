@@ -47,7 +47,8 @@ test('single rank-aware workspace navigation replaces the former departmental dr
  assert.ok(!layout.includes('<Sidebar'));
  assert.ok(layout.includes('workspaceTitle(user)'));
  assert.ok(!layout.includes('Open Pathfinder tools')&&!layout.includes('Open all allowed tools'));
- assert.ok(home.includes('Department functions')&&home.includes('Quick access')&&home.includes('ops-command-launch'));
+ const directory=readFileSync('src/components/workspace/DepartmentFunctionDirectory.jsx','utf8');
+ assert.ok(directory.includes('Department functions')&&home.includes('DepartmentFunctionDirectory')&&home.includes('Quick access')&&home.includes('ops-command-launch'));
  assert.ok(!home.includes('workspaceSections'));
 });
 
