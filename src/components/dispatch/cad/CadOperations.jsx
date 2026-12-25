@@ -50,7 +50,7 @@ export default function CadOperations({ calls=[], units=[], propertyIds=new Set(
   </div>
   <div className="pf-cad-deck-grid">
    <section className="pf-cad-queue pf-cad-pane" aria-label="Incident queues">
-    <header className="pf-cad-pane-head"><div><h2>Incident queue</h2><small>{scope==='property'?'Property calls · last 12 hours':scope==='agency'?'Active government agency calls':'All current calls and property history'}</small></div>{query&&<button type="button" aria-label="Clear incident search" onClick={()=>setQuery('')}><X size={16}/></button>}</header>
+    <header className="pf-cad-pane-head"><div><h2>Incident queue</h2><small>{scope==='property'?'Open property calls + last 12h closed':scope==='agency'?'Active government agency calls':'All current calls and property history'}</small></div>{query&&<button type="button" aria-label="Clear incident search" onClick={()=>setQuery('')}><X size={16}/></button>}</header>
     <div className="pf-cad-queue-controls">
       <div className="pf-cad-source-tabs" role="group" aria-label="Call source">
         <button type="button" aria-pressed={scope==='property'} onClick={()=>chooseScope('property')}>Property <b>{deck.property.length}</b></button>

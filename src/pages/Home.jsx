@@ -16,6 +16,7 @@ export default function Home(){
  const location=useLocation();const navigate=useNavigate();
  const params=new URLSearchParams(location.search);const category=params.get('module')||'overview';
  const [search,setSearch]=useState('');
+ useEffect(()=>{setSearch('')},[location.search]);
  const modules=useMemo(()=>operationsModules(user),[user]);
  const tools=useMemo(()=>modules.flatMap(m=>m.tools),[modules]);
  const byPage=useMemo(()=>new Map(tools.map(tool=>[tool.page,tool])),[tools]);
