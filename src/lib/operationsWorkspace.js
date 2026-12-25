@@ -41,7 +41,7 @@ export const OPERATIONS_MODULES=[
   item('WitnessSubpoenaRequest','Witness subpoena request',FileText),
   item('ParkingRecords','Parking enforcement',Car),
  ]),
- group('records','Reports & records','Write and review incident, activity, shift, dispatch and patrol records.',ClipboardList,[
+ group('records','Reports & records','Write and review incident, activity, shift and patrol records.',ClipboardList,[
   item('IncidentReports','Incident report',FileText,'Document incidents and officer actions'),
   item('DailyActivityReports','Daily activity report',ClipboardList,'Record shift activity'),
   item('ShiftReports','Shift reports',FileText),

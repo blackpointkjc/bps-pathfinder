@@ -14,6 +14,7 @@ import { withoutClosedPropertyCalls } from '@/lib/cadWorkspaceModel';
 import {useAuth} from '@/lib/AuthContext';
 import {canAccessDispatchCenter,canAccessCadAdminPages} from '@/lib/dispatchPermissions';
 import {hasCadAccess,allowedCenters} from '@/lib/workspaceAccess';
+import {cadAdditionalTools} from '@/lib/departmentWorkspace';
 import useCadMonitorSelection from '@/hooks/useCadMonitorSelection';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Activity, AlertTriangle, ClipboardList, History, LayoutDashboard, Map, RadioTower, Search, Shield, Users } from 'lucide-react';
@@ -284,6 +285,7 @@ function CadShell({ embedded = false }) {
     </section>;
   }
 
+  const extraTools=cadAdditionalTools(user);
   const toolbar = <div className="cad-workstation-toolbar cad-unified-controls pf-cad-console-controls">
       <div className="cad-shell-identity">
         {branding?.logo_url && <img src={branding.logo_url} alt="" width="28" height="28" />}
@@ -314,6 +316,7 @@ function CadShell({ embedded = false }) {
         })}
       </nav>
       <div className="cad-workstation-tools">
+        {extraTools.length>0&&<select aria-label="Additional CAD tools" className="cad-extra-tools" value="" onChange={event=>{if(event.target.value)navigate(createPageUrl(event.target.value));}}><option value="">More CAD</option>{extraTools.map(t=><option key={t.page} value={t.page}>{t.label}</option>)}</select>}
         {rateLimited && <span role="status" className="cad-inline-feed-warning">Feed delayed</span>}
         <button type="button" aria-label="Incident monitor" aria-pressed={monitorOpen} onClick={toggleMonitor} title="Incident monitor">
           <RadioTower size={16} aria-hidden="true" /><span>Monitor</span>

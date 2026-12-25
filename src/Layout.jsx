@@ -1,6 +1,7 @@
 import {recordToolVisit,usageStorage} from '@/lib/workspaceToolUsage';
 import {useMobileFieldLayout} from '@/hooks/useMobileFieldLayout';
 import {fieldNavigation,mobileFieldZoom} from '@/lib/mobileFieldLayout';
+import {isOperationalWorkspacePage} from '@/lib/departmentWorkspace';
 import {useCadFitScale} from '@/hooks/useCadFitScale';
 import {readCadDisplaySettings} from '@/lib/cadDisplaySettings';
 import '@/workspace-viewport.css';
@@ -1186,20 +1187,11 @@ export default function Layout({ children, currentPageName }) {
           the workspace they became a full-height FLEX ROW ITEM, squeezing the
           page and stretching Home into a vertical bar on iPhone. */}
     {mobileField?<nav className="pf-field-nav" aria-label="Field navigation">
-      {fieldNavigation(page=>canAccessPage(user,page),userHomePage).map(item=>{const Icon=({home:Home,calls:Radio,clock:Clock3,scan:ScanLine,map:MapIcon,report:FileText,calendar:Calendar})[item.icon];return <Link key={item.page} to={createPageUrl(item.page)} aria-current={currentPageName===item.page?'page':undefined} className="pf-phone-nav-item"><Icon aria-hidden="true"/><span>{item.page===userHomePage?userHomeLabel:item.label}</span><UnreadBadge pages={item.page===userHomePage?workspaceUnreadPages:[item.page]}/></Link>})}
+      {fieldNavigation(page=>canAccessPage(user,page)&&!isOperationalWorkspacePage(page),userHomePage).map(item=>{const Icon=({home:Home,calls:Radio,clock:Clock3,scan:ScanLine,map:MapIcon,report:FileText,calendar:Calendar})[item.icon];return <Link key={item.page} to={createPageUrl(item.page)} aria-current={currentPageName===item.page?'page':undefined} className="pf-phone-nav-item"><Icon aria-hidden="true"/><span>{item.page===userHomePage?userHomeLabel:item.label}</span><UnreadBadge pages={item.page===userHomePage?workspaceUnreadPages:[item.page]}/></Link>})}
     </nav>:<nav className="pf-phone-navigation xl:hidden" aria-label="Mobile Pathfinder navigation">
       <Link to={createPageUrl(userHomePage)} aria-current={currentPageName === userHomePage ? 'page' : undefined} className="pf-phone-nav-item">
         <Home aria-hidden="true" /><span>{userHomeLabel}</span><UnreadBadge pages={workspaceUnreadPages}/>
       </Link>
-      {canAccessPage(user,'DispatchCenter') ? (
-        <Link to={createPageUrl('DispatchCenter')} aria-current={currentPageName==='DispatchCenter'?'page':undefined} className="pf-phone-nav-item"><Radio aria-hidden="true"/><span>Dispatch</span></Link>
-      ) : canAccessPage(user, 'OfficerDispatchQueue') && !canAccessPage(user,'CADCenter') ? (
-        <Link to={createPageUrl('OfficerDispatchQueue')} aria-current={currentPageName === 'OfficerDispatchQueue' ? 'page' : undefined} className="pf-phone-nav-item"><Radio aria-hidden="true" /><span>Calls</span></Link>
-      ) : canAccessPage(user, 'CADCenter') ? (
-        <Link to={createPageUrl('CADCenter')} aria-current={['CADCenter','CommandDashboard'].includes(currentPageName) ? 'page' : undefined} className="pf-phone-nav-item"><Radio aria-hidden="true" /><span>CAD</span></Link>
-      ) : (
-        null
-      )}
       {canAccessPage(user, 'ShiftReports') ? (
         <Link to={createPageUrl('ShiftReports')} aria-current={currentPageName === 'ShiftReports' ? 'page' : undefined} className="pf-phone-nav-item"><FileText aria-hidden="true" /><span>Reports</span></Link>
       ) : canAccessPage(user, 'ClientReports') ? (

@@ -36,3 +36,5 @@
 
 .cad-secondary-header-slot .pf-cad-console-controls .cad-terminal-nav button:is([aria-pressed=true],[aria-current=page]){background:#b4d3ff!important;color:#102942!important}
 .cad-terminal-shell,.cad-terminal-shell .cad-terminal-screen{box-sizing:border-box;min-width:0}
+
+.cad-workstation-tools .cad-extra-tools{min-width:0;max-width:115px;min-height:32px;padding:0 6px;background:#202e41;color:#dbeafe;border:1px solid #526780;border-radius:5px;font:inherit;font-size:11px}

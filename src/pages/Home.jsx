@@ -7,13 +7,14 @@ import {useMemo,useState,useEffect} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
 import {ArrowRight,ArrowUpRight,ChevronLeft,ChevronRight,LayoutGrid,LogOut,RadioTower,Search,Shield,Star,X,History,Clock3,ScanLine,FileText,Calendar,Map as MapIcon} from 'lucide-react';
 import {useAuth} from '@/lib/AuthContext';
-import {consolidatedOperationsModules,consolidatedFavorites,consolidatedUsage,familyToolIndex,familyPages,searchConsolidatedOperations} from '@/lib/operationsToolFamilies';
+import {departmentOperationsModules,operationalWorkspaceLaunches,isOperationalWorkspacePage} from '@/lib/departmentWorkspace';
+import {consolidatedFavorites,consolidatedUsage,familyToolIndex,familyPages,searchConsolidatedOperations} from '@/lib/operationsToolFamilies';
 import {useWorkspaceFavorites} from '@/lib/useWorkspaceFavorites';
 import {canAccessPage,workspaceTitle} from '@/lib/workspaceAccess';
 import {createPageUrl} from '@/utils';
 import '@/components/workspace/operations-workspace.css';
 
-const PRIORITY=['OfficerDispatchQueue','TimeClock','Schedule','DispatchCenter','IncidentReports','SupervisorTasks','HRManageCompanyEmployees','AdminDashboard','AdminTrainingCompliance','OfficerInbox','ClientDashboard','AdminSupportStaffClock','ProfessionalStandards','AccountingPayroll'];
+const PRIORITY=['TimeClock','Schedule','IncidentReports','SupervisorTasks','HRManageCompanyEmployees','AdminDashboard','AdminTrainingCompliance','OfficerInbox','ClientDashboard','AdminSupportStaffClock','ProfessionalStandards','AccountingPayroll'];
 const href=tool=>createPageUrl(tool.targetPage||tool.page)+(tool.query?'?'+tool.query:'');
 const nameOf=user=>[user?.rank,user?.last_name].filter(Boolean).join(' ')||user?.full_name||user?.email||'Pathfinder user';
 
@@ -35,7 +36,7 @@ export default function Home(){
  const params=new URLSearchParams(location.search);const category=params.get('module')||'overview';
  const [search,setSearch]=useState('');
  useEffect(()=>{setSearch('')},[location.search]);
- const modules=useMemo(()=>consolidatedOperationsModules(user),[user]);
+ const modules=useMemo(()=>departmentOperationsModules(user),[user]);
  const tools=useMemo(()=>modules.flatMap(m=>m.tools),[modules]);
  const byPage=useMemo(()=>familyToolIndex(tools),[tools]);
  const {pins,status:favoriteStatus,message:favoriteMessage,toggle,retry}=useWorkspaceFavorites(user);
@@ -51,7 +52,8 @@ export default function Home(){
  const results=q?searchConsolidatedOperations(modules,q):category==='all'?modules:selected?[selected]:[];
  const overview=!q&&(!category||category==='overview'||(!selected&&category!=='all'));
  const choose=id=>{setSearch('');navigate({pathname:createPageUrl('Home'),search:id==='overview'?'':'?module='+id});};
- const cad=canAccessPage(user,'CADCenter'),dispatch=canAccessPage(user,'DispatchCenter');
+ const {cad,dispatch,cadUnread,dispatchUnread}=operationalWorkspaceLaunches(user);
+ const fieldTasks=FIELD_TASKS.filter(([page])=>!isOperationalWorkspacePage(page)&&canAccessPage(user,page));
  const renderTile=tool=><ToolTile key={tool.page} tool={tool} selected={starred.has(tool.page)} onToggle={pin}/>;
  return <div className="ops-workspace ops-workspace-compact" aria-label={workspaceTitle(user)}>
   <div className="ops-workspace-inner">
@@ -60,8 +62,8 @@ export default function Home(){
     <div className="ops-searchbar"><label><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a tool…" aria-label="Search all authorized department tools"/>{search&&<button onClick={()=>setSearch('')} type="button" aria-label="Clear search"><X size={16}/></button>}</label><button type="button" className="ops-all-button" onClick={()=>choose(category==='all'?'overview':'all')}><LayoutGrid size={16}/>{category==='all'?'Overview':'All tools'}</button></div>
     <div className="ops-account"><div>{user?.profile_photo_url?<img src={user.profile_photo_url} alt=""/>:<span className="ops-avatar">{(user?.first_name?.[0]||user?.full_name?.[0]||'P').toUpperCase()}</span>}</div><div><strong>{nameOf(user)}</strong><small>{user?.unit_number?'Unit '+user.unit_number:user?.email}</small></div><button type="button" onClick={()=>logout(true)} title="Sign out" aria-label="Sign out"><LogOut size={16}/></button></div>
    </header>
-   {overview&&(cad||dispatch)&&<section className="ops-command-launch" aria-label="Emergency communications and CAD"><div className="ops-command-copy"><div className="ops-command-icon"><RadioTower size={20}/></div><div><h2>CAD & dispatch</h2><p>Live calls and field operations</p></div></div><div className="ops-command-actions">{cad&&<Link className="ops-command-primary" to={createPageUrl('CADCenter')}>Open CAD console <UnreadBadge pages={['CADCenter','CommandDashboard','OfficerDispatchQueue','BOLOAlerts','UnitStatus','Navigation','CallHistory','CadResponseAnalytics']}/> <ArrowUpRight size={15}/></Link>}{dispatch&&<Link className="ops-command-secondary" to={createPageUrl('DispatchCenter')}>Dispatch workstation <UnreadBadge page="DispatchCenter"/><ArrowRight size={15}/></Link>}</div></section>}
-   {mobileField&&overview&&FIELD_TASKS.some(([page])=>canAccessPage(user,page))&&<section className="ops-field-actions" aria-label="Officer field tools"><h2>Field tools</h2><div>{FIELD_TASKS.filter(([page])=>canAccessPage(user,page)).map(([page,label,icon])=>{const Icon=({calls:RadioTower,clock:Clock3,scan:ScanLine,report:FileText,calendar:Calendar,map:MapIcon})[icon];return <Link key={page} to={createPageUrl(page)}><Icon size={21}/><strong>{label}</strong><UnreadBadge page={page}/></Link>})}</div></section>}
+   {(cad||dispatch)&&<section className="ops-command-launch" aria-label="Operational workspaces"><div className="ops-command-actions">{cad&&<Link className="ops-command-primary" to={createPageUrl(cad)}><RadioTower size={17}/> Open CAD <UnreadBadge pages={cadUnread}/><ArrowUpRight size={15}/></Link>}{dispatch&&<Link className="ops-command-secondary" to={createPageUrl(dispatch)}><RadioTower size={17}/> Open Dispatch <UnreadBadge pages={dispatchUnread}/><ArrowUpRight size={15}/></Link>}</div></section>}
+   {mobileField&&overview&&fieldTasks.length>0&&<section className="ops-field-actions" aria-label="Officer field tools"><h2>Field tools</h2><div>{fieldTasks.map(([page,label,icon])=>{const Icon=({calls:RadioTower,clock:Clock3,scan:ScanLine,report:FileText,calendar:Calendar,map:MapIcon})[icon];return <Link key={page} to={createPageUrl(page)}><Icon size={21}/><strong>{label}</strong><UnreadBadge page={page}/></Link>})}</div></section>}
    <div className="ops-overview-grid" data-overview={overview}>
     <section className="ops-favorites" aria-label="Favorites">
       <div className="ops-section-title"><h2><Star size={16} fill="currentColor"/> Favorites</h2><span>{favorites.length} saved tools</span></div>

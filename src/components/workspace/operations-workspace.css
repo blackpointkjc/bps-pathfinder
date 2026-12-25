@@ -76,3 +76,12 @@ html:is([data-pf-text=large],[data-pf-text=extra-large]) .ops-workspace-compact 
 .ops-module-grid{align-items:start}
 .cad-app[data-mobile-field=true] .ops-workspace-compact .ops-module-shortcut>a{min-height:44px;font-size:14px}
 .cad-app[data-mobile-field=true] .ops-workspace-compact .ops-module-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+
+/* Operational launch buttons are navigation only, not a department tool group. */
+.ops-workspace-compact .ops-command-launch{padding:0;background:transparent;border:0;border-radius:0}
+.ops-workspace-compact .ops-command-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));width:100%;max-width:480px;gap:8px}
+.ops-workspace-compact .ops-command-actions a{justify-content:flex-start;min-height:38px;padding:0 12px}
+.ops-workspace-compact .ops-command-actions a>svg:last-child{margin-left:auto}
+.cad-app[data-mobile-field=true] .ops-workspace-compact .ops-command-actions{max-width:none;grid-template-columns:repeat(2,minmax(0,1fr))}
+.cad-app[data-mobile-field=true] .ops-workspace-compact .ops-command-actions:has(a:only-child){grid-template-columns:minmax(0,1fr)}
+.cad-app[data-mobile-field=true] .ops-workspace-compact .ops-command-actions a{min-height:48px}
