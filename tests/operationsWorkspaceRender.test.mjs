@@ -37,6 +37,11 @@ test('full-page home renders functional cards for combined roles, and the all-to
   assert.ok(favoriteSection.indexOf('Clock in / out')<favoriteSection.indexOf('My availability'));
   assert.ok(page.indexOf('aria-label="Favorites"')<page.indexOf(entry==='/Home'?'Department functions':'ops-tool-directory'));
  }
+ globalThis.localStorage={getItem:key=>key==='bps-unread-counts:usage@example.test:visited'?JSON.stringify({Schedule:Date.now()-1000,TimeClock:Date.now()-5000,AdminDashboard:Date.now()}):null};
+ const personalized=render({id:'usage',email:'usage@example.test',role:'officer'});
+ const auto=personalized.slice(personalized.indexOf('aria-label="Frequently used tools"'),personalized.indexOf('</section>',personalized.indexOf('aria-label="Frequently used tools"')));
+ assert.match(auto,/My schedule/);assert.match(auto,/Clock in \/ out/);assert.doesNotMatch(auto,/Admin Dashboard/);
+ assert.ok(personalized.indexOf('Frequently used')<personalized.indexOf('Department functions'));
  delete globalThis.localStorage;
  delete globalThis.__testOperationsAuth;
 });
