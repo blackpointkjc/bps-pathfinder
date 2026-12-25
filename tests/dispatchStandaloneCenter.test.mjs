@@ -10,7 +10,7 @@ test('dispatch is a first-class center with independent page, not a nested CAD t
  assert.ok(!layout.includes("DispatchCenter: ['cad','live','dispatch']"));
  assert.ok(!shell.includes('component: DispatchCenter'));
  assert.ok(shell.includes("requestedTool==='dispatch'&&dispatchAllowed"));
- assert.ok(nav.includes("if(page==='DispatchCenter'||page==='DispatcherShiftReports')"));
+ assert.ok(nav.includes("if(page==='DispatchCenter'||page==='DispatcherShiftReports'||page==='OfficerDispatchQueue')"));
 });
 test('center visibility follows explicit dispatch permission even for full-access or administrator accounts',()=>{
  const allowed=allowedCenters;

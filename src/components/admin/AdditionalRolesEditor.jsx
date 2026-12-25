@@ -9,7 +9,7 @@ const OPTIONS=[
  ['trainer','Training','Courses, student records and compliance'],
  ['ia','Internal Affairs / Professional Standards','Confidential investigations and personnel standards'],
  ['accounting','Accounting','Payroll, invoices and financial reports'],
- ['full_access','Full Access — Colonel Hiers only','Every Pathfinder workspace and tool']
+ ['full_access','Full Access — Colonel Hiers only','All standard workspaces; Dispatch still requires an explicit grant']
 ];
 export default function AdditionalRolesEditor({account,value,onChange,canEditRoles=true}){
  const roles=value.additional_roles||[];

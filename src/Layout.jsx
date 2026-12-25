@@ -1061,7 +1061,7 @@ export default function Layout({ children, currentPageName }) {
                 {propertyAlertSilenced ? 'SILENCING…' : 'SILENCE FOR ME'}
               </button>
               <button type="button" onClick={acknowledgePropertyAlert} className="rounded-lg border border-slate-600 bg-slate-800 px-5 py-3 text-sm font-black text-slate-100 hover:bg-slate-700">ACKNOWLEDGE</button>
-              <button type="button" onClick={openPropertyCadCall} className="rounded-lg border border-blue-400 bg-blue-600 px-5 py-3 text-center text-sm font-black text-white hover:bg-blue-500">OPEN CAD CALL</button>
+              {roleCallDestination(user,'Navigation')&&<button type="button" onClick={openPropertyCadCall} className="rounded-lg border border-blue-400 bg-blue-600 px-5 py-3 text-center text-sm font-black text-white hover:bg-blue-500">OPEN CALL</button>}
             </div>
           </div>
         </motion.div>
@@ -1278,10 +1278,12 @@ export default function Layout({ children, currentPageName }) {
       <Link to={createPageUrl(userHomePage)} aria-current={currentPageName === userHomePage ? 'page' : undefined} className="pf-phone-nav-item">
         <Home aria-hidden="true" /><span>Home</span>
       </Link>
-      {canAccessPage(user, 'OfficerDispatchQueue') ? (
+      {canAccessPage(user,'DispatchCenter') ? (
+        <Link to={createPageUrl('DispatchCenter')} aria-current={currentPageName==='DispatchCenter'?'page':undefined} className="pf-phone-nav-item"><Radio aria-hidden="true"/><span>Dispatch</span></Link>
+      ) : canAccessPage(user, 'OfficerDispatchQueue') && !canAccessPage(user,'CADCenter') ? (
         <Link to={createPageUrl('OfficerDispatchQueue')} aria-current={currentPageName === 'OfficerDispatchQueue' ? 'page' : undefined} className="pf-phone-nav-item"><Radio aria-hidden="true" /><span>Calls</span></Link>
       ) : canAccessPage(user, 'CADCenter') ? (
-        <Link to={createPageUrl('CADCenter')} aria-current={currentPageName === 'CommandDashboard' ? 'page' : undefined} className="pf-phone-nav-item"><Radio aria-hidden="true" /><span>CAD</span></Link>
+        <Link to={createPageUrl('CADCenter')} aria-current={['CADCenter','CommandDashboard'].includes(currentPageName) ? 'page' : undefined} className="pf-phone-nav-item"><Radio aria-hidden="true" /><span>CAD</span></Link>
       ) : (
         <Link to={createPageUrl(userHomePage)} className="pf-phone-nav-item"><Gauge aria-hidden="true" /><span>Overview</span></Link>
       )}

@@ -1,5 +1,5 @@
 import {cadDestination,roleCallDestination} from '@/lib/cadNavigation';
-import {canAccessPage} from '@/lib/workspaceAccess';
+import {canAccessPage,hasOperationalAccess,allowedCenters} from '@/lib/workspaceAccess';
 import {canAccessDispatchCenter} from '@/lib/dispatchPermissions';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -267,7 +267,9 @@ export default function GlobalMessageBanner({ user }) {
     };
   }, []);
 
+  const operational=hasOperationalAccess(user);
   useEffect(() => {
+    if(!operational)return;
     let active = true;
     const applySettings = record => {
       if (!record || !active) return;
@@ -284,7 +286,7 @@ export default function GlobalMessageBanner({ user }) {
       active = false;
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, []);
+  }, [operational]);
 
   useEffect(() => {
     if (!user?.id && !user?.email) return undefined;
@@ -744,15 +746,10 @@ export default function GlobalMessageBanner({ user }) {
       timers.current.set(key, timer);
     };
 
-    try {
+    if(operational)try {
       // CallStatusLog is the durable source of verified transition events. A raw
       // DispatchCall fetch/update is never enough to create speech.
-      const cadAuthorized = user.role === 'admin'
-        || user.role === 'dispatch'
-        || Boolean(user.dispatch_role)
-        || roles.has('full_access')
-        || roles.has('supervisor')
-        || roles.has('cad_access');
+      const cadAuthorized = allowedCenters(user).some(center=>['admin','dispatch','cad','supervisor'].includes(center));
 
       const showCadAnnouncementEvent = async incoming => {
         // All initial delivery paths share one identity, even duplicate property rows.
@@ -981,6 +978,7 @@ export default function GlobalMessageBanner({ user }) {
     }
 
     for (const source of SOURCES) {
+      if(!canAccessPage(user,source.page))continue;
       if (source.supervisorOnly && !hasSupervisorAccess(user)) continue;
       try {
         const unsubscribe = base44.entities[source.entity].subscribe(event => {
@@ -1120,7 +1118,7 @@ export default function GlobalMessageBanner({ user }) {
       timers.current.forEach(timer => window.clearTimeout(timer));
       timers.current.clear();
     };
-  }, [user?.id, user?.email, user?.role, user?.rank, user?.is_supervisor, JSON.stringify(user?.additional_roles || [])]);
+  }, [user?.id, user?.email, user?.role, user?.rank, user?.is_supervisor, user?.dispatch_role, operational, JSON.stringify(user?.additional_roles || [])]);
 
   const dismiss = async id => {
     const banner = banners.find(entry => entry.id === id);

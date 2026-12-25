@@ -12,6 +12,8 @@ import CadRecommendationList from '@/components/dispatch/cad/CadRecommendationLi
 import CadCloneIncidentDialog from '@/components/dispatch/cad/CadCloneIncidentDialog';
 import RecordsSearchDialog from '@/components/RecordsSearchDialog';
 import {cadDestination} from '@/lib/cadNavigation';
+import {useAuth} from '@/lib/AuthContext';
+import {canAccessPage} from '@/lib/workspaceAccess';
 import {useNavigate} from 'react-router-dom';
 import {ArrowRight,RefreshCw,X,MapPin,Users,Copy,FilePlus2,FileSearch} from 'lucide-react';
 
@@ -23,6 +25,7 @@ export default function CommandIncidentDetails({call,units,priority,reference,in
  const [cloneOpen,setCloneOpen]=useState(false);
  const [recordsOpen,setRecordsOpen]=useState(false);
  const navigate=useNavigate();
+ const {user}=useAuth();
  const id=String(call.id);
  const query=useQuery({
   queryKey:['commandIncidentDetails',id],
@@ -69,10 +72,10 @@ export default function CommandIncidentDetails({call,units,priority,reference,in
   {(canManage||onDispatch||onMap||canChangePriority||canClear)&&<footer className="tac-detail-actions">{unified&&canManage&&<button type="button" className="tac-primary" onClick={()=>setTab('assign')}>Assign / manage units <ArrowRight size={15}/></button>}{onDispatch&&<button type="button" onClick={()=>onDispatch(call)}>Full dispatch tools <ArrowRight size={15}/></button>}<div>{onMap&&<button type="button" onClick={()=>onMap(call)}>Full map</button>}{canChangePriority&&<IncidentPrioritySelect call={call} priority={priority.label.startsWith('P1')?'critical':priority.label.startsWith('P2')?'high':priority.label.startsWith('P3')?'medium':'low'} onSave={onPriority} disabled={!!working}/>} {canClear&&<button type="button" className="tac-danger" disabled={!!working} onClick={e=>{if(window.confirm('Clear this CAD incident? Confirm the response is complete.'))onClear(call,e);}}>{working?'Saving…':'Clear call'}</button>}</div></footer>}
   <div className="cad-detail-secondary">
    {canManage&&<button type="button" onClick={()=>setCloneOpen(true)}><Copy size={14}/> Clone incident</button>}
-   <button type="button" onClick={()=>setRecordsOpen(true)}><FileSearch size={14}/> Search records</button>
-   <button type="button" onClick={()=>navigate(cadDestination('IncidentReports',new URLSearchParams({call_id:call.id,call_number:reference})))}><FilePlus2 size={14}/> New report</button>
+   {canAccessPage(user,'RecordsAssistant')&&<button type="button" onClick={()=>setRecordsOpen(true)}><FileSearch size={14}/> Search records</button>}
+   {canAccessPage(user,'IncidentReports')&&<button type="button" onClick={()=>navigate(cadDestination('IncidentReports',new URLSearchParams({call_id:call.id,call_number:reference})))}><FilePlus2 size={14}/> New report</button>}
   </div>
   {canManage&&<CadCloneIncidentDialog open={cloneOpen} onOpenChange={setCloneOpen} call={call} onCloned={created=>{refresh();if(created?.id)onCloned?.(created);}}/>}
-  <RecordsSearchDialog open={recordsOpen} onOpenChange={setRecordsOpen}/>
+  {canAccessPage(user,'RecordsAssistant')&&<RecordsSearchDialog open={recordsOpen} onOpenChange={setRecordsOpen}/>}
  </section>
 }
