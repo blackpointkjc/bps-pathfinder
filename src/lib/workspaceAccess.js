@@ -71,3 +71,17 @@ export function canAccessPage(user,pageName){
  if(employeeShared.has(pageName))return true;
  return centers.some(center=>routes[center]?.has(pageName));
 }
+
+// A single heading describes the highest authorized workspace, not a new
+// role grant. Keep access decisions in allowedCenters/canAccessPage.
+const WORKSPACE_TITLES=[
+ ['admin','Admin'],['supervisor','Supervisor'],['officer','Officer'],
+ ['dispatch','Dispatch'],['cad','CAD'],['hr','Human Resources'],
+ ['training','Training'],['accounting','Accounting'],['standards','Professional Standards'],
+ ['support','Support Staff'],['client','Client'],['student','Student'],['visitor','Visitor'],
+];
+export function workspaceTitle(user){
+ const centers=allowedCenters(user);
+ const highest=WORKSPACE_TITLES.find(([id])=>centers.includes(id));
+ return highest?highest[1]+' workspace':'Workspace';
+}

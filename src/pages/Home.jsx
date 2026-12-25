@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, LayoutGrid, LogOut
 import { useAuth } from '@/lib/AuthContext';
 import { operationsModules, searchOperations } from '@/lib/operationsWorkspace';
 import { favoriteAccountKey, favoriteTools, readFavoritePages, toggleFavoritePage, writeFavoritePages } from '@/lib/workspaceFavorites';
-import { canAccessPage } from '@/lib/workspaceAccess';
+import { canAccessPage, workspaceTitle } from '@/lib/workspaceAccess';
 import { createPageUrl } from '@/utils';
 import '@/components/workspace/operations-workspace.css';
 
@@ -75,10 +75,10 @@ export default function Home(){
  const choose=id=>{setSearch('');navigate({pathname:createPageUrl('Home'),search:id==='overview'?'':'?module='+id});};
  const cad=canAccessPage(user,'CADCenter');const dispatch=canAccessPage(user,'DispatchCenter');
  const renderTile=tool=><ToolTile key={tool.page} tool={tool} selected={starred.has(tool.page)} onToggle={pin}/>;
- return <div className="ops-workspace" aria-label="Pathfinder department workspace">
+ return <div className="ops-workspace" aria-label={workspaceTitle(user)}>
   <div className="ops-workspace-inner">
    <header className="ops-welcome">
-    <div className="ops-welcome-heading"><span className="ops-brand-mark"><Shield size={26}/></span><div><h1>Department workspace</h1><p>Pathfinder · Black Point Security</p></div></div>
+    <div className="ops-welcome-heading"><span className="ops-brand-mark"><Shield size={26}/></span><div><h1>{workspaceTitle(user)}</h1><p>Pathfinder · Black Point Security</p></div></div>
     <div className="ops-account"><div>{user?.profile_photo_url?<img src={user.profile_photo_url} alt=""/>:<span className="ops-avatar">{(user?.first_name?.[0]||user?.full_name?.[0]||'P').toUpperCase()}</span>}</div><div><strong>{nameOf(user)}</strong><small>{user?.unit_number?'Unit '+user.unit_number:user?.email}</small></div><button type="button" onClick={()=>logout(true)} title="Sign out" aria-label="Sign out"><LogOut size={18}/></button></div>
    </header>
    <div className="ops-searchbar"><label><Search size={21}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search tasks, forms, records and tools" aria-label="Search all authorized department tools"/>{search&&<button onClick={()=>setSearch('')} type="button" aria-label="Clear search"><X size={18}/></button>}</label><button type="button" className="ops-all-button" onClick={()=>choose(category==='all'?'overview':'all')}><LayoutGrid size={17}/>{category==='all'?'Overview':'All tools'}</button></div>
