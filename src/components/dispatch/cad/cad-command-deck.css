@@ -35,7 +35,7 @@
 .pf-deck-deck[data-panel=incident] .pf-deck-units{display:none}
 .pf-deck-map-content .tac-map-panel{flex:1 1 0!important;border:0!important;border-radius:0}
 .pf-deck-map-content .tac-map-legend{flex:none!important;font-size:10px!important;gap:4px 8px;padding:5px 7px}
-.pf-deck-map-content .tac-map-camera-tools button{min-height:30px!important;height:30px!important;width:34px!important;min-width:34px!important;padding:3px!important}
+.pf-deck-map-content .tac-map-camera-tools button{min-height:30px!important;height:30px!important;min-width:34px!important;padding:3px 7px!important}
 .pf-deck-map-content .tac-panel-bar{flex:none!important;padding:5px 8px!important;min-height:32px!important}
 .pf-deck-detail-body{padding:12px}.pf-deck-detail-main{flex-wrap:wrap}.pf-deck-detail-main h3{font-size:15px}.pf-deck-detail dt{font-size:11px}.pf-deck-detail dd,.pf-deck-narrative{font-size:13px}.pf-deck-detail-actions button{white-space:normal}
 .pf-deck-unit-summary{flex:none}

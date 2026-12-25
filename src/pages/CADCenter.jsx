@@ -76,6 +76,8 @@ function CadShell({ embedded = false }) {
   const [windows,setWindows]=useState([]);
   const orderRef=useRef(0);
   const requestRef=useRef(0);
+  const dispatchDraft=useRef(false);
+  const reportDispatchDraft=useCallback(value=>{dispatchDraft.current=value},[]);
   const openWindow=useCallback((id,request)=>{
     const order=++orderRef.current;
     const nextRequest=request?{...request,id:++requestRef.current}:undefined;
@@ -84,7 +86,10 @@ function CadShell({ embedded = false }) {
       return current?updateCadWindows(previous,id,{minimized:false,order,...(nextRequest?{request:nextRequest}:{})}):[...previous,{id,order,minimized:false,maximized:false,request:nextRequest}];
     });
   },[]);
-  const closeWindow=useCallback(id=>setWindows(previous=>previous.filter(entry=>entry.id!==id)),[]);
+  const closeWindow=useCallback(id=>{
+    if(id==='dispatch'&&dispatchDraft.current&&!window.confirm('Close dispatch and discard the unsaved incident draft?'))return;
+    setWindows(previous=>previous.filter(entry=>entry.id!==id));
+  },[]);
   const minimizeWindow=useCallback(id=>setWindows(previous=>updateCadWindows(previous,id,{minimized:true})),[]);
   const maximizeWindow=useCallback(id=>setWindows(previous=>previous.map(entry=>entry.id===id?{...entry,maximized:!entry.maximized}:entry)),[]);
   const permittedWindows=windows.filter(entry=>entry.id!=='dispatch'||dispatchAllowed);
@@ -98,7 +103,7 @@ function CadShell({ embedded = false }) {
       return updateCadWindows(previous,id,{minimized:false,order});
     });
   },[]);
-  useEffect(()=>{if(!dispatchAllowed)closeWindow('dispatch')},[dispatchAllowed,closeWindow]);
+  useEffect(()=>{if(!dispatchAllowed){dispatchDraft.current=false;setWindows(previous=>previous.filter(entry=>entry.id!=='dispatch'))}},[dispatchAllowed]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [headerTarget, setHeaderTarget] = useState(null);
   const [pageToolsOpen, setPageToolsOpen] = useState(false);
@@ -141,7 +146,7 @@ function CadShell({ embedded = false }) {
 
   const select = (nextSection, tool, extra = {}) => {
     if(tool==='dispatch')return;
-    if(tool==='map'&&!Object.keys(extra).length){openWindow('map');return;}
+    if(tool==='map'&&!Object.keys(extra).length){openMapWindow();return;}
     if(['history','response'].includes(tool)&&!adminAllowed)return;
     const next = new URLSearchParams(location.search);
     next.set(embedded ? 'cad_section' : 'section', nextSection);
@@ -178,12 +183,13 @@ function CadShell({ embedded = false }) {
 
   // Both live workstations open within the application; legacy URL deep links
   // still resolve to their full pages when opened directly.
-  const openMapWindow = () => openWindow('map');
+  const openMapWindow = () => {if(active.id==='map')select('live','overview');openWindow('map');};
 
   // CommandCentral keyboard model: Ctrl/Cmd + K opens quick find from any
   // screen, Alt + 1-6 jumps between live workstations and Alt + R refreshes.
   useEffect(() => {
     const onKeyDown = event => {
+      if(event.target?.closest?.('[data-cad-window]'))return;
       const key = String(event.key || '');
       if ((event.metaKey || event.ctrlKey) && key.toLowerCase() === 'k') {
         event.preventDefault();
@@ -364,7 +370,7 @@ function CadShell({ embedded = false }) {
     <CadFloatingWindows windows={permittedWindows} active={activeWindow} onRaise={raiseWindow} onClose={closeWindow} onMinimize={minimizeWindow} onMaximize={maximizeWindow}
       renderWindow={(entry,isActive)=><CadHeaderTarget.Provider value={null}>
         <Suspense fallback={<CadToolLoading label={entry.id==='map'?'Navigation':'Dispatch'}/>}>
-          {entry.id==='map'?<Navigation embedded onWindowBack={()=>closeWindow('map')} onWindowMaximize={()=>maximizeWindow('map')} windowMaximized={entry.maximized}/>:dispatchAllowed?<DispatchWindow embedded windowRequest={entry.request} activeWindow={isActive} inAppWindow/>:null}
+          {entry.id==='map'?<Navigation embedded onWindowBack={()=>closeWindow('map')} onWindowMaximize={()=>maximizeWindow('map')} windowMaximized={entry.maximized}/>:dispatchAllowed?<DispatchWindow embedded windowRequest={entry.request} activeWindow={isActive} onDraftState={reportDispatchDraft} inAppWindow/>:null}
         </Suspense>
       </CadHeaderTarget.Provider>}/>
     {paletteOpen&&<Suspense fallback={<CadToolLoading label="Quick find"/>}><CadCommandPalette

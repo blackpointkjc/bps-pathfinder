@@ -56,14 +56,14 @@ import { applyDispatchCallEvent, subscribeDispatchCallChanges } from '@/lib/disp
 
 function readCachedDispatchCalls() { return readLastGoodCalls(); }
 
-export default function DispatchCenter({embedded=false,windowRequest,activeWindow=true,inAppWindow=false}) {
+export default function DispatchCenter({embedded=false,windowRequest,activeWindow=true,inAppWindow=false,onDraftState}) {
  const {user,isLoadingAuth}=useAuth();
  if(isLoadingAuth)return <div role="status" className="p-6 text-slate-200">Checking dispatch authorization…</div>;
  if(!canAccessDispatchCenter(user))return <section className="p-6 text-slate-200" role="alert"><h1 className="text-xl font-bold">Dispatch access required</h1><p>This workstation is restricted to personnel assigned the dispatch role.</p></section>;
- return <DispatchWorkspace embedded={embedded} windowRequest={windowRequest} activeWindow={activeWindow} inAppWindow={inAppWindow}/>;
+ return <DispatchWorkspace embedded={embedded} windowRequest={windowRequest} activeWindow={activeWindow} inAppWindow={inAppWindow} onDraftState={onDraftState}/>;
 }
 
-function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inAppWindow=false}) {
+function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inAppWindow=false,onDraftState}) {
     const {user:displayUser}=useAuth();
     const [standaloneScale,setStandaloneScale]=useState(()=>readCadDisplaySettings(displayUser?.id).scale);
     const fitScale=useCadFitScale(standaloneScale,displayUser?.id);
@@ -89,6 +89,7 @@ function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inApp
     const [selectedCall, setSelectedCall] = useState(null);
     const [loading, setLoading] = useState(activeCalls.length === 0);
     const [showCreateDialog, setShowCreateDialog] = useState(false);
+    useEffect(()=>{onDraftState?.(showCreateDialog);return()=>onDraftState?.(false)},[showCreateDialog,onDraftState]);
     const [intakeSource,setIntakeSource]=useState('dispatch');
     const [cloneOpen,setCloneOpen]=useState(false);
     const [showPriorCalls, setShowPriorCalls] = useState(false);
@@ -145,7 +146,7 @@ function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inApp
 
     useEffect(() => {
         const handleKeyboardShortcuts = (event) => {
-            if(inAppWindow&&!activeWindow)return;
+            if(inAppWindow&&(!activeWindow||!event.target?.closest?.('[data-cad-window=dispatch]')))return;
             const tag = event.target?.tagName?.toLowerCase();
             const isTyping = ['input', 'textarea', 'select'].includes(tag) || event.target?.isContentEditable;
             if (isTyping) return;
@@ -511,7 +512,8 @@ function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inApp
         const match=activeCalls.find(row=>String(row.id)===String(id));
         if(!match)return;
         initialDeepLinkConsumed.current=requestKey;
-        if(showCreateDialog){setShowCreateDialog(false);}
+        if(showCreateDialog){if(!window.confirm('Discard unsaved draft and open this incident?'))return;setShowCreateDialog(false);}
+        setShowPriorCalls(false);setShowDispatchLog(false);
         handleSelectCall(match);
     },[activeCalls,location.search,inAppWindow,windowRequest]);
 
@@ -1054,8 +1056,8 @@ function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inApp
             )}
 
             {showMap && (
-                <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm md:p-6" onClick={() => setShowMap(false)}>
-                    <div role="dialog" aria-modal="true" aria-label="Live tactical map" className="flex h-[calc(100dvh-24px)] w-[calc(100vw-16px)] max-w-[1400px] flex-col overflow-hidden rounded-2xl border border-blue-800/60 bg-[#07101c] shadow-2xl md:h-[82dvh] md:w-[88vw]" onClick={e => e.stopPropagation()}>
+                <div className={(inAppWindow?'absolute':'fixed')+' pf-dispatch-map-overlay inset-0 z-[120] flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm md:p-6'} onClick={() => setShowMap(false)}>
+                    <div role="dialog" aria-modal="true" aria-label="Live tactical map" className={(inAppWindow?'h-full w-full':'h-[calc(100dvh-24px)] w-[calc(100vw-16px)] max-w-[1400px] md:h-[82dvh] md:w-[88vw]')+' flex flex-col overflow-hidden rounded-2xl border border-blue-800/60 bg-[#07101c] shadow-2xl'} onClick={e => e.stopPropagation()}>
                         <div className="flex items-center gap-3 border-b border-[#1e2d4a] bg-[#0d1220] px-4 py-3">
                             <span className="h-2 w-2 rounded-full bg-emerald-400" />
                             <span className="text-xs font-black tracking-widest text-emerald-300">TomTom dispatch tactical map</span>
