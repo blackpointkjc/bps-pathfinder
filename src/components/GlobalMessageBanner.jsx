@@ -746,7 +746,8 @@ export default function GlobalMessageBanner({ user }) {
       timers.current.set(key, timer);
     };
 
-    if(operational)try {
+    try {
+      if(operational){
       // CallStatusLog is the durable source of verified transition events. A raw
       // DispatchCall fetch/update is never enough to create speech.
       const cadAuthorized = allowedCenters(user).some(center=>['admin','dispatch','cad','supervisor'].includes(center));
@@ -973,6 +974,7 @@ export default function GlobalMessageBanner({ user }) {
           announcedBoloSpeech.current.add(`bolo:${record.id}:${version}`);
         });
       }).catch(() => null);
+      }
     } catch (error) {
       console.warn('Unable to subscribe to BOLO alerts:', error?.message);
     }

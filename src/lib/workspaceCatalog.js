@@ -321,7 +321,7 @@ export function workspaceSections(user){
   const config=CENTER_CONFIG[key];
   const home=DESKTOP_CENTER_PAGE[key]||config.groups[0]?.items[0]?.[1];
   const links=[];
-  if(home&&canAccessPage(user,home)){links.push([key==='dispatch'?'Dispatch Queue':key==='standards'?'Professional Standards':key==='student'?'My Training':key==='visitor'?'Visitor Services':'Overview',home,config.icon]);seen.add(home);}
+  if(home&&canAccessPage(user,home)&&!seen.has(home)){links.push([key==='dispatch'?'Dispatch Queue':key==='standards'?'Professional Standards':key==='student'?'My Training':key==='visitor'?'Visitor Services':'Overview',home,config.icon]);seen.add(home);}
   for(const group of config.groups)for(const item of group.items){
    if(!canAccessPage(user,item[1])||seen.has(item[1])||SHARED.some(x=>x[1]===item[1]))continue;
    seen.add(item[1]);links.push(item);
