@@ -78,9 +78,9 @@ export function publishedOfficerShifts(rows = [], statuses = [], aliases = []) {
   return active.filter(row => {
     if (held(row)) return false;
     if (direct(row)) return true;
-    const parent = byId.get(String(row.linked_shift_id || ''));
-    return !!parent && direct(parent) && canLinkShifts(parent, row) &&
+    const parents = [byId.get(String(row.linked_shift_id || '')), ...active.filter(other=>String(other.linked_shift_id || '')===String(row.id))];
+    return parents.some(parent => !!parent && direct(parent) && canLinkShifts(parent, row) &&
       isOvernightShift(parent) && shiftEndDate(parent) === row.shift_date &&
-      parent.end_time === row.start_time;
+      parent.end_time === row.start_time);
   });
 }

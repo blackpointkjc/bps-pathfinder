@@ -261,11 +261,18 @@ Deno.serve(async (req) => {
         }
         // Every actual profile change gets an attributable event. Retain safe
         // old/new values for operational fields, but redact sensitive fields.
-        const auditFields = Object.keys(updatePayload).filter(field => JSON.stringify(target[field]??null)!==JSON.stringify(updatePayload[field]??null));
+        const comparable=(v:any)=>v===''||v==null?null:v;
+        const equalField=(field:string,a:any,b:any)=>{
+          if(['hourly_rate','overtime_rate_override','holiday_rate_override'].includes(field)&&a!=null&&b!=null&&a!==''&&b!=='')return Number(a)===Number(b);
+          if(field==='additional_roles'&&Array.isArray(a)&&Array.isArray(b))return JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
+          return JSON.stringify(comparable(a))===JSON.stringify(comparable(b));
+        };
+        const auditFields = Object.keys(updatePayload).filter(field => !equalField(field,target[field],updatePayload[field]));
+        const writePayload=Object.fromEntries(auditFields.map(field=>[field,updatePayload[field]]));
         // Changing the system role should not require unrelated personnel,
         // platoon or identity synchronization to succeed. Return a specific
         // error when the platform itself rejects the role write.
-        try { await base44.asServiceRole.entities.User.update(userId, updatePayload); }
+        try { if(auditFields.length)await base44.asServiceRole.entities.User.update(userId, writePayload); }
         catch (error) {
           const detail=String(error?.response?.data?.error||error?.response?.data?.message||error?.message||'User service unavailable');
           const status=Number(error?.response?.status||error?.status||0);
@@ -290,10 +297,14 @@ Deno.serve(async (req) => {
         if(auditFailures)console.error(`${auditFailures} personnel audit events require reconciliation for account ${userId}`);
         // Confirm edits to identity/contact/onboarding fields reached persistent User.
         // A successful SDK call alone is not proof that every field was retained.
-        const verifiedUser = await base44.asServiceRole.entities.User.get(userId);
-        const verifiedFields = ['role','ps_role','additional_roles','dispatch_role','termination_date','employment_status','account_status','profile_photo_url','profile_photo_original_url','platoon','oversight_platoon','supervisor_id','supervisor_email','supervisor_name','next_level_supervisor_id','next_level_supervisor_email','next_level_supervisor_name','first_name','last_name','date_of_birth','address','city','state','zip','mobile_phone','badge_number','hire_date','division','subdivision','substation','dcjs_number','dcjs_expiration','firearm_expiration','drivers_license_number','drivers_license_state','drivers_license_expiration','emergency_contact_name','emergency_contact_relationship','emergency_contact_phone'];
-        const comparable=(v:any)=>v===''||v==null?null:v;
-        const missingWrites = verifiedFields.filter(field => updatePayload[field] !== undefined && JSON.stringify(comparable(verifiedUser?.[field])) !== JSON.stringify(comparable(updatePayload[field])));
+        let verifiedUser = await base44.asServiceRole.entities.User.get(userId);
+        let missingWrites = auditFields.filter(field => !equalField(field,verifiedUser?.[field],writePayload[field]));
+        // The user service may briefly return the previous record after writes.
+        for(let attempt=0;missingWrites.length&&attempt<2;attempt++){
+          await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
+          verifiedUser=await base44.asServiceRole.entities.User.get(userId);
+          missingWrites=auditFields.filter(field=>!equalField(field,verifiedUser?.[field],writePayload[field]));
+        }
         if (missingWrites.length) return Response.json({ error: 'Account data was not confirmed saved: ' + missingWrites.join(', '), unsaved_fields: missingWrites }, { status: 503 });
         const warnings:string[]=[];
         try { await notifyPlatoonChange(base44.asServiceRole.entities, target, verifiedUser); }
@@ -305,7 +316,7 @@ Deno.serve(async (req) => {
           try { warnings.push(...await synchronizeOfficerIdentity(base44.asServiceRole.entities, { ...target, ...verifiedUser, id:userId }, target)); }
           catch(error) { warnings.push('Identity synchronization needs retry.'); }
         }
-        if ((isSystemManager||roles.has('hr')) && [...reportingChanges,'employment_status','termination_date','additional_roles'].some(field=>updates[field]!==undefined)){
+        if ((isSystemManager||roles.has('hr')) && [...reportingChanges,'employment_status','termination_date','additional_roles'].some(field=>auditFields.includes(field))){
           try{await syncPersonnelReporting(base44.asServiceRole.entities,target,verifiedUser);}
           catch(error){warnings.push('Reporting synchronization needs review: '+String(error?.message||error));}
         }

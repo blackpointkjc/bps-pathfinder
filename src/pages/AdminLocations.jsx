@@ -1,5 +1,5 @@
 import { canBeAssignedSupervisor, compareSupervisorRank } from '@/lib/supervisorAssignmentPolicy';
-import { normalizeRank, rankLevel } from '@/utils/rankPolicy';
+import { normalizeRank } from '@/utils/rankPolicy';
 import { confirmInApp } from '@/lib/inAppDialog';
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";

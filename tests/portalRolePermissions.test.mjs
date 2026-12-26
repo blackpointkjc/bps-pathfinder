@@ -19,7 +19,7 @@ let actor={id:'admin',role:'admin',additional_roles:[]},handler;
 const rows=[{id:'staff',role:'user',rank:'Support Staff',additional_roles:['support'],ps_role:'none'},{id:hiers,role:'admin',rank:'Colonel',additional_roles:['full_access']}];
 const db=new Proxy({}, {get(_,name){return {
  list:async()=>name==='User'?rows:[],get:async id=>structuredClone(rows.find(v=>v.id===id)),filter:async(q)=>name==='PortalAuthSession'?[{id:'mock-session',user_id:actor.id,token_hash:q.token_hash,started_at:new Date().toISOString(),last_activity_at:new Date().toISOString(),revoked:false}]:[],
- update:async(id,patch)=>{Object.assign(rows.find(v=>v.id===id),patch);return rows.find(v=>v.id===id);},
+ update:async(id,patch)=>{if(id==='6a72bbee2842d6338cbae513'&&'role' in patch)throw Object.assign(new Error('You cannot update the role of the owner of the app'),{status:400});Object.assign(rows.find(v=>v.id===id),patch);return rows.find(v=>v.id===id);},
  create:async v=>({...v,id:'audit'})
 };}});
 const sdk={auth:{me:async()=>actor},asServiceRole:{entities:db}};
@@ -32,6 +32,11 @@ let r=await update('staff',{additional_roles:['support','ia'],ps_role:'reviewer'
 r=await update('staff',{additional_roles:['support']});assert.equal(r.success,true);assert.equal(rows[0].ps_role,'none');assert.equal(hasIAAccess(rows[0]),false);
 r=await update('staff',{additional_roles:['support','full_access']});assert.equal(r.status,403);assert.match(r.error,/Colonel Hiers/);assert.equal(rows[0].additional_roles.includes('full_access'),false);
 r=await update(hiers,{additional_roles:['full_access']});assert.equal(r.success,true);
+const ownerId='6a72bbee2842d6338cbae513';
+rows.push({id:ownerId,role:'admin',rank:'Officer',first_name:'William',last_name:'Jones',city:'',additional_roles:['officer']});
+r=await update(ownerId,{role:'admin',city:'Richmond'});assert.equal(r.success,true,JSON.stringify(r));assert.equal(rows.at(-1).city,'Richmond');assert.equal(rows.at(-1).role,'admin');
+r=await update(ownerId,{role:'user',city:'Another city'});assert.equal(r.status,400);assert.equal(r.code,'OWNER_ROLE_PROTECTED');assert.equal(rows.at(-1).city,'Richmond');
+
 actor={id:'imposter',role:'user',additional_roles:['full_access']};r=await update('staff',{additional_roles:['support','ia']});assert.equal(r.status,403);
 actor={id:'hr',role:'user',additional_roles:['hr']};r=await update('staff',{additional_roles:['support','ia']});assert.equal(r.status,403);
 actor={id:'admin',role:'admin',additional_roles:[]};r=await update('staff',{additional_roles:['student','ia']});assert.equal(r.status,403);
