@@ -51,9 +51,13 @@ Deno.serve(async (req) => {
         // Directory-wide comparisons are needed only when rank, unit, officer,
         // or reporting assignments change. Routine edits must not consume a
         // 1,000-user entity_list request.
-        const needsRoster = ['rank','unit_number','badge_number','additional_roles','platoon','division','subdivision','substation','supervisor_id','is_supervisor'].some(field => updates[field] !== undefined);
-        const targetUsers = needsRoster ? await base44.asServiceRole.entities.User.list(undefined,1000) : (target?[target]:[]);
         if (!target) return Response.json({ error: 'User not found' }, { status: 404 });
+        // Base44 rejects even an unchanged 'role' key on its app owner's record.
+        // Do not submit unchanged account fields, and never bypass owner protection.
+        if (updates.role !== undefined && updates.role === target.role) delete updates.role;
+        if (String(userId)==='6a72bbee2842d6338cbae513' && updates.role !== undefined) return Response.json({error:'Base44 protects the app owner’s administrator account type. Save other profile fields without changing the account type.',code:'OWNER_ROLE_PROTECTED'},{status:400});
+        const needsRoster = ['rank','unit_number','badge_number','additional_roles','platoon','division','subdivision','substation','supervisor_id','is_supervisor'].some(field => updates[field] !== undefined);
+        const targetUsers = needsRoster ? await base44.asServiceRole.entities.User.list(undefined,1000) : [target];
         const permissionFields = ['role','additional_roles','ps_role','portal_approved','dispatch_role'];
         const changedPermissions = permissionFields.filter(field => updates[field] !== undefined && (field === 'dispatch_role' ? (updates[field]===true)!==(target[field]===true) : field === 'additional_roles' ? JSON.stringify([...(updates[field] || [])].map(String).sort()) !== JSON.stringify([...(target[field] || [])].map(String).sort()) : JSON.stringify(updates[field] ?? null) !== JSON.stringify(target[field] ?? null)));
         if (changedPermissions.length && user.id !== '6ae7d733d4b1a647cd3e6f38') return Response.json({error:'Account role changes are restricted to Colonel Hiers.'},{status:403});
@@ -266,7 +270,7 @@ Deno.serve(async (req) => {
           const detail=String(error?.response?.data?.error||error?.response?.data?.message||error?.message||'User service unavailable');
           const status=Number(error?.response?.status||error?.status||0);
           console.error('User profile write rejected', {userId,fields:Object.keys(updatePayload),status,detail});
-          return Response.json({error: updatePayload.role!==undefined?'Unable to change account type. '+detail:'Unable to save account changes. '+detail,code:'USER_WRITE_FAILED'}, {status:status===429?429:status===403?403:503});
+          return Response.json({error: updatePayload.role!==undefined?'Unable to change account type. '+detail:'Unable to save account changes. '+detail,code:'USER_WRITE_FAILED'}, {status:[400,401,403,404,409,422,429].includes(status)?status:503});
         }
         const privateField = (field:string) => /ssn|social|bank|tax|routing|account_number|password|token|credential|secret|date_of_birth|drivers_license_number|address|mobile_phone|emergency_contact|photo|cert_file|signature|file_url|document_url/i.test(field);
         const safeAuditValue = (field:string,value:any) => privateField(field) ? (value?'[confidential value recorded in employee file]':'[no value]') : JSON.stringify(value??null).slice(0,700);
@@ -288,14 +292,19 @@ Deno.serve(async (req) => {
         // A successful SDK call alone is not proof that every field was retained.
         const verifiedUser = await base44.asServiceRole.entities.User.get(userId);
         const verifiedFields = ['role','ps_role','additional_roles','dispatch_role','termination_date','employment_status','account_status','profile_photo_url','profile_photo_original_url','platoon','oversight_platoon','supervisor_id','supervisor_email','supervisor_name','next_level_supervisor_id','next_level_supervisor_email','next_level_supervisor_name','first_name','last_name','date_of_birth','address','city','state','zip','mobile_phone','badge_number','hire_date','division','subdivision','substation','dcjs_number','dcjs_expiration','firearm_expiration','drivers_license_number','drivers_license_state','drivers_license_expiration','emergency_contact_name','emergency_contact_relationship','emergency_contact_phone'];
-        const missingWrites = verifiedFields.filter(field => updatePayload[field] !== undefined && JSON.stringify(verifiedUser?.[field] ?? null) !== JSON.stringify(updatePayload[field] ?? null));
+        const comparable=(v:any)=>v===''||v==null?null:v;
+        const missingWrites = verifiedFields.filter(field => updatePayload[field] !== undefined && JSON.stringify(comparable(verifiedUser?.[field])) !== JSON.stringify(comparable(updatePayload[field])));
         if (missingWrites.length) return Response.json({ error: 'Account data was not confirmed saved: ' + missingWrites.join(', '), unsaved_fields: missingWrites }, { status: 503 });
+        const warnings:string[]=[];
         try { await notifyPlatoonChange(base44.asServiceRole.entities, target, verifiedUser); }
-        catch (error) { return Response.json({error:'Assignment saved, but reassignment notification failed. Contact command to confirm delivery.',assignment_saved:true},{status:503}); }
+        catch (error) { warnings.push('Assignment saved, but reassignment notification needs retry.'); }
         // Role-only changes do not alter an officer's identity or command
         // hierarchy, so skip expensive officer/dispatch sync reads entirely.
-        const identityChanged = ['rank','unit_number','badge_number','email','first_name','last_name','profile_photo_url','additional_roles'].some(field=>updatePayload[field]!==undefined);
-        const warnings = identityChanged ? await synchronizeOfficerIdentity(base44.asServiceRole.entities, { ...target, ...updatePayload, id:userId }, target) : [];
+        const identityChanged = ['rank','unit_number','badge_number','email','first_name','last_name','profile_photo_url','additional_roles'].some(field=>auditFields.includes(field));
+        if(identityChanged) {
+          try { warnings.push(...await synchronizeOfficerIdentity(base44.asServiceRole.entities, { ...target, ...verifiedUser, id:userId }, target)); }
+          catch(error) { warnings.push('Identity synchronization needs retry.'); }
+        }
         if ((isSystemManager||roles.has('hr')) && [...reportingChanges,'employment_status','termination_date','additional_roles'].some(field=>updates[field]!==undefined)){
           try{await syncPersonnelReporting(base44.asServiceRole.entities,target,verifiedUser);}
           catch(error){warnings.push('Reporting synchronization needs review: '+String(error?.message||error));}
@@ -327,7 +336,11 @@ Deno.serve(async (req) => {
           }
         }
 
-        const coverage = oooFields.some(field => updates[field] !== undefined) ? await reconcileAbsences(base44.asServiceRole.entities) : null;
+        let coverage=null;
+        if(oooFields.some(field=>updates[field]!==undefined)) {
+          try { coverage=await reconcileAbsences(base44.asServiceRole.entities); }
+          catch(error) { warnings.push('Out-of-office coverage synchronization needs retry.'); }
+        }
         console.log('✅ User updated successfully');
         
         return Response.json({

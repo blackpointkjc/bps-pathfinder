@@ -221,7 +221,7 @@ export default function AdminUsers({ embedded = false }) {
       try {
         const response = await base44.functions.invoke('updateUser', { userId: id, updates: userData });
         const payload = response?.data || response || {};
-        if (payload.error) throw new Error(payload.error);
+        if (payload.error || !payload.success) throw new Error(payload.error || 'Account update could not be confirmed.');
         return payload;
       } catch (error) {
         const problem = error?.response?.data || {};
@@ -876,7 +876,7 @@ export default function AdminUsers({ embedded = false }) {
                 <section className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-slate-900">
                   <h3 className="font-bold">Account access & employment status</h3>
                   {!canManagePrivileged&&<p className="mt-2 text-xs text-amber-800">Only Colonel Hiers can change system and IA account roles. Existing roles are read-only.</p>}
-                  {canManagePrivileged&&<label className="mt-2 block text-xs font-semibold">Account type <select value={editFormData.role==='admin'?'admin':'user'} onChange={event=>setEditFormData(previous=>({...previous,role:event.target.value}))} className="mt-1 block h-10 w-full rounded border border-slate-300 bg-white px-2"><option value="user">User — Standard Access</option><option value="admin">Admin — System Administrator</option></select></label>}
+                  {canManagePrivileged&&<label className="mt-2 block text-xs font-semibold">Account type <select disabled={editingUser==='6a72bbee2842d6338cbae513'} value={editFormData.role==='admin'?'admin':'user'} onChange={event=>setEditFormData(previous=>({...previous,role:event.target.value}))} className="mt-1 block h-10 w-full rounded border border-slate-300 bg-white px-2"><option value="user">User — Standard Access</option><option value="admin">Admin — System Administrator</option></select></label>}
                   <label className="mt-3 block text-xs font-semibold">Termination date <Input type="date" className="mt-1" value={editFormData.termination_date?String(editFormData.termination_date).slice(0,10):''} onChange={event=>setEditFormData(previous=>({...previous,termination_date:event.target.value}))}/></label>
                   <p className="mt-1 text-xs">A future date is scheduled termination, not completed termination. Saving a date change retains an audit event.</p>
                   {canManagePrivileged&&editFormData.termination_date&&<Button type="button" variant="outline" className="mt-2" onClick={()=>setEditFormData(previous=>({...previous,termination_date:''}))}>Clear Date (Save Changes to apply)</Button>}

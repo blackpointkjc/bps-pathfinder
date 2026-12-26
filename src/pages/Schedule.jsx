@@ -11,7 +11,7 @@ import PullToRefresh from "../components/PullToRefresh";
 import { getCurrentDirectoryUser, listOfficerDirectory } from '@/lib/appDirectory';
 import { isOperationalOfficer } from '@/lib/directoryUtils';
 import { getOfficerPreviewRequest } from '@/utils/officerPreview';
-import { isOvernightShift, linkedShiftPeers, shiftTimeLabel, chronologicalShifts } from '@/lib/scheduleLinks';
+import { isOvernightShift, linkedShiftPeers, shiftTimeLabel, chronologicalShifts, publishedOfficerShifts } from '@/lib/scheduleLinks';
 
 export default function Schedule() {
   const [currentWeekOffset, setCurrentWeekOffset] = useState(0);
@@ -245,18 +245,15 @@ export default function Schedule() {
     return !(status.unpublished_officer_emails || []).some(email => heldEmails.has(String(email).trim().toLowerCase()));
   }, [allWeekStatuses, user?.email, user?.work_email, user?.pathfinder_email, user?.microsoft_email]);
 
-  const linkedPeers = React.useMemo(() => linkedShiftPeers(schedules.filter(row => row.archived !== true && isDatePublished(row.shift_date))), [schedules, isDatePublished]);
+  const publishedSchedules = React.useMemo(() => publishedOfficerShifts(schedules, allWeekStatuses, [user?.email,user?.work_email,user?.pathfinder_email,user?.microsoft_email,user?.outlook_email,...(user?.email_aliases || [])]), [schedules, allWeekStatuses, user]);
+  const linkedPeers = React.useMemo(() => linkedShiftPeers(publishedSchedules), [publishedSchedules]);
 
   const visibleSchedules = React.useMemo(() => {
     if (!schedules) return [];
     const windowStartStr = format(weekStart, 'yyyy-MM-dd');
     const windowEndStr = format(weekEnd, 'yyyy-MM-dd');
-    return schedules.filter(s =>
-      s.archived !== true && s.shift_date >= windowStartStr &&
-      s.shift_date <= windowEndStr &&
-      isDatePublished(s.shift_date)
-    );
-  }, [schedules, weekStart, weekEnd, isDatePublished]);
+    return publishedSchedules.filter(s => s.shift_date >= windowStartStr && s.shift_date <= windowEndStr);
+  }, [publishedSchedules, weekStart, weekEnd]);
 
   const publishedOpenShifts = React.useMemo(() => {
     return (openShifts || []).filter(shift => isDatePublished(shift.shift_date));

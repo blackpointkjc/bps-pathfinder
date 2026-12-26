@@ -55,6 +55,7 @@ export default function ManageCompanyEmployees({ portalContext = 'shared' }) {
   const [photoToCrop, setPhotoToCrop] = useState(null);
   const [showDialog, setShowDialog] = useState(false);
   const [editFormData, setEditFormData] = useState({});
+  const [initialEditForm,setInitialEditForm] = useState({});
   const [fullPhoto, setFullPhoto] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
   const [activeTab, setActiveTab] = useState("active");
@@ -136,24 +137,30 @@ export default function ManageCompanyEmployees({ portalContext = 'shared' }) {
       const requestedSystemRole = userData.role === 'admin' ? 'admin' : 'user';
       const requestedAdditionalRoles = [...new Set(userData.additional_roles || [])].sort();
       const existingAdditionalRoles = [...new Set(selectedUser?.additional_roles || [])].sort();
-      const systemAccessChanged = selectedUser?.role !== requestedSystemRole
-        || JSON.stringify(existingAdditionalRoles) !== JSON.stringify(requestedAdditionalRoles) || userData.ps_role !== selectedUser?.ps_role || (userData.dispatch_role===true)!==(selectedUser?.dispatch_role===true);
+      const systemAccessChanged = (userData.role !== undefined && selectedUser?.role !== requestedSystemRole)
+        || (userData.additional_roles !== undefined && JSON.stringify(existingAdditionalRoles) !== JSON.stringify(requestedAdditionalRoles))
+        || (userData.ps_role !== undefined && (userData.ps_role || 'none') !== (selectedUser?.ps_role || 'none'))
+        || (userData.dispatch_role !== undefined && (userData.dispatch_role===true)!==(selectedUser?.dispatch_role===true));
 
       // Commit role, employment, and profile changes in one audited server update.
       // Two sequential writes previously allowed a partial success to look saved.
       if (systemAccessChanged && !canEditAccountRoles) throw new Error('Only Colonel Hiers may change account roles.');
-      const payloadToSave = { ...userData,
-        role: requestedSystemRole,
-        additional_roles: requestedAdditionalRoles,
-        ps_role: userData.ps_role || 'none',
-        termination_date: userData.termination_date || '',
-      };
+      const payloadToSave = { ...userData };
+      if (userData.role !== undefined) payloadToSave.role = requestedSystemRole;
+      if (userData.additional_roles !== undefined) payloadToSave.additional_roles = requestedAdditionalRoles;
+      if (userData.ps_role !== undefined) payloadToSave.ps_role = userData.ps_role || 'none';
+      if (userData.termination_date !== undefined) payloadToSave.termination_date = userData.termination_date || '';
       // Keep the existing account in Pending review if rehired; its old events
       // remain in AuditLog rather than being removed with the current date.
-      const response = await base44.functions.invoke('updateUser', { userId: id, updates: payloadToSave });
-      const payload = response?.data || response || {};
-      if (!payload.success || payload.error) throw new Error(payload.error || payload.details || 'Employee update was not confirmed.');
-      return payload;
+      try {
+        const response = await base44.functions.invoke('updateUser', { userId: id, updates: payloadToSave });
+        const payload = response?.data || response || {};
+        if (!payload.success || payload.error) throw new Error(payload.error || payload.details || 'Employee update was not confirmed.');
+        return payload;
+      } catch(error) {
+        const detail=error?.response?.data;
+        throw new Error(detail?.error || detail?.details || error?.message || 'Employee update was not confirmed.');
+      }
     },
     onSuccess: (result) => {
       invalidateAppDirectory();
@@ -264,7 +271,7 @@ export default function ManageCompanyEmployees({ portalContext = 'shared' }) {
       ? (userData.hourly_rate || payRange.min)
       : (userData.hourly_rate && userData.hourly_rate >= payRange.min ? userData.hourly_rate : payRange.min);
 
-    setEditFormData({
+    const initial = {
       first_name: userData.first_name || "",
       last_name: userData.last_name || "",
       ssn: userData.ssn || "",
@@ -302,7 +309,8 @@ export default function ManageCompanyEmployees({ portalContext = 'shared' }) {
       profile_photo_url: userData.profile_photo_url || "",
       profile_photo_original_url: userData.profile_photo_original_url || "",
       officer_certifications: Array.isArray(userData.officer_certifications) ? userData.officer_certifications : []
-    });
+    };
+    setInitialEditForm(initial);setEditFormData(initial);
     setSelectedUser(userData);
     setShowDialog(true);
   };
@@ -423,21 +431,13 @@ export default function ManageCompanyEmployees({ portalContext = 'shared' }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!editingUser || !canManageEmployees) return;
-    const filteredData = Object.fromEntries(
-      Object.entries(editFormData).filter(([key, value]) => {
-        // Always include role arrays and home-address fields, even when empty,
-        // so admins can both set and clear the officer's navigation address.
-        if (key === 'additional_roles') return true;
-        if (['address', 'city', 'state', 'zip','termination_date','division','subdivision','substation'].includes(key)) return true;
-        if (value === null || value === undefined || value === '') return false;
-        if (Array.isArray(value) && value.length === 0) return false;
-        return true;
-      })
-    );
-    // Auto-compute DCJS and Firearm expiration from certification records
-    const certs = editFormData.officer_certifications || [];
-    filteredData.dcjs_expiration = computeDcjsExpiration(certs) || null;
-    filteredData.firearm_expiration = computeFirearmExpiration(certs) || null;
+    const filteredData = Object.fromEntries(Object.entries(editFormData).filter(([key,value])=>JSON.stringify(value)!==JSON.stringify(initialEditForm[key])));
+    // Preserve intentionally cleared fields; do not overwrite existing data with editor defaults.
+    if (filteredData.officer_certifications !== undefined) {
+      filteredData.dcjs_expiration = computeDcjsExpiration(filteredData.officer_certifications) || null;
+      filteredData.firearm_expiration = computeFirearmExpiration(filteredData.officer_certifications) || null;
+    }
+    if (!Object.keys(filteredData).length) { setShowDialog(false);setEditingUser(null);return; }
     updateUserMutation.mutate({ id: editingUser, userData: filteredData });
   };
 
@@ -658,7 +658,7 @@ export default function ManageCompanyEmployees({ portalContext = 'shared' }) {
             </Alert>
           )}
           <form onSubmit={handleSubmit} className="space-y-6">
-            {canEditAccountRoles&&<div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-slate-900"><Label className="mb-2 block font-bold">Account access — Admin or User</Label><Select value={editFormData.role==='admin'?'admin':'user'} onValueChange={role=>setEditFormData(previous=>({...previous,role}))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="user">User · standard employee access</SelectItem><SelectItem value="admin">Admin · system administrator access</SelectItem></SelectContent></Select><p className="mt-2 text-xs">Changing the account type saves when you select Save Changes. Other role permissions remain in the Roles tab.</p></div>}
+            {canEditAccountRoles&&<div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-slate-900"><Label className="mb-2 block font-bold">Account access — Admin or User</Label><Select disabled={editingUser==='6a72bbee2842d6338cbae513'} value={editFormData.role==='admin'?'admin':'user'} onValueChange={role=>setEditFormData(previous=>({...previous,role}))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="user">User · standard employee access</SelectItem><SelectItem value="admin">Admin · system administrator access</SelectItem></SelectContent></Select><p className="mt-2 text-xs">{editingUser==='6a72bbee2842d6338cbae513'?'Base44 protects the app owner’s administrator account type. All other editable profile fields can be saved normally.':'Changing the account type saves when you select Save Changes. Other role permissions remain in the Roles tab.'}</p></div>}
             {/* Photo */}
             <div className="flex items-center gap-6 p-4 bg-slate-50 rounded-lg border">
               <div className="relative">
@@ -842,7 +842,7 @@ export default function ManageCompanyEmployees({ portalContext = 'shared' }) {
               <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-950/20 p-4">
                 <Label className="text-xs font-bold uppercase tracking-wider text-amber-300">Account Type</Label>
                 <Select
-                  value={editFormData.role === 'admin' ? 'admin' : 'user'}
+                  disabled={editingUser==='6a72bbee2842d6338cbae513'} value={editFormData.role === 'admin' ? 'admin' : 'user'}
                   onValueChange={(value) => setEditFormData({ ...editFormData, role: value })}
                 >
                   <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>

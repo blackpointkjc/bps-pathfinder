@@ -10,7 +10,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Shield, Calendar, Trash2, ChevronLeft, ChevronRight, Plus, Printer, RefreshCw, Pencil, AlertTriangle, X, Clock, DollarSign, CheckCircle, Users, FileUp, Loader2 } from "lucide-react";
+import { Shield, Calendar, Trash2, ChevronLeft, ChevronRight, ChevronDown, Plus, Printer, RefreshCw, Pencil, AlertTriangle, X, Clock, DollarSign, CheckCircle, Users, FileUp, Loader2 } from "lucide-react";
 import { format, addDays, subDays, startOfWeek, addWeeks, parseISO, differenceInCalendarWeeks } from "date-fns";
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -46,6 +46,7 @@ export default function ScheduleBoard({ embedded=false, onWeekChange, onScheduli
   });
   useEffect(()=>{onWeekChange?.(currentWeekOffset);},[currentWeekOffset,onWeekChange]);
   const [selectedDivision, setSelectedDivision] = useState("all");
+  const [timelineExpanded,setTimelineExpanded]=useState(false);
   const [selectedSubstation, setSelectedSubstation] = useState('all');
   const [selectedOfficerForPrint, setSelectedOfficerForPrint] = useState("");
   const [printStartDate, setPrintStartDate] = useState("");
@@ -2777,10 +2778,10 @@ Return ONLY a JSON array of suggestion objects with this structure:
                 </CardTitle>
                 <p className="mt-1 text-xs text-slate-400">12:00 AM through 11:59 PM. Overnight shifts are split visually at midnight so the remaining hours continue into the next calendar day without creating a second shift record.</p>
               </div>
-              <Badge variant="outline" className="w-fit border-cyan-700/60 bg-cyan-950/30 text-cyan-200">Full-day view</Badge>
+              <Button type="button" variant="outline" aria-expanded={timelineExpanded} aria-controls="schedule-timeline-content" onClick={()=>setTimelineExpanded(value=>!value)} className="shrink-0 gap-2 border-slate-600 bg-slate-900 text-slate-100"><ChevronDown className={'h-4 w-4 transition-transform '+(timelineExpanded?'rotate-180':'')}/>{timelineExpanded?'Collapse timeline':'Expand timeline'}</Button>
             </div>
           </CardHeader>
-          <CardContent className="p-0">
+          {timelineExpanded && <CardContent id="schedule-timeline-content" className="p-0">
             <div className="overflow-x-auto overscroll-x-contain">
               <div style={{ minWidth: `${Math.max(980, 72 + (weekDays.length * 150))}px` }}>
                 <div
@@ -2869,7 +2870,7 @@ Return ONLY a JSON array of suggestion objects with this structure:
                 </div>
               </div>
             </div>
-          </CardContent>
+          </CardContent>}
         </Card>
 
         {/* This block is removed as the handlePrintOfficerSchedule now generates its own print window */}

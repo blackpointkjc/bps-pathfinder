@@ -65,3 +65,22 @@ export function linkedShiftPeers(rows = []) {
   }
   return peers;
 }
+
+// A linked continuation can cross a schedule publication boundary without
+// publishing unrelated draft shifts (or overriding a specific officer hold).
+export function publishedOfficerShifts(rows = [], statuses = [], aliases = []) {
+  const identity = new Set(aliases.map(emailKey).filter(Boolean));
+  const active = rows.filter(row => row?.id && row.archived !== true && row.is_open !== true && identity.has(emailKey(row.officer_email)));
+  const byId = new Map(active.map(row => [String(row.id), row]));
+  const statusFor = row => statuses.find(s => s.week_start_date && s.week_end_date && row.shift_date >= s.week_start_date && row.shift_date <= s.week_end_date);
+  const held = row => (statusFor(row)?.unpublished_officer_emails || []).some(email => identity.has(emailKey(email)));
+  const direct = row => !!statusFor(row)?.is_ready && !held(row);
+  return active.filter(row => {
+    if (held(row)) return false;
+    if (direct(row)) return true;
+    const parent = byId.get(String(row.linked_shift_id || ''));
+    return !!parent && direct(parent) && canLinkShifts(parent, row) &&
+      isOvernightShift(parent) && shiftEndDate(parent) === row.shift_date &&
+      parent.end_time === row.start_time;
+  });
+}

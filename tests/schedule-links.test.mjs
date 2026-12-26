@@ -63,5 +63,5 @@ test('admin, client and officer use shared relationship logic, not date reassign
   assert.match(admin, /shiftSaveFields\(\{ \.\.\.newShift/);
   assert.doesNotMatch(admin, /actualShiftDate|It will be placed on|Link to Shift from/);
   assert.match(readFileSync(new URL('../src/pages/ClientSchedule.jsx', import.meta.url), 'utf8'), /groupShiftSegments\(siteSchedules, \{ sameSite: true \}\)/);
-  assert.match(readFileSync(new URL('../src/pages/Schedule.jsx', import.meta.url), 'utf8'), /linkedShiftPeers\(schedules\.filter/);
+  assert.match(readFileSync(new URL('../src/pages/Schedule.jsx', import.meta.url), 'utf8'), /linkedShiftPeers\(publishedSchedules\)/);
 });
