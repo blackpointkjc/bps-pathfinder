@@ -12,3 +12,9 @@ export const hasAccountingAccess=user=>activeApprovedStaff(user)&&rolesOf(user).
 export const hasAccountAdministration=user=>activeApprovedStaff(user)&&normalize(user.role)==='admin'&&rolesOf(user).has('full_access');
 export const hasLinkedRecordsAccess=user=>activeApprovedStaff(user)&&(normalize(user.role)==='admin'||['cad_access','dispatch','dispatcher'].some(r=>rolesOf(user).has(r)));
 export const hasLinkedRecordsManagement=user=>activeApprovedStaff(user)&&normalize(user.role)==='admin';
+
+export function derivePrivateRecordGrants(user){
+ const grants=rolesOf(user);
+ const staff=activeApprovedStaff(user)&&['admin','officer','supervisor','cad_access','dispatch','dispatcher','hr','accounting','trainer','support','ia'].some(r=>grants.has(r));
+ return {pathfinder_staff_access:staff,pathfinder_command_access:staff&&['admin','supervisor','cad_access','dispatch','dispatcher','hr','accounting','ia','full_access'].some(r=>grants.has(r))};
+}

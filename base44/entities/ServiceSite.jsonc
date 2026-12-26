@@ -13,7 +13,24 @@
       "type": "string"
     },
     "address": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_staff_access": true
+              }
+            }
+          ]
+        }
+      }
     },
     "city": {
       "type": "string"
@@ -22,10 +39,44 @@
       "type": "string"
     },
     "latitude": {
-      "type": "number"
+      "type": "number",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_staff_access": true
+              }
+            }
+          ]
+        }
+      }
     },
     "longitude": {
-      "type": "number"
+      "type": "number",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_staff_access": true
+              }
+            }
+          ]
+        }
+      }
     },
     "region": {
       "type": "string",
@@ -71,10 +122,44 @@
       "description": "Standing instructions for officers"
     },
     "emergency_contact_name": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_staff_access": true
+              }
+            }
+          ]
+        }
+      }
     },
     "emergency_contact_phone": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_staff_access": true
+              }
+            }
+          ]
+        }
+      }
     },
     "service_schedule": {
       "type": "string",

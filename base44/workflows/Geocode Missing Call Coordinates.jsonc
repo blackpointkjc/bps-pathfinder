@@ -9,15 +9,15 @@
       "cron_expression": null,
       "one_time_date": null,
       "timezone": "UTC",
-      "interval_value": 5,
+      "interval_value": 60,
       "interval_unit": "minutes",
-      "interval_anchor": "2026-04-07T02:37:16.783000Z",
+      "interval_anchor": null,
       "ends_type": "never",
       "ends_on_date": null,
       "ends_after_count": null
     }
   },
-  "description": "Continuously geocodes dispatch calls that are missing map coordinates so they appear on the live tactical map",
+  "description": "Hourly catch-up for older missing coordinates; ingestion and new CAD call creation already geocode new calls.",
   "definition": {
     "document": {
       "dsl": "1.0.0",
@@ -31,7 +31,9 @@
           "call": "invoke_backend_function",
           "with": {
             "function_name": "geocodeMissingCalls",
-            "args": {"scheduled": true}
+            "args": {
+              "scheduled": true
+            }
           },
           "then": "end"
         }

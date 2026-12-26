@@ -4,7 +4,27 @@
   "properties": {
     "officer_email": {
       "type": "string",
-      "description": "Email of officer who needs to revise"
+      "description": "Email of officer who needs to revise",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            }
+          ]
+        }
+      }
     },
     "officer_name": {
       "type": "string",

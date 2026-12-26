@@ -9,7 +9,27 @@
     },
     "client_email": {
       "type": "string",
-      "description": "Email of the client who requested"
+      "description": "Email of the client who requested",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.client_email": "{{user.email}}"
+            }
+          ]
+        }
+      }
     },
     "location": {
       "type": "string",
@@ -35,7 +55,27 @@
     },
     "preferred_officer_email": {
       "type": "string",
-      "description": "Optional requested officer email"
+      "description": "Optional requested officer email",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.client_email": "{{user.email}}"
+            }
+          ]
+        }
+      }
     },
     "preferred_officer_display": {
       "type": "string",

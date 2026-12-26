@@ -24,7 +24,27 @@
     },
     "officer_email": {
       "type": "string",
-      "description": "Email of the assigned officer, or 'OPEN' for open shifts"
+      "description": "Email of the assigned officer, or 'OPEN' for open shifts",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_staff_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            }
+          ]
+        }
+      }
     },
     "shift_date": {
       "type": "string",

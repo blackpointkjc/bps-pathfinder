@@ -41,7 +41,27 @@
     },
     "officer_email": {
       "type": "string",
-      "description": "Officer who reported"
+      "description": "Officer who reported",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            }
+          ]
+        }
+      }
     },
     "status": {
       "type": "string",

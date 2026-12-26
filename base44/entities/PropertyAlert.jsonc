@@ -91,7 +91,14 @@
       "description": "Optional notes about this property alert"
     },
     "auto_dispatch_lock_token": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": {
+          "user_condition": {
+            "role": "__service_only__"
+          }
+        }
+      }
     },
     "auto_dispatch_locked_until": {
       "type": "string",

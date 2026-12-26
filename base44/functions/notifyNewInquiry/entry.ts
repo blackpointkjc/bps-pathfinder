@@ -49,6 +49,8 @@ async function deliver(base44:any, subject:string, html:string) {
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return Response.json({error:'POST required'}, {status:405});
   const base44 = createClientFromRequest(req);
+  const actor=await base44.auth.me().catch(()=>null);
+  if(!actor||actor.role!=='admin'||actor.disabled||actor.termination_date||actor.portal_approved===false)return Response.json({error:'Active administrator required'}, {status:403});
   const data = await req.json().catch(()=>({}));
   if (data.test === true) {
     const admin = await base44.auth.me().catch(()=>null);
@@ -65,9 +67,11 @@ Deno.serve(async (req) => {
   if (!/^[a-zA-Z0-9_-]{8,80}$/.test(inquiryId)) return Response.json({error:'Valid saved inquiry ID required'}, {status:400});
   const inquiry = await base44.asServiceRole.entities.ContactInquiry.get(inquiryId).catch(()=>null);
   if (!inquiry?.id) return Response.json({error:'Inquiry not found'}, {status:404});
-  if (inquiry.notification_status === 'sent') return Response.json({success:true,already_sent:true});
+  if (inquiry.notification_status === 'sent'||inquiry.notification_status==='sending') return Response.json({success:true,already_sent:true});
   const subject = `New BlackPoint Security Inquiry: ${String(inquiry.name||'Contact').slice(0,100)}`;
   try {
+    const claim=await base44.asServiceRole.entities.ContactInquiry.updateMany({id:inquiry.id,notification_status:{$in:['pending','failed']}},{$set:{notification_status:'sending'}});
+    if(!Number(claim?.updated_count||claim?.updated||claim?.modified_count||0))return Response.json({success:true,already_claimed:true});
     const provider = await deliver(base44,subject,htmlFor(inquiry));
     await base44.asServiceRole.entities.ContactInquiry.update(inquiry.id,{notification_status:'sent',notification_sent_at:new Date().toISOString(),notification_error:'',notification_provider:provider});
     return Response.json({success:true,provider,message:'Notification accepted by provider'});

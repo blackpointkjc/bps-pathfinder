@@ -1,13 +1,13 @@
 {
   "name": "Apply scheduled personnel promotions at 10 AM Eastern",
-  "description": "Hourly Eastern-time check for approved promotions effective at or after 10 AM.",
+  "description": "Daily at 10 AM Eastern, applying eligible approved promotions; 11 AM retry for missed run.",
   "trigger": {
     "condition": null,
     "config": {
       "trigger_type": "scheduled",
       "events": [],
       "schedule_mode": "recurring",
-      "cron_expression": "0 * * * *",
+      "cron_expression": "0 10,11 * * *",
       "one_time_date": null,
       "timezone": "America/New_York",
       "interval_value": null,

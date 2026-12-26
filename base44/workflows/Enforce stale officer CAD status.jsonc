@@ -1,6 +1,6 @@
 {
   "name": "Enforce stale officer CAD status",
-  "description": "Retire stale presence every 15 minutes without changing clocked-in duty status.",
+  "description": "Hourly catch-up for stale presence; current availability derives from heartbeat age and duty remains unchanged.",
   "trigger": {
     "condition": null,
     "config": {
@@ -10,7 +10,7 @@
       "cron_expression": null,
       "one_time_date": null,
       "timezone": "UTC",
-      "interval_value": 15,
+      "interval_value": 60,
       "interval_unit": "minutes",
       "interval_anchor": null,
       "ends_type": "never",

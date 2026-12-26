@@ -69,7 +69,30 @@
     },
     "defendant_address": {
       "type": "string",
-      "description": "Defendant residential address"
+      "description": "Defendant residential address",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
     },
     "defendant_city_town": {
       "type": "string",
@@ -81,7 +104,30 @@
     },
     "defendant_zip": {
       "type": "string",
-      "description": "ZIP code"
+      "description": "ZIP code",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
     },
     "defendant_race": {
       "type": "string",
@@ -98,7 +144,30 @@
     "defendant_dob": {
       "type": "string",
       "format": "date",
-      "description": "Date of birth"
+      "description": "Date of birth",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
     },
     "defendant_height_ft": {
       "type": "number",
@@ -239,7 +308,30 @@
     },
     "route_street": {
       "type": "string",
-      "description": "Route number or street"
+      "description": "Route number or street",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
     },
     "location_of_offense": {
       "type": "string",
@@ -272,7 +364,30 @@
     },
     "mailing_address_po_box": {
       "type": "string",
-      "description": "P.O. Box/Street"
+      "description": "P.O. Box/Street",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
     },
     "mailing_city_town": {
       "type": "string",
@@ -284,7 +399,30 @@
     },
     "mailing_zip": {
       "type": "string",
-      "description": "ZIP"
+      "description": "ZIP",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
     },
     "cmv_yes": {
       "type": "boolean",
@@ -385,7 +523,30 @@
     },
     "officer_ip_address": {
       "type": "string",
-      "description": "IP address of officer when issuing summons"
+      "description": "IP address of officer when issuing summons",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
     },
     "attached_officer_ids": {
       "type": "array",
@@ -397,6 +558,29 @@
       "type": "array",
       "items": {
         "type": "string"
+      },
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
       }
     },
     "attached_officer_names": {

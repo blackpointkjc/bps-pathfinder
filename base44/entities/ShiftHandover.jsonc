@@ -13,7 +13,30 @@
     },
     "departing_officer_email": {
       "type": "string",
-      "description": "Email of officer completing shift"
+      "description": "Email of officer completing shift",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.departing_officer_email": "{{user.email}}"
+            },
+            {
+              "data.incoming_officer_email": "{{user.email}}"
+            }
+          ]
+        }
+      }
     },
     "departing_officer_name": {
       "type": "string",
@@ -21,7 +44,30 @@
     },
     "incoming_officer_email": {
       "type": "string",
-      "description": "Email of officer taking over shift"
+      "description": "Email of officer taking over shift",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.departing_officer_email": "{{user.email}}"
+            },
+            {
+              "data.incoming_officer_email": "{{user.email}}"
+            }
+          ]
+        }
+      }
     },
     "incoming_officer_name": {
       "type": "string",
@@ -94,6 +140,29 @@
       "type": "array",
       "items": {
         "type": "string"
+      },
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.departing_officer_email": "{{user.email}}"
+            },
+            {
+              "data.incoming_officer_email": "{{user.email}}"
+            }
+          ]
+        }
       }
     },
     "attached_officer_names": {

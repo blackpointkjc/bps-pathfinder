@@ -1,13 +1,13 @@
 {
   "name": "Generate payroll after configured period end",
-  "description": "Hourly check for ended configured payroll periods; no manual forced run.",
+  "description": "Daily 8 AM Eastern payroll generation with noon retry; Accounting workspace also checks due periods on demand.",
   "trigger": {
     "condition": null,
     "config": {
       "trigger_type": "scheduled",
       "events": [],
       "schedule_mode": "recurring",
-      "cron_expression": "0 * * * *",
+      "cron_expression": "0 8,12 * * *",
       "one_time_date": null,
       "timezone": "America/New_York",
       "interval_value": null,

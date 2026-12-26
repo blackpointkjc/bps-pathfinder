@@ -1,6 +1,6 @@
 {
   "name": "Archive Calls \u2014 Verified Server Maintenance",
-  "description": "Every 15 minutes, archive eligible external calls and cleared internal calls; preserve active assignments and historical records.",
+  "description": "Hourly maintenance of eligible external and cleared calls. Never archive an active assignment.",
   "trigger": {
     "condition": null,
     "config": {
@@ -10,7 +10,7 @@
       "cron_expression": null,
       "one_time_date": null,
       "timezone": "UTC",
-      "interval_value": 15,
+      "interval_value": 60,
       "interval_unit": "minutes",
       "interval_anchor": null,
       "ends_type": "never",

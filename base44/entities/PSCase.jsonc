@@ -123,6 +123,10 @@
     "category_detail": {
       "type": "string",
       "description": "Other category explanation, reviewed and classified by IA"
+    },
+    "intake_source_hash": {
+      "type": "string",
+      "description": "Hashed source rate limit key, never publicly disclosed."
     }
   },
   "rls": {

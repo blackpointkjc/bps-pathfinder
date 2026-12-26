@@ -1,3 +1,4 @@
+import {derivePrivateRecordGrants} from '../../shared/businessRolePolicy.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { notifyPlatoonChange } from './notifyPlatoonChange.ts';
 import { isClientIdentity, clientOperationalPatch } from './clientAccountPolicy.ts';
@@ -265,6 +266,7 @@ Deno.serve(async (req) => {
           return JSON.stringify(comparable(a))===JSON.stringify(comparable(b));
         };
         const auditFields = Object.keys(updatePayload).filter(field => !equalField(field,target[field],updatePayload[field]));
+        Object.assign(updatePayload,derivePrivateRecordGrants({...target,...updatePayload}));
         const writePayload=Object.fromEntries(auditFields.map(field=>[field,updatePayload[field]]));
         // Changing the system role should not require unrelated personnel,
         // platoon or identity synchronization to succeed. Return a specific

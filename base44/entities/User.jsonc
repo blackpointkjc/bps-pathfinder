@@ -1271,6 +1271,30 @@
           }
         }
       }
+    },
+    "pathfinder_staff_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Server-derived approved operational permission. Never editable by an app user.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "pathfinder_command_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Server-derived approved operational permission. Never editable by an app user.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     }
   },
   "required": [

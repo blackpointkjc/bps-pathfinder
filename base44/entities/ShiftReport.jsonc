@@ -12,7 +12,27 @@
     },
     "officer_email": {
       "type": "string",
-      "description": "Reporting officer email cached for compliance matching"
+      "description": "Reporting officer email cached for compliance matching",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            }
+          ]
+        }
+      }
     },
     "attached_officer_ids": {
       "type": "array",
@@ -24,6 +44,26 @@
       "type": "array",
       "items": {
         "type": "string"
+      },
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            }
+          ]
+        }
       }
     },
     "attached_officer_names": {
@@ -138,7 +178,27 @@
     },
     "officer_ip_address": {
       "type": "string",
-      "description": "IP address of officer when submitting report"
+      "description": "IP address of officer when submitting report",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            }
+          ]
+        }
+      }
     },
     "team_schedule_ids": {
       "type": "array",

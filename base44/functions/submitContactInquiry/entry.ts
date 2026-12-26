@@ -28,15 +28,8 @@ Deno.serve(async(req) => {
       name,email,phone:clean(body.phone,40),company:clean(body.company,200),
       service_interest,message,sms_consent:body.sms_consent,event_dates,status:'new',notification_status:'pending',source_hash
     });
-    let notification:any={};
-    try{
-      const response=await sdk.asServiceRole.functions.invoke('notifyNewInquiry',{inquiryId:record.id});
-      notification=response?.data||response||{};
-    }catch(error:any){
-      notification={success:false,error:String(error?.message||error)};
-      await sdk.asServiceRole.entities.ContactInquiry.update(record.id,{notification_status:'failed',notification_error:clean(notification.error,250)}).catch(()=>{});
-    }
-    return Response.json({success:true,inquiry_id:record.id,notification_sent:notification?.success===true,notification_provider:notification?.provider||null,notification_error:notification?.success?'':clean(notification?.error||'Email not confirmed',240)});
+    // Public intake only saves a validated, throttled record. Email delivery is a separate administrator action.
+    return Response.json({success:true,inquiry_id:record.id,notification_sent:false,notification_pending:true});
   }catch(error:any){
     console.error('Contact inquiry submit failure',String(error?.message||error).slice(0,250));
     return Response.json({error:'Unable to save your request. Please contact BlackPoint directly.'},{status:500});

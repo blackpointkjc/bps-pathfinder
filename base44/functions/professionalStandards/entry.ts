@@ -185,16 +185,17 @@ export default async function(req){
    if(text(body.description,12001).length<20||text(body.description,12001).length>12000)fail('Enter between 20 and 12,000 characters describing the incident.');
    if(!text(body.location)||!text(body.incident_date)||!Number.isFinite(Date.parse(body.incident_date)))fail('Incident date and location are required.');
    if(Date.parse(body.incident_date)>Date.now()+86400000)fail('Incident date cannot be in the future.');
-   if(files.length>5||files.some(f=>!allowedFiles.test(f.type)||f.size>20*1024*1024||f.size===0))fail('Check file types and the five-file / 20 MB per file limits.');
+   if(files.length)fail('Submit the report first, then use the private receipt to add evidence.');
+   const intake_source_hash=await hash(text(req.headers.get('cf-connecting-ip')||req.headers.get('x-forwarded-for')||'unknown',200).split(',')[0]);
+   const recentIntake=await db.PSCase.filter({intake_source_hash,created_date:{$gte:new Date(Date.now()-600000).toISOString()}},'-created_date',8);
+   if(recentIntake.length>=4)fail('Too many submissions. Try again in ten minutes.',429);
    const anonymous=body.anonymous===true;
    if(!anonymous&&!text(body.complainant_name))fail('Enter your name or choose anonymous.');
    const category=caseCategory(body.category||'unclassified',body.category_detail);
-   const tracking_code=String(crypto.getRandomValues(new Uint32Array(1))[0]%10000).padStart(4,'0'),reference=await nextIAReference(db);
-   const c=await db.PSCase.create({reference,tracking_hash:await hash(tracking_code),kind:body.kind,anonymous,complainant_name:anonymous?'Anonymous':text(body.complainant_name,200),contact_email:'',contact_phone:'',contact_preference:'none',language:text(body.language,100),accessibility:text(body.accessibility,1000),incident_date:text(body.incident_date,40),location:text(body.location,500),officers:text(body.officers,1000),witnesses:text(body.witnesses,2000),description:text(body.description,12000),status:'new',public_status:'Received',public_message:'Your submission has been received for intake review.',...category,priority:'normal',version:1,legal_hold:false});
+   const tracking_code=random(16),reference=await nextIAReference(db);
+   const c=await db.PSCase.create({reference,intake_source_hash,tracking_hash:await hash(tracking_code),kind:body.kind,anonymous,complainant_name:anonymous?'Anonymous':text(body.complainant_name,200),contact_email:'',contact_phone:'',contact_preference:'none',language:text(body.language,100),accessibility:text(body.accessibility,1000),incident_date:text(body.incident_date,40),location:text(body.location,500),officers:text(body.officers,1000),witnesses:text(body.witnesses,2000),description:text(body.description,12000),status:'new',public_status:'Received',public_message:'Your submission has been received for intake review.',...category,priority:'normal',version:1,legal_hold:false});
    await audit(db,null,'public_submission',c.id,body.kind);
-   let evidence_error='';
-   try{await upload(base44,db,null,c,files);}catch{evidence_error='Your report was saved, but one or more evidence files could not be attached. Use your reference and private code to retry from Check Status.';}
-   return Response.json({reference,tracking_code,evidence_error,submitted_at:c.created_date||new Date().toISOString()});
+   return Response.json({reference,tracking_code,submitted_at:c.created_date||new Date().toISOString()});
   }
   if(action==='track'||action==='public_evidence'||action==='public_followup'){
    throttle(req,'track');
@@ -215,7 +216,7 @@ export default async function(req){
     await audit(db,null,'public_followup_received',c.id).catch(e=>console.error('Reporter follow-up audit unavailable',e));
     return Response.json({success:true});
    }
-   if(action==='public_evidence'){const uploaded=await upload(base44,db,null,c,files);await audit(db,null,'public_evidence_added',c.id).catch(e=>console.error('Reporter evidence audit unavailable',e));return Response.json({success:true,received:uploaded.length});}
+   if(action==='public_evidence'){const existingEvidence=await db.PSRecord.filter({case_id:c.id,kind:'evidence'},'-created_date',21);if(existingEvidence.length+files.length>20||existingEvidence.reduce((sum,row)=>sum+Number(row.file_size||0),0)+files.reduce((sum,file)=>sum+file.size,0)>100*1024*1024)fail('The case evidence limit has been reached. Contact Internal Affairs for additional evidence.',429);const uploaded=await upload(base44,db,null,c,files);await audit(db,null,'public_evidence_added',c.id).catch(e=>console.error('Reporter evidence audit unavailable',e));return Response.json({success:true,received:uploaded.length});}
    const state=publicStates.includes(c.public_status)?c.public_status:publicStateFor(c.status);
    let investigator=null;
    if(c.investigator_id){
@@ -307,7 +308,7 @@ export default async function(req){
    const findings={};if(action==='reports'&&rows.length){const ids=new Set(rows.filter(canRead).map(c=>c.id));const allegations=await db.PSRecord.filter({kind:'allegation'},'-created_date',1000);for(const r of allegations){if(ids.has(r.case_id))findings[r.finding||'pending']=(findings[r.finding||'pending']||0)+1;}}
    // Opening the inbox is read-only and already authenticated; avoid writing
    // a new audit record on every tab mount/reload under rate limits.
-   return Response.json({findings,cases:rows.filter(canRead).map(({tracking_hash,tracking_failures,tracking_locked_until,...c})=>c),staff:staffSummary,reviewer:review,page,has_more:rows.length===limit});
+   return Response.json({findings,cases:rows.filter(canRead).map(({tracking_hash,tracking_failures,tracking_locked_until,intake_source_hash,...c})=>c),staff:staffSummary,reviewer:review,page,has_more:rows.length===limit});
   }
   if(action==='export'){
    if(!review)fail('Only reviewers may export case information.',403);
@@ -391,7 +392,7 @@ export default async function(req){
   if(action==='get'){
    await audit(db,u,'case_view',c.id);
    const history=await db.PSAudit.filter({case_id:c.id},'-created_date',250);
-   const {tracking_hash,tracking_failures,tracking_locked_until,...safe}=c;
+   const {tracking_hash,tracking_failures,tracking_locked_until,intake_source_hash,...safe}=c;
    return Response.json({case:safe,records:records.map(({file_uri,...r})=>r),audit:history,staff:staffSummary,reviewer:review});
   }
   const editable=review||c.investigator_id===u.id;

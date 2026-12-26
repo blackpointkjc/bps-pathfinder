@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 
 const DISPATCH_INTERVAL_MS = 2 * 60 * 1000;
 const PAYROLL_CHECK_INTERVAL_MS = 60 * 1000;
-const PAYROLL_CLAIM_MS = 30 * 60 * 1000;
+const PAYROLL_CLAIM_MS = 4 * 60 * 60 * 1000;
 const DISPATCH_CLAIM_MS = 90 * 1000;
 
 const normalize = (value) => String(value || '').trim().toLowerCase();
@@ -56,7 +56,7 @@ export default function OperationalReliabilityRunner({ user }) {
   const canMonitorDispatch = roles.has('admin') || roles.has('dispatch') || roles.has('dispatcher')
     || roles.has('supervisor') || roles.has('cad_access') || roles.has('full_access')
     || Boolean(user?.dispatch_role);
-  const canRunPayroll = roles.has('admin') || roles.has('accounting') || roles.has('full_access');
+  const canRunPayroll = roles.has('accounting');
 
   useEffect(() => {
     if (!user?.id) return undefined;

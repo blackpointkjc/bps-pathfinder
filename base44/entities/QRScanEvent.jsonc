@@ -8,7 +8,27 @@
     },
     "officer_email": {
       "type": "string",
-      "description": "Email of the officer who scanned"
+      "description": "Email of the officer who scanned",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            }
+          ]
+        }
+      }
     },
     "officer_name": {
       "type": "string",
@@ -54,11 +74,51 @@
     },
     "gps_latitude": {
       "type": "number",
-      "description": "GPS latitude at time of scan"
+      "description": "GPS latitude at time of scan",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            }
+          ]
+        }
+      }
     },
     "gps_longitude": {
       "type": "number",
-      "description": "GPS longitude at time of scan"
+      "description": "GPS longitude at time of scan",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            }
+          ]
+        }
+      }
     },
     "scan_status": {
       "type": "string",
@@ -91,6 +151,26 @@
       "type": "array",
       "items": {
         "type": "string"
+      },
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            }
+          ]
+        }
       }
     },
     "attached_officer_names": {
@@ -125,12 +205,52 @@
     },
     "gps_accuracy_m": {
       "type": "number",
-      "description": "Accuracy radius in metres of the device position captured at scan time"
+      "description": "Accuracy radius in metres of the device position captured at scan time",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            }
+          ]
+        }
+      }
     },
     "gps_captured_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Timestamp of the scan GPS observation; never synchronization time"
+      "description": "Timestamp of the scan GPS observation; never synchronization time",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            }
+          ]
+        }
+      }
     },
     "gps_source": {
       "type": "string",

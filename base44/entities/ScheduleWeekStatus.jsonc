@@ -30,13 +30,37 @@
       "type": "array",
       "items": {
         "type": "string"
+      },
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            }
+          ]
+        }
       }
     },
     "publication_key": {
       "type": "string"
     },
     "delivery_lock_token": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": {
+          "user_condition": {
+            "role": "__service_only__"
+          }
+        }
+      }
     },
     "delivery_locked_until": {
       "type": "string",

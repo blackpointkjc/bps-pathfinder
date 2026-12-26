@@ -8,7 +8,24 @@
     },
     "site_address": {
       "type": "string",
-      "description": "Full site address"
+      "description": "Full site address",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_staff_access": true
+              }
+            }
+          ]
+        }
+      }
     },
     "property_manager_name": {
       "type": "string",
@@ -16,7 +33,24 @@
     },
     "property_manager_phone": {
       "type": "string",
-      "description": "Property manager phone number"
+      "description": "Property manager phone number",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_staff_access": true
+              }
+            }
+          ]
+        }
+      }
     },
     "maintenance_contact": {
       "type": "string",
@@ -24,7 +58,24 @@
     },
     "access_codes": {
       "type": "string",
-      "description": "Building access codes or key information"
+      "description": "Building access codes or key information",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_staff_access": true
+              }
+            }
+          ]
+        }
+      }
     },
     "post_type": {
       "type": "string",
@@ -65,7 +116,24 @@
     },
     "police_precinct_address": {
       "type": "string",
-      "description": "Police precinct address"
+      "description": "Police precinct address",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_staff_access": true
+              }
+            }
+          ]
+        }
+      }
     },
     "shelter_locations": {
       "type": "string",
