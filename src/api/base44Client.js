@@ -689,7 +689,8 @@ const isReadOnlyFunction = (name, payload = {}) => {
   const action = String(payload?.action || '').toLowerCase();
   if(functionName==='professionalStandards')return isIaRead(payload);
   if(cadReadAction(functionName,action))return true;
-  const readActions = new Set(['list', 'get', 'search', 'status', 'messages', 'folders', 'preview', 'check', 'history', 'summary']);
+  if(functionName==='getSupervisorWorkspaceRecords'&&!action)return true;
+  const readActions = new Set(['list', 'get', 'search', 'status', 'messages', 'folders', 'preview', 'check', 'history', 'summary','roster']);
 
   // An explicit action is authoritative. Management-style functions often expose
   // both reads and writes behind one endpoint (for example action=list/preview

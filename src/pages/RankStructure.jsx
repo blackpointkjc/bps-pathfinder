@@ -1,7 +1,7 @@
 import { useAvailabilityClock } from '@/hooks/useAvailabilityClock';
 import { isOutOfOffice } from '@/utils/outOfOffice';
 import { comparePersonnel, normalizeRank } from '@/utils/rankPolicy';
-import { withinPersonnelOversightScope, orgPathLabel } from '@/lib/orgStructure';
+import { orgPathLabel } from '@/lib/orgStructure';
 import PersonnelPrintRoster from '@/components/PersonnelPrintRoster';
 import CommandRankTiers from '@/components/CommandRankTiers';
 import { reportingLabel, reportingSupervisors, oversightLabel, assignmentLabel, actingCommandLabel } from '@/utils/commandReporting';
@@ -220,7 +220,7 @@ export default function RankStructure(){
   // An officer on approved leave is still assigned to their substation.
   // The command card uses availability, but assignment rosters must not
   // silently remove people merely because they're off duty or on leave.
-  const active=useMemo(()=>users.filter(person=>isOperational(person) && (isCompanyCommand || !hasSupervisorAccess(user) || withinPersonnelOversightScope(user, person))).sort(comparePersonnel),[users,isAdmin,user?.id,user?.platoon,user?.oversight_platoon,user?.division,user?.subdivision,user?.substation,user?.rank,availabilityTick]);
+  const active=useMemo(()=>users.filter(person=>isOperational(person)).sort(comparePersonnel),[users,isAdmin,user?.id,user?.platoon,user?.oversight_platoon,user?.division,user?.subdivision,user?.substation,user?.rank,availabilityTick]);
 
   if(!allowed) return <div className="p-8 text-center"><Shield className="mx-auto mb-3 h-12 w-12 text-slate-500"/><h2 className="text-xl font-bold">Access Required</h2></div>;
   return <div className="min-h-screen min-w-0 overflow-x-hidden bg-slate-950 px-3 py-4 text-white sm:px-5 md:p-7"><div className="mx-auto max-w-7xl space-y-5">

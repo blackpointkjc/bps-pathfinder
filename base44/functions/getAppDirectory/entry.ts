@@ -80,6 +80,8 @@ function safeUser(entry: any, full = false, includePrivateSelf = false) {
     oversight_platoon: entry.oversight_platoon || '',
     supervisor_id: entry.supervisor_id || '',
     supervisor_name: entry.supervisor_name || '',
+    next_level_supervisor_id: entry.next_level_supervisor_id || '',
+    next_level_supervisor_name: entry.next_level_supervisor_name || '',
     mobile_phone: entry.mobile_phone || '',
     unit_number: entry.unit_number || '',
     badge_number: entry.badge_number || '',

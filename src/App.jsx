@@ -96,6 +96,10 @@ const DATA_SYNC_TERMS = {
 
 const FUNCTION_SYNC_TERMS = {
   updateUser: DATA_SYNC_TERMS.User,
+  managePromotions: [...DATA_SYNC_TERMS.User,'platoon','promotion','announcement'],
+  applyScheduledPromotions: [...DATA_SYNC_TERMS.User,'platoon','promotion','announcement'],
+  reconcilePlatoonReporting: [...DATA_SYNC_TERMS.User,'platoon','promotion'],
+  manageCompanyPlatoons: ['platoon','rank','personnel','directory'],
   createPortalAccount: DATA_SYNC_TERMS.User,
   manageHRDivisions: DATA_SYNC_TERMS.Division,
   manageLocations: DATA_SYNC_TERMS.Location,

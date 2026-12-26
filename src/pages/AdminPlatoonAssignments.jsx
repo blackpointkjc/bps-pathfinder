@@ -69,7 +69,8 @@ export default function AdminPlatoonAssignments() {
     };
     const response = await base44.functions.invoke('updateUser', { userId:user.id, updates });
     const payload = response?.data || response || {};
-    if (payload.error) throw new Error(payload.error);
+    if (payload.error||payload.success!==true) throw new Error(payload.error||'Assignment was not confirmed saved.');
+    if(payload.warnings?.some(w=>String(w).includes('Reporting synchronization')))toast.warning('Assignment saved; reporting repair is still needed.');
   };
 
   const syncReporting=async(region,platoon)=>{
