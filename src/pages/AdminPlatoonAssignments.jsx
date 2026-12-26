@@ -43,7 +43,7 @@ export default function AdminPlatoonAssignments(){
  const repair=async()=>{if(!region||!platoon)return;setSyncing(true);try{const res=await base44.functions.invoke('reconcilePlatoonReporting',{region,platoon});const p=res?.data||res||{};if(p.error||!p.success)throw new Error(p.error||'Repair was not confirmed');toast.success(p.complete?'Reporting chain repaired.':'Partial repair. Run again to finish.');await refresh();}catch(e){toast.error(e.message);}finally{setSyncing(false);}};
  if(!me)return <div className="p-4 text-slate-400">Loading assignment access…</div>;
  if(!allowed)return <div className="p-4">Administrator access required.</div>;
- const unavailable=directory.isError||platoonQuery.isError||directory.data?.load_errors?.length;
+ const unavailable=directory.isError||platoonQuery.isError||directory.data?.load_errors?.length||directory.data?.meta?.degraded_sources?.some(source=>['users','divisions'].includes(source));
  const supervisor=selected?previewAutomaticSupervisor({...selected,...state},operational.map(u=>u.id===selected.id?{...u,...state}:u)):null;
  const hasChanges=selected&&JSON.stringify(state)!==JSON.stringify(assignmentDraft(selected));
  return <section className="space-y-4 text-slate-100">

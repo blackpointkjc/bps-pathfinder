@@ -72,54 +72,6 @@ function holidayName(value: unknown) {
   return '';
 }
 
-function annualFederalTax(taxable: number, status: string) {
-  if (status === 'married_joint') {
-    if (taxable <= 23200) return taxable * .10;
-    if (taxable <= 94300) return 2320 + (taxable - 23200) * .12;
-    if (taxable <= 201050) return 10852 + (taxable - 94300) * .22;
-    if (taxable <= 383900) return 34337 + (taxable - 201050) * .24;
-    if (taxable <= 487450) return 78221 + (taxable - 383900) * .32;
-    if (taxable <= 731200) return 111357 + (taxable - 487450) * .35;
-    return 196669.5 + (taxable - 731200) * .37;
-  }
-  if (status === 'head_of_household') {
-    if (taxable <= 16550) return taxable * .10;
-    if (taxable <= 63100) return 1655 + (taxable - 16550) * .12;
-    if (taxable <= 100500) return 7241 + (taxable - 63100) * .22;
-    if (taxable <= 191950) return 15469 + (taxable - 100500) * .24;
-    if (taxable <= 243700) return 37417 + (taxable - 191950) * .32;
-    if (taxable <= 609350) return 53977 + (taxable - 243700) * .35;
-    return 181954.5 + (taxable - 609350) * .37;
-  }
-  if (taxable <= 11600) return taxable * .10;
-  if (taxable <= 47150) return 1160 + (taxable - 11600) * .12;
-  if (taxable <= 100525) return 5426 + (taxable - 47150) * .22;
-  if (taxable <= 191950) return 17168.5 + (taxable - 100525) * .24;
-  if (taxable <= 243725) return 39110.5 + (taxable - 191950) * .32;
-  if (taxable <= 609350) return 55678.5 + (taxable - 243725) * .35;
-  return 183647.25 + (taxable - 609350) * .37;
-}
-
-function withholding(gross: number, officer: any, payPeriods: number) {
-  let annualWages = gross * payPeriods + Number(officer.w4_step4a_other_income || 0);
-  annualWages = Math.max(0, annualWages - Number(officer.w4_step4b_deductions || 0));
-  const filing = officer.tax_filing_status || 'single';
-  const standard = filing === 'married_joint' ? 29200 : filing === 'head_of_household' ? 21900 : 14600;
-  let federal = Math.max(0, annualFederalTax(Math.max(0, annualWages - standard), filing) - Number(officer.w4_step3_dependents_amount || 0));
-  federal = federal / payPeriods + Number(officer.w4_step4c_extra_withholding || 0);
-  if (officer.exempt_from_federal_tax) federal = 0;
-
-  let state = 0;
-  if (officer.work_state === 'VA') {
-    state = gross <= 3000 ? gross * .02 : gross <= 5000 ? 60 + (gross - 3000) * .03 : gross <= 17000 ? 120 + (gross - 5000) * .05 : 720 + (gross - 17000) * .0575;
-  } else if (officer.work_state === 'MD') state = gross * .0575;
-  else if (officer.work_state === 'DC') state = gross * .065;
-  else if (officer.work_state === 'NC') state = gross * .0475;
-  state = Math.max(0, state - Number(officer.state_withholding_allowances || 0) * 38.46);
-  if (officer.exempt_from_state_tax) state = 0;
-  return { federal, state };
-}
-
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);

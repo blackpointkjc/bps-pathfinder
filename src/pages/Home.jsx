@@ -1,3 +1,4 @@
+import WorkspaceActionDashboard from '../components/workspace/WorkspaceActionDashboard.jsx';
 import {useWorkspaceToolUsage} from '@/lib/useWorkspaceToolUsage';
 import {frequentTools} from '@/lib/workspaceToolUsage';
 import {FIELD_TASKS} from '@/lib/mobileFieldLayout';
@@ -80,6 +81,7 @@ export default function Home(){
    {showPreviewPanel&&<WorkspaceRolePreviewBar options={options} role={isPreview?requestedRole:''} onChoose={chooseRole}/>}
    {(cad||dispatch)&&<section className="ops-command-launch" aria-label="Operational workspaces"><div className="ops-command-actions">{cad&&<WorkspaceDestination tool={{page:cad,label:"Open CAD"}} className="ops-command-primary" to={createPageUrl(cad)}><RadioTower size={17}/> Open CAD <UnreadBadge pages={cadUnread}/><ArrowUpRight size={15}/></WorkspaceDestination>}{dispatch&&<WorkspaceDestination tool={{page:dispatch,label:"Open Dispatch"}} className="ops-command-secondary" to={createPageUrl(dispatch)}><RadioTower size={17}/> Open Dispatch <UnreadBadge pages={dispatchUnread}/><ArrowUpRight size={15}/></WorkspaceDestination>}</div></section>}
    {mobileField&&overview&&fieldTasks.length>0&&<section className="ops-field-actions" aria-label="Officer field tools"><h2>Field tools</h2><div>{fieldTasks.map(([page,label,icon])=>{const Icon=({calls:RadioTower,clock:Clock3,scan:ScanLine,report:FileText,calendar:Calendar,map:MapIcon})[icon];return <WorkspaceDestination key={page} tool={{page,label}} to={createPageUrl(page)}><Icon size={21}/><strong>{label}</strong><UnreadBadge page={page}/></WorkspaceDestination>})}</div></section>}
+   {overview&&<WorkspaceActionDashboard user={user} preview={isPreview}/>}
    <div className="ops-overview-grid" data-overview={overview}>
     <section className="ops-favorites ops-favorites-band" aria-label="Favorites" data-has-secondary={frequent.length>0||(!favorites.length&&quick.length>0)}>
       <div className="ops-favorite-main">
