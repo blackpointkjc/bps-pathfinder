@@ -1,8 +1,8 @@
 import { invalidateAppDirectory } from '@/lib/appDirectory';
 import { comparePersonnel } from '@/utils/rankPolicy';
 import { reportingLabel } from '@/utils/commandReporting';
-import { useMemo, useState } from 'react';
-import { base44 } from '@/api/base44Client';
+import { useMemo, useState, useEffect } from 'react';
+import { base44,clearBase44ReadCacheMatching } from '@/api/base44Client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -32,7 +32,7 @@ export default function AdminPlatoonAssignments() {
       if (payload.error) throw new Error(payload.error);
       return payload.users || [];
     },
-    enabled:!!me,
+    enabled:!!me,staleTime:0,refetchOnMount:'always',refetchOnWindowFocus:true,refetchInterval:60000,
   });
   const { data:platoons=[] } = useQuery({
     queryKey:['companyPlatoons'],enabled:!!me,
@@ -43,6 +43,11 @@ export default function AdminPlatoonAssignments() {
       return payload.platoons||[];
     },staleTime:60000,
   });
+  useEffect(()=>{
+    const refresh=()=>{clearBase44ReadCacheMatching('function:getAppDirectory:');queryClient.invalidateQueries({queryKey:['platoonUsers']});};
+    window.addEventListener('bps:personnel-updated',refresh);
+    return()=>window.removeEventListener('bps:personnel-updated',refresh);
+  },[queryClient]);
   const availablePlatoons = user => {
     const region=String(user?.division||'').trim().toLowerCase();
     const managed=platoons.filter(item=>item.active!==false && String(item.region||'').trim().toLowerCase()===region).map(item=>item.name);
@@ -88,6 +93,7 @@ export default function AdminPlatoonAssignments() {
       await queryClient.invalidateQueries({ queryKey:['platoonUsers'] });
       await queryClient.invalidateQueries({ queryKey:['allUsersRank'] });
       await queryClient.invalidateQueries({ queryKey:['rankStructureSnapshotV6'] });
+      invalidateAppDirectory();window.dispatchEvent(new Event('bps:personnel-updated'));
       toast.success('Platoon assignment and automatic reporting chain saved');
     },
     onError: error => toast.error(error.message || 'Unable to save assignment'),

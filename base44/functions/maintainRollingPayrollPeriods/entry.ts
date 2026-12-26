@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
       const year = Number(startDate.slice(0, 4));
       if (nextNumber > 27) nextNumber = 1;
       const periodName = `PP ${String(nextNumber).padStart(2, '0')}-${year}`;
-      const today = fmt(now);
+      const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
       const row = {
         period_name: periodName,
         start_date: startDate,
@@ -100,9 +100,9 @@ Deno.serve(async (req) => {
     if (generated.length) await base44.asServiceRole.entities.PayrollPeriod.bulkCreate(generated);
 
     const all = await base44.asServiceRole.entities.PayrollPeriod.list('start_date', 1000);
-    const today = fmt(now);
+    const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
     await Promise.all((all || []).map((period: any) => {
-      const status = today < period.start_date ? 'upcoming' : today <= period.end_date ? 'current' : 'closed';
+      const status = period.status==='closed'||today>period.end_date?'closed':today<period.start_date?'upcoming':'current';
       return period.status === status ? Promise.resolve() : base44.asServiceRole.entities.PayrollPeriod.update(period.id, { status });
     }));
 

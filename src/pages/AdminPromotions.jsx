@@ -54,7 +54,7 @@ export default function AdminPromotions(){
    setRoster(users.officers||[]);setHistory(events.events||[]);
   }catch(err){setError(err.message||'Personnel roster unavailable');}finally{setLoading(false)}
  };
- useEffect(()=>{void reload();},[]);
+ useEffect(()=>{void reload();const refresh=()=>void reload();window.addEventListener('bps:personnel-updated',refresh);return()=>window.removeEventListener('bps:personnel-updated',refresh);},[]);
  const selected=roster.find(officer=>officer.id===form.officer_id);
  const availablePlatoons=[...new Set(platoons.filter(p=>p.active!==false&&String(p.region||'').trim().toLowerCase()===String(selected?.division||'').trim().toLowerCase()).map(p=>String(p.name||'').replace(/^Platoon\s+/i,'').trim()).filter(Boolean))];
  const commandPlatoons=[...new Set(platoons.filter(p=>p.active!==false).map(p=>String(p.name||'').replace(/^Platoon\s+/i,'').trim()).filter(Boolean))];
@@ -104,7 +104,7 @@ export default function AdminPromotions(){
    else toast.success(result.scheduled?'Promotion scheduled for the chosen future date.':'Promotion effective now. Officer rank, photo, access and command have been updated.');
    setComplete(result);setPreview(null);setConfirm(false);
    invalidateAppDirectory?.();
-   for(const key of ['portalUsers','currentUser','adminPreviewPeople','directoryUsers','announcements','personnel','platoon','rankStructureSnapshotV6','rankCommanderPortrait','rankOfficerPhotoFull'])cache.invalidateQueries({queryKey:[key]});
+   for(const key of ['portalUsers','currentUser','adminPreviewPeople','directoryUsers','announcements','personnel','platoon','platoonUsers','rankStructureSnapshotV6','rankCommanderPortrait','rankOfficerPhotoFull'])cache.invalidateQueries({queryKey:[key]});
    window.dispatchEvent(new CustomEvent('bps-unread-refresh'));
    window.dispatchEvent(new Event('bps:personnel-updated'));
    await reload();

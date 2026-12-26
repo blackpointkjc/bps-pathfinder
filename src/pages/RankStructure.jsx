@@ -13,7 +13,7 @@ import { Shield, Mail, Phone, Printer } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { isOperationalOfficer } from '@/lib/directoryUtils';
-import { base44 } from '@/api/base44Client';
+import { base44,clearBase44ReadCacheMatching } from '@/api/base44Client';
 import { createPageUrl } from '@/utils';
 import { useAuth } from '@/lib/AuthContext';
 
@@ -113,7 +113,7 @@ function FocusedRankFlow({ users, viewer, commands = [], platoonDefinitions = []
   const platoons=distinct([...platoonDefinitions.filter(p=>String(p.region||'').toLowerCase()===String(region||'').toLowerCase() && p.active!==false).map(p=>p.name||p.platoon),...users.filter(person=>person.division===region && person.platoon && person.platoon!=='Command').map(person=>person.platoon)]);
   const fixedPlatoon=viewer?.oversight_platoon||viewer?.platoon||'';
   const platoon=companyAccess?(platoons.includes(chosenPlatoon)?chosenPlatoon:platoons[0]||''):fixedPlatoon;
-  const platoonPeople=users.filter(person=>person.division===region&&person.platoon===platoon);
+  const platoonPeople=users.filter(person=>String(person.division||'').trim().toLowerCase()===String(region||'').trim().toLowerCase()&&String(person.platoon||'').trim().toLowerCase()===String(platoon||'').trim().toLowerCase());
   const commander=commands.find(entry=>entry.platoon===platoon&&entry.region===region)||null;
   // A continuous, single chain of command rather than rank-labeled blocks or station branches.
   const commandPhoto=commander?.profile_photo_url||'';
@@ -213,7 +213,7 @@ export default function RankStructure(){
   });
   const users=displayRoster.officers||[];
   const commands=displayRoster.commands||[];
-  useEffect(()=>{const onPerson=()=>refetchRoster();window.addEventListener('bps:personnel-updated',onPerson);return()=>window.removeEventListener('bps:personnel-updated',onPerson);},[refetchRoster]);
+  useEffect(()=>{const onPerson=()=>{clearBase44ReadCacheMatching('function:getSupervisorWorkspaceRecords:');refetchRoster();};window.addEventListener('bps:personnel-updated',onPerson);return()=>window.removeEventListener('bps:personnel-updated',onPerson);},[refetchRoster]);
   const roles=rolesOf(user);
   const allowed=hasSupervisorAccess(user)||roles.has('officer')||roles.has('cad_access');
   const availabilityTick=useAvailabilityClock();

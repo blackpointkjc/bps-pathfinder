@@ -224,6 +224,10 @@ if (typeof window !== 'undefined' && !window.__bpsDirectorySyncInstalled) {
     }
     if (kind === 'function') return [
       'updateUser',
+      'managePromotions',
+      'applyScheduledPromotions',
+      'reconcilePlatoonReporting',
+      'manageCompanyPlatoons',
       'updatePersonnelPhoto',
       'createPortalAccount',
       'manageHRDivisions',

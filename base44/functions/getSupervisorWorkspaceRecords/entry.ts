@@ -60,7 +60,7 @@ const activePlatoonCommand=(people:any[],platoon:string,region:string)=>{
 let personnelCache:{at:number,staff:any[],configured:any[]}|null=null;
 let personnelLoading:Promise<{at:number,staff:any[],configured:any[]}>|null=null;
 async function personnelDirectory(sdk:any){
- if(personnelCache && Date.now()-personnelCache.at<15000)return personnelCache;
+ // Fetch the current User records; concurrent reads still share one in-flight load.
  if(!personnelLoading)personnelLoading=(async()=>{
    const [roster,configured]=await Promise.all([
       sdk.asServiceRole.entities.User.list('last_name',1000),
@@ -126,7 +126,7 @@ if(!await verifiedPS(sdk,me,req))return Response.json({error:'Additional email v
     const commands=visible.map(p=>activePlatoonCommand(activeOfficers,p.platoon,p.region));
     const company=(admin(me)||commandWide(me))?activePersonnel.filter(isCompanyCommandRank):[];
     const selected=[...new Map([...allowed,...company].map((p:any)=>[String(p.id),p])).values()];
-    const officers=selected.map((p:any)=>({id:p.id,email:p.email,first_name:p.first_name||'',last_name:p.last_name||'',rank:p.rank,platoon:p.platoon||'',division:p.division||'',subdivision:p.subdivision||'',substation:p.substation||'',badge_number:p.badge_number||'',unit_number:p.unit_number||'',work_email:p.work_email||p.email||'',mobile_phone:p.mobile_phone||p.phone_number||p.cell_phone||'',assigned_location:p.assigned_location||'',assigned_site_name:p.assigned_site_name||'',supervisor_id:p.supervisor_id||'',employment_status:p.employment_status||'active',updated_date:p.updated_date||'',oversight_platoon:p.oversight_platoon||'',profile_photo_url:String(p.profile_photo_url||'').length<=150000?p.profile_photo_url||'':''}));
+    const officers=selected.map((p:any)=>({id:p.id,email:p.email,role:p.role||'user',additional_roles:(Array.isArray(p.additional_roles)?p.additional_roles:[]).filter((r:any)=>n(r)!=='full_access'||p.id==='6ae7d733d4b1a647cd3e6f38'),is_supervisor:p.is_supervisor===true,account_status:p.account_status||'',disabled:p.disabled===true,first_name:p.first_name||'',last_name:p.last_name||'',rank:p.rank,platoon:p.platoon||'',division:p.division||'',subdivision:p.subdivision||'',substation:p.substation||'',badge_number:p.badge_number||'',unit_number:p.unit_number||'',work_email:p.work_email||p.email||'',mobile_phone:p.mobile_phone||p.phone_number||p.cell_phone||'',assigned_location:p.assigned_location||'',assigned_site_name:p.assigned_site_name||'',supervisor_id:p.supervisor_id||'',supervisor_name:p.supervisor_name||'',next_level_supervisor_id:p.next_level_supervisor_id||'',next_level_supervisor_name:p.next_level_supervisor_name||'',employment_status:p.employment_status||'active',updated_date:p.updated_date||'',oversight_platoon:p.oversight_platoon||'',profile_photo_url:String(p.profile_photo_url||'').length<=150000?p.profile_photo_url||'':''}));
     return Response.json({success:true,officers,platoon_commands:commands,platoons:visible.map(p=>({name:p.platoon,platoon:p.platoon,region:p.region,active:true})),regions:[...new Set(visible.map(p=>p.region))]});
   }
   const [users,sites,rows]=await Promise.all([

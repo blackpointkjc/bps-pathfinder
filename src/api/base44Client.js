@@ -510,11 +510,12 @@ function invalidateReadCacheForWrite(meta = {}) {
       addFunction('getMyScheduleData');
       addFunction('getWelcomeBriefingData');
     }
+    if(name==='maintainRollingPayrollPeriods')addEntity('PayrollPeriod');
     if (name === 'manageDepartmentInbox') {addEntity('Notification');addFunction('getWelcomeBriefingData');}
     if (name === 'manageLocations') { addEntity('Location'); addFunction('getAppDirectory'); addFunction('getNavigationLocations'); }
     if (name === 'manageHRDivisions') { addEntity('Division'); addFunction('getAppDirectory'); }
-    if (['updateUser','createPortalAccount','manageClientAssignments','manageOfficerCertifications','syncCertToOfficer'].includes(name)) {
-      addEntity('User'); addFunction('getAppDirectory'); addFunction('getOfficerDirectory'); prefixes.add('auth:me:');
+    if (['updateUser','createPortalAccount','manageClientAssignments','manageOfficerCertifications','syncCertToOfficer','managePromotions','applyScheduledPromotions','reconcilePlatoonReporting','manageCompanyPlatoons'].includes(name)) {
+      addEntity('User'); addFunction('getAppDirectory'); addFunction('getOfficerDirectory'); addFunction('getSupervisorWorkspaceRecords'); addFunction('managePromotions'); prefixes.add('auth:me:');
     }
     if (/schedule|plannedshift|callout|updateuser/i.test(name)) addFunction('getCallOutShifts');
     if (/performance|timeentr|schedule|report|complaint|commendation|feedback|training|callout|duty/i.test(name)) {
