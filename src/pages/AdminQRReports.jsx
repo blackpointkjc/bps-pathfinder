@@ -1,3 +1,6 @@
+import QRPatrolMap from '@/components/qr/QRPatrolMap';
+import { scanGpsLabel,scanPin } from '@/lib/qrScanLocation';
+import { readQRReportScans,applyQRScanReportEvent } from '@/lib/qrReportScans';
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,17 +37,14 @@ export default function AdminQRReports() {
   };
 
   // Primary source: live QRScanEvents — poll every 30 seconds
-  const { data: allScans = [], dataUpdatedAt } = useQuery({
+  const scanQuery = useQuery({
     queryKey: ['adminLiveQRScans', filterDate],
     queryFn: async () => {
-      const params = {};
-      if (filterDate) params.scanned_date = filterDate;
-      return await base44.entities.QRScanEvent.filter(params, '-scanned_at', 500);
+      return readQRReportScans(base44,{scanned_date:filterDate});
     },
-    enabled: user?.role === 'admin',
+    enabled: user?.role === 'admin' && !!filterDate,
     refetchInterval: 2 * 60 * 1000,
     staleTime: 20000,
-    placeholderData: (prev) => prev,
   });
 
   // Fetch active checkpoints and property duty rules so this report follows QR Manager.
@@ -67,23 +67,14 @@ export default function AdminQRReports() {
   useEffect(() => {
     if (user?.role !== 'admin') return;
     const key = ['adminLiveQRScans', filterDate];
-    const unsub = base44.entities.QRScanEvent.subscribe((event) => {
-      if (event.type === 'create' && event.data?.scanned_date === filterDate) {
-        queryClient.setQueryData(key, (old = []) => {
-          if (old.find(s => s.id === event.data.id)) return old;
-          return [event.data, ...old];
-        });
-      } else if (event.type === 'update') {
-        queryClient.setQueryData(key, (old = []) =>
-          old.map(s => s.id === event.id ? event.data : s)
-        );
-      }
-    });
+    const unsub=base44.entities.QRScanEvent.subscribe(event=>queryClient.setQueryData(key,old=>applyQRScanReportEvent(old,event,scan=>scan.scanned_date===filterDate)));
     return unsub;
   }, [user?.role, filterDate, queryClient]);
 
   if (user?.role !== 'admin') return <div className="p-8 text-center text-slate-500">Admin access required.</div>;
 
+  const dataUpdatedAt=scanQuery.dataUpdatedAt;
+  const allScans=(scanQuery.data||[]).filter(s=>s.scanned_date===filterDate);
   // Group scans by officer + site for the selected date
   const groupMap = {};
   for (const scan of allScans) {
@@ -129,6 +120,8 @@ export default function AdminQRReports() {
 
   // Build filter options
   const allSites = [...new Set(allScans.map(s => s.property_site).filter(Boolean))].sort();
+  const activeGroup=filtered.find(g=>g.key===viewGroup);
+  const filteredScans=filtered.flatMap(g=>g.scans);
   const allOfficers = [...new Map(allScans.map(s => [s.officer_email, { email: s.officer_email, name: s.officer_name || s.officer_email }])).values()];
 
   return (
@@ -170,13 +163,16 @@ export default function AdminQRReports() {
         </Select>
       </div>
 
+      {scanQuery.isError&&<div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">Patrol scan records could not be loaded. <button type="button" className="font-semibold underline" onClick={()=>scanQuery.refetch()}>Retry</button></div>}
+      {scanQuery.isPending&&filterDate&&<p role="status" className="p-3 text-sm text-slate-500">Loading patrol scans…</p>}
+      {!scanQuery.isPending&&!scanQuery.isError&&<QRPatrolMap scans={filteredScans} title="Recorded patrol locations"  />}
       {/* Live scan groups */}
       <div className="space-y-3">
-        {filtered.length === 0 && (
+        {!scanQuery.isPending&&!scanQuery.isError&&filtered.length === 0 && (
           <div className="text-center py-12 text-slate-400">
             <QrCode className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p className="font-medium">No scan activity found for {filterDate || 'this date'}.</p>
-            <p className="text-sm mt-1">Scans appear here within 10 seconds of being logged.</p>
+            <p className="text-sm mt-1">Scans appear after the device has synchronized.</p>
           </div>
         )}
         {filtered.map(g => (
@@ -184,7 +180,7 @@ export default function AdminQRReports() {
             key={g.key}
             className="hover:shadow-md transition-shadow cursor-pointer border-l-4"
             style={{ borderLeftColor: g.missedCheckpoints.length > 0 ? '#ef4444' : '#22c55e' }}
-            onClick={() => setViewGroup(g)}
+            onClick={() => setViewGroup(g.key)}
           >
             <CardContent className="p-4">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
@@ -246,16 +242,16 @@ export default function AdminQRReports() {
       </div>
 
       {/* Detail dialog */}
-      {viewGroup && (
-        <Dialog open={!!viewGroup} onOpenChange={() => setViewGroup(null)}>
-          <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto p-3 sm:p-6">
+      {activeGroup && (
+        <Dialog open={!!activeGroup} onOpenChange={() => setViewGroup(null)}>
+          <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] max-w-4xl overflow-y-auto p-3 sm:p-6">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <QrCode className="w-5 h-5 text-blue-600" />
-                {getOfficerDisplay(viewGroup.officer_email, viewGroup.officer_name)} — {viewGroup.property_site}
+                {getOfficerDisplay(activeGroup.officer_email, activeGroup.officer_name)} — {activeGroup.property_site}
               </DialogTitle>
             </DialogHeader>
-            <ScanDetailView group={viewGroup} allCheckpoints={allCheckpoints} filterDate={filterDate} />
+            <ScanDetailView group={activeGroup} allCheckpoints={allCheckpoints} filterDate={filterDate} />
           </DialogContent>
         </Dialog>
       )}
@@ -351,6 +347,8 @@ function ScanDetailView({ group, allCheckpoints }) {
         </div>
       </div>
 
+      <QRPatrolMap scans={group.scans} title="Officer patrol locations"  />
+
       {/* Hourly breakdown */}
       {hourlyRounds.length > 0 ? (
         <div>
@@ -428,6 +426,7 @@ function ScanDetailView({ group, allCheckpoints }) {
               <div>
                 <p className="font-medium text-slate-900">{s.checkpoint_name_snapshot}</p>
                 <p className="text-xs text-slate-500">{s.location_label_snapshot}</p>
+                <p className="text-xs text-slate-600">{scanGpsLabel(s)}</p>
                 {s.officer_note && <p className="text-xs text-blue-600 italic">"{s.officer_note}"</p>}
               </div>
               <div className="text-right flex-shrink-0">
