@@ -53,6 +53,7 @@ export default function AdminDashboard() {
       return payload;
     },
     onSuccess: (_payload, task) => {
+      queryClient.invalidateQueries({queryKey:['workspaceActionQueue']});
       queryClient.setQueryData(['adminDashboardWorkQueue'], current => {
         if (!current) return current;
         const tasks = (current.tasks || []).filter(item => item.id !== task.id);
