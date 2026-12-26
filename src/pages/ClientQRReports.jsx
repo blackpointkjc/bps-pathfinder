@@ -1,7 +1,7 @@
 import QRPatrolMap from '@/components/qr/QRPatrolMap';
 import { scanGpsLabel } from '@/lib/qrScanLocation';
 import { readQRReportScans,applyQRScanReportEvent } from '@/lib/qrReportScans';
-import { getClientPortalUser } from '@/utils/clientPreview';
+import { getClientPortalUser, getClientPreviewId } from '@/utils/clientPreview';
 import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,7 +28,7 @@ export default function ClientQRReports() {
   const { data: officers = [] } = useQuery({
     queryKey: ["clientQROfficerDirectory"],
     queryFn: async () => {
-      const response = await base44.functions.invoke('getClientOfficerDirectory', { officerEmails: [] });
+      const response = await base44.functions.invoke('getClientOfficerDirectory', { officerEmails: [],client_id:getClientPreviewId()||undefined });
       return response?.data?.officers || response?.officers || [];
     },
     staleTime: 300000,
@@ -53,7 +53,7 @@ export default function ClientQRReports() {
     queryKey: ["clientQRScanEvents", user?.id, clientLocations.join(","), filterDate],
     queryFn: async () => {
       if (!clientLocations.length) return [];
-      const response=await base44.functions.invoke('getClientOfficerDirectory',{action:'qr_scans',date:filterDate});const data=response.data||response;if(data.error)throw new Error(data.error);return data.scans||[];
+      const response=await base44.functions.invoke('getClientOfficerDirectory',{action:'qr_scans',date:filterDate,client_id:getClientPreviewId()||undefined});const data=response.data||response;if(data.error)throw new Error(data.error);return data.scans||[];
     },
     enabled: !!filterDate && clientLocations.length > 0,
     refetchInterval: 2 * 60 * 1000,

@@ -38,7 +38,7 @@ export default function ClientFeedback() {
   const { data: officers = [] } = useQuery({
     queryKey: ['clientFeedbackOfficerDirectory'],
     queryFn: async () => {
-      const response = await base44.functions.invoke('getClientOfficerDirectory', { officerEmails: [] });
+      const response = await base44.functions.invoke('getClientOfficerDirectory', { officerEmails: [],client_id:getClientPreviewId()||undefined });
       return response?.data?.officers || response?.officers || [];
     },
     enabled: !!user,

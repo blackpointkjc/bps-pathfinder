@@ -68,7 +68,7 @@ export default function ClientReports() {
     queryFn: async () => {
       if (!clientLocations.length) return null;
 
-      const result=await base44.functions.invoke('getClientOfficerDirectory',{action:'reports',start_date:startDate,end_date:endDate});
+      const result=await base44.functions.invoke('getClientOfficerDirectory',{action:'reports',start_date:startDate,end_date:endDate,client_id:getClientPreviewId()||undefined});
       const data=result.data||result;if(data.error)throw new Error(data.error);return data.reports;
     },
     enabled: clientLocations.length > 0,
@@ -82,7 +82,7 @@ export default function ClientReports() {
   const { data: officerDirectory = [] } = useQuery({
     queryKey: ['clientReportOfficerDirectory', reportOfficerEmails.join(',')],
     queryFn: async () => {
-      const response = await base44.functions.invoke('getClientOfficerDirectory', { officerEmails: reportOfficerEmails });
+      const response = await base44.functions.invoke('getClientOfficerDirectory', { officerEmails: reportOfficerEmails,client_id:getClientPreviewId()||undefined });
       return response?.data?.officers || response?.officers || [];
     },
     enabled: reportOfficerEmails.length > 0,

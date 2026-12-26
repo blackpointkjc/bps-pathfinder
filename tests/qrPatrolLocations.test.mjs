@@ -68,5 +68,6 @@ test('scanner and both reports render the same scan map, approved GPS metadata s
  const schema=JSON.parse(readFileSync('base44/entities/QRScanEvent.jsonc','utf8'));
  for(const key of ['gps_latitude','gps_longitude','gps_captured_at','gps_accuracy_m','gps_source','gps_capture_status','client_scan_id'])assert.ok(schema.properties[key]);
  assert.match(readFileSync('src/pages/QRPatrolScan.jsx','utf8'),/const scannedAt=Date.now\(\).*\n.*captureQrFix/);
- assert.match(readFileSync('src/pages/ClientQRReports.jsx','utf8'),/property_site:\{\$in:clientLocations\}/);
+ assert.match(readFileSync('src/pages/ClientQRReports.jsx','utf8'),/action:'qr_scans'/);
+ assert.match(readFileSync('base44/functions/getClientOfficerDirectory/entry.ts','utf8'),/sites\.has\(siteKey\(s\.property_site\)\)/);
 });

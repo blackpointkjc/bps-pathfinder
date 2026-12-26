@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {derivePrivateRecordGrants} from '../base44/shared/businessRolePolicy.ts';
 import {transformSync} from 'esbuild';
 let actor=null,serial=0,deliveries=[],companyAvailable=true,coreAvailable=true,nativeAvailable=true,nativeInvites=[];
 const tables={};
@@ -18,7 +19,7 @@ const sdk={auth:{me:async()=>actor},users:{inviteUser:async(email,role)=>{if(!na
 let registered;
 globalThis.Deno={env:{get:name=>({IA_GRAPH_CLIENT_ID:'test-client',IA_GRAPH_CLIENT_SECRET:'test-secret'}[name]||'')},serve:fn=>{registered=fn;}};
 globalThis.fetch=async(url,opts)=>{if(!companyAvailable)throw Error('company unavailable');if(String(url).includes('/token'))return Response.json({access_token:'x.'+Buffer.from(JSON.stringify({roles:['Mail.Send']})).toString('base64url')+'.x',expires_in:3600});if(String(url).endsWith('/sendMail')){deliveries.push(JSON.parse(opts.body));return new Response(null,{status:202});}throw Error('Network forbidden in fixture');};
-function load(name){registered=null;let source=fs.readFileSync('base44/functions/'+name+'/entry.ts','utf8').replace(/^import .*;\n/gm,'').replace('export default async function(req){','async function handler(req){');source=transformSync(source,{loader:'ts',target:'es2022'}).code;return new Function('createClientFromRequest',source+';return typeof handler==="function"?handler:entry_default;')(()=>sdk);}
+function load(name){registered=null;let source=fs.readFileSync('base44/functions/'+name+'/entry.ts','utf8').replace(/^import .*;\n/gm,'').replace('export default async function(req){','async function handler(req){');source=transformSync(source,{loader:'ts',target:'es2022'}).code;return new Function('createClientFromRequest','derivePrivateRecordGrants',source+';return typeof handler==="function"?handler:entry_default;')(()=>sdk,derivePrivateRecordGrants);}
 const register=load('portalRegistration'),invite=load('createPortalAccount');
 async function call(fn,payload){tables.PortalAuthSession[0].user_id=actor?.id;const r=await fn(new Request('https://test.invalid',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer test-current-session'},body:JSON.stringify(payload)}));return {httpStatus:r.status,...await r.json()};}
 actor=await db.User.create({email:'new@example.test',role:'user',additional_roles:[]});

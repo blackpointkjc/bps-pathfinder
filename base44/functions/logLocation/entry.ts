@@ -366,20 +366,21 @@ Deno.serve(async (req) => {
         const currentId=String(user.current_call_id||primary?.current_call_id||'');
         const rows=currentId?await db.CallAssignment.filter({call_id:currentId},'-assigned_at',150):await db.CallAssignment.filter({unit_id:user.id},'-assigned_at',30);
         const aliases=new Set([String(user.id),String(officerEmail),String(primary?.id||'')]);
+        if(currentId&&!rows.some(r=>aliases.has(String(r.unit_id)))){const units=await db.Unit.filter({user_id:user.id},'-last_update_at',20);for(const unit of units)aliases.add(String(unit.id));}
         const active=(rows||[]).filter(a=>aliases.has(String(a.unit_id))&&['pending','accepted','enroute'].includes(String(a.status||'').toLowerCase()));
         const unique=[...new Set(active.map(a=>String(a.call_id)))];
         if(unique.length===1&&(!currentId||unique[0]===currentId)){
           const assignment=active[0],call=await db.DispatchCall.get(assignment.call_id);
           if(call&&!call.manual_dismissed&&!call.time_cleared&&!['cleared','cancelled','canceled','closed','resolved','completed'].includes(String(call.status||'').toLowerCase())){
-            const fix=gpsResponseProgress({lat:Number(primary.latitude),lng:Number(primary.longitude),accuracy:existingAccuracy,at:existingFixAt},{lat:latitude,lng:longitude,accuracy:acceptedAccuracy,at:deviceFixAt},{lat:Number(call.latitude),lng:Number(call.longitude),accuracy:0,at:0},Date.parse(assignment.assigned_at||''),String(assignment.status).toLowerCase(),call.geo_approximate===true||!hasCoordinates(call.latitude,call.longitude));
+            const fix=gpsResponseProgress({lat:Number(primary.latitude),lng:Number(primary.longitude),accuracy:existingAccuracy,at:existingFixAt},{lat:latitude,lng:longitude,accuracy:acceptedAccuracy,at:deviceFixAt},{lat:Number(call.latitude),lng:Number(call.longitude),accuracy:0,at:0},Date.parse(assignment.assigned_at||''),String(assignment.status).toLowerCase(),call.geo_approximate===true||['low','unmappable'].includes(String(call.geo_confidence||'').toLowerCase())||!hasCoordinates(call.latitude,call.longitude));
             if(fix){
               const latest=await db.User.get(user.id);
               const fresh=await db.CallAssignment.get(assignment.id);
-              if(latest&&!isDispatchDuty(latest)&&!isOutOfOffice(latest)&&['dispatched','enroute','en route'].includes(String(latest.status||'').toLowerCase())&&(!latest.current_call_id||String(latest.current_call_id)===String(call.id))&&fresh&&['pending','accepted','enroute'].includes(String(fresh.status||'').toLowerCase())&&!(fresh.status==='enroute'&&fix.status==='enroute')){
+              if(latest&&(!latest.status_since||Date.parse(latest.status_since)<=deviceFixAt)&&!isDispatchDuty(latest)&&!isOutOfOffice(latest)&&['dispatched','enroute','en route'].includes(String(latest.status||'').toLowerCase())&&(!latest.current_call_id||String(latest.current_call_id)===String(call.id))&&fresh&&['pending','accepted','enroute'].includes(String(fresh.status||'').toLowerCase())&&!(fresh.status==='enroute'&&fix.status==='enroute')){
                 const at=new Date(deviceFixAt).toISOString(),display=fix.status==='on_scene'?'On Scene':'Enroute';
                 const patch={status:fix.status,...(!fresh.accepted_at?{accepted_at:at,acknowledgement_source:'verified_gps'}:{}),...(fix.approaching&&!fresh.enroute_at?{enroute_at:at}:{}),...(fix.status==='on_scene'&&!fresh.on_scene_at?{on_scene_at:at,arrival_source:'verified_gps'}:{})};
                 const claim=await db.CallAssignment.updateMany({id:fresh.id,status:fresh.status},{$set:patch});
-                const changed=Number(claim?.modified_count??claim?.updated_count??claim?.updated??claim?.matched_count??0);
+                const changed=Number(claim?.updated??0);
                 if(changed>0){
                   const info=(String(call.incident||'Call for service')+' · '+String(call.location||'')).slice(0,500);
                   const state={status:display,current_call_id:call.id,current_call_info:info,status_since:at,last_updated:now};

@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
     if(input.action==='qr_scans'){
       const date=String(input.date||'');
       if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return Response.json({error:'Valid scan date required'},{status:400});
-      const scans=await db.QRScanEvent.filter({scanned_date:date},'-scanned_at',5000);
+      const scans=[];for(let skip=0;skip<20000;skip+=500){const page=await db.QRScanEvent.filter({scanned_date:date},'-scanned_at',500,skip);scans.push(...page);if(page.length<500)break;}
       return Response.json({scans:scans.filter(s=>sites.has(siteKey(s.property_site))).map(({attached_officer_emails,...s})=>s)});
     }
     if(input.action==='reports'){
@@ -61,13 +61,14 @@ Deno.serve(async (req) => {
       return Response.json({reports:result});
     }
     const week=String(input.week_start_date||'');
-    const allSchedules=await db.Schedule.list('-shift_date',2000);
+    const weekEnd=/^\d{4}-\d{2}-\d{2}$/.test(week)?new Date(Date.parse(week+'T00:00:00Z')+6*86400000).toISOString().slice(0,10):'';
+    const allSchedules=input.action==='schedule'&&weekEnd?await db.Schedule.filter({shift_date:{$gte:week,$lte:weekEnd}},'shift_date',1000):await db.Schedule.list('-shift_date',1000);
     const schedules=allSchedules.filter(s=>s.archived!==true&&sites.has(siteKey(s.location)));
     const permittedEmails=new Set(schedules.map(s=>String(s.officer_email||'').toLowerCase()).filter(Boolean));
     if(input.action==='schedule'){
       const statuses=/^\d{4}-\d{2}-\d{2}$/.test(week)?await db.ScheduleWeekStatus.filter({week_start_date:week},'-updated_date',1):[];
       const status=statuses[0];
-      const end=week?new Date(Date.parse(week+'T00:00:00Z')+6*86400000).toISOString().slice(0,10):'';
+      const end=weekEnd;
       const rows=week?schedules.filter(s=>s.shift_date>=week&&s.shift_date<=end):[];
       const held=new Set((status?.unpublished_officer_emails||[]).map(e=>String(e).toLowerCase()));
       return Response.json({schedules:status?.is_ready?rows.filter(s=>!held.has(String(s.officer_email||'').toLowerCase())):[],weekStatus:status?{week_start_date:week,is_ready:status.is_ready,unpublished_officer_emails:[]}:null});

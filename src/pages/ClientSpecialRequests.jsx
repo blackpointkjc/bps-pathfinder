@@ -39,7 +39,7 @@ export default function ClientSpecialRequests() {
   const { data: officerDirectory = [] } = useQuery({
     queryKey: ['clientRequestOfficerDirectory'],
     queryFn: async () => {
-      const response = await base44.functions.invoke('getClientOfficerDirectory', { officerEmails: [] });
+      const response = await base44.functions.invoke('getClientOfficerDirectory', { officerEmails: [],client_id:getClientPreviewId()||undefined });
       return response?.data?.officers || response?.officers || [];
     },
     enabled: !!user,
