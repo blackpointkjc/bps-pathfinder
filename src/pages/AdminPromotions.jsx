@@ -3,6 +3,7 @@ import {isFullAccessOwner} from '@/lib/portalAccess';
 import {useEffect,useMemo,useState} from 'react';
 import {base44} from '@/api/base44Client';
 import {invalidateAppDirectory} from '@/lib/appDirectory';
+import {eligibleReportingSupervisors} from '@/utils/automaticReporting';
 import {RANKS,rankLevel} from '@/utils/rankPolicy';
 import {useQueryClient} from '@tanstack/react-query';
 import {Award,ShieldCheck,Users,Megaphone,RefreshCw,AlertTriangle} from 'lucide-react';
@@ -54,13 +55,13 @@ export default function AdminPromotions(){
    setRoster(users.officers||[]);setHistory(events.events||[]);
   }catch(err){setError(err.message||'Personnel roster unavailable');}finally{setLoading(false)}
  };
- useEffect(()=>{void reload();const refresh=()=>void reload();window.addEventListener('bps:personnel-updated',refresh);return()=>window.removeEventListener('bps:personnel-updated',refresh);},[]);
+ useEffect(()=>{void reload();},[]);
  const selected=roster.find(officer=>officer.id===form.officer_id);
  const availablePlatoons=[...new Set(platoons.filter(p=>p.active!==false&&String(p.region||'').trim().toLowerCase()===String(selected?.division||'').trim().toLowerCase()).map(p=>String(p.name||'').replace(/^Platoon\s+/i,'').trim()).filter(Boolean))];
  const commandPlatoons=[...new Set(platoons.filter(p=>p.active!==false).map(p=>String(p.name||'').replace(/^Platoon\s+/i,'').trim()).filter(Boolean))];
  const prospectiveRank=form.new_rank||selected?.rank||'Officer';
  const isCommand=['Colonel','Lt Colonel','Major'].includes(prospectiveRank);
- const eligibleSupervisors=useMemo(()=>roster.filter(officer=>officer.id!==selected?.id&&rankLevel(officer.rank)<rankLevel(prospectiveRank)),[roster,selected?.id,prospectiveRank]);
+ const eligibleSupervisors=useMemo(()=>selected?eligibleReportingSupervisors({...selected,rank:prospectiveRank,platoon:isCommand?'Command':form.platoon,supervisor_id:form.supervisor_id},roster.map(officer=>({...officer,role:officer.system_role}))).sort((a,b)=>rankLevel(a.rank)-rankLevel(b.rank)):[],[roster,selected,prospectiveRank,isCommand,form.platoon,form.supervisor_id]);
  const availableRanks=selected?RANKS.filter(rank=>rankLevel(rank)<=rankLevel(selected.rank)):RANKS;
  const adjust=(key,value)=>{
   setForm(current=>{

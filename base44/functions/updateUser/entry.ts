@@ -5,7 +5,7 @@ import { synchronizeOfficerIdentity } from './synchronizeOfficerIdentity.ts';
 import { normalizeRank, PAY_RANGES, RANK_SERIES, nextUnitNumber } from './rankPolicy.ts';
 import { reconcileAbsences } from './absenceLifecycle.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk';
-import { autoReportingSelection, reportingFields } from './autoReporting.ts';
+import { autoReportingSelection, reportingFields, syncPersonnelReporting } from './autoReporting.ts';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
 async function __portalLoginIsCurrent(request,sdk,user){
  try{
@@ -286,6 +286,10 @@ Deno.serve(async (req) => {
         // hierarchy, so skip expensive officer/dispatch sync reads entirely.
         const identityChanged = ['rank','unit_number','badge_number','email','first_name','last_name','profile_photo_url','additional_roles'].some(field=>updatePayload[field]!==undefined);
         const warnings = identityChanged ? await synchronizeOfficerIdentity(base44.asServiceRole.entities, { ...target, ...updatePayload, id:userId }, target) : [];
+        if (isSystemManager && [...reportingChanges,'employment_status','termination_date','additional_roles'].some(field=>updates[field]!==undefined)){
+          try{await syncPersonnelReporting(base44.asServiceRole.entities,target,verifiedUser);}
+          catch(error){warnings.push('Reporting synchronization needs review: '+String(error?.message||error));}
+        }
 
         // On the first admin approval of an officer, create an actionable
         // certification review for trainers without changing employee roles.

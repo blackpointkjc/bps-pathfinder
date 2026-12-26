@@ -1,3 +1,4 @@
+import {syncPersonnelReporting,eligibleReportingSupervisors} from './autoReporting.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import {createClientFromRequest} from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
@@ -157,12 +158,13 @@ function changePlan(users:any[],input:any,configured:any[]){
  const superId=trim(input.supervisor_id);
  const supervisor=superId?users.find(u=>u.id===superId):null;
  if(superId&&(!isEmployee(supervisor)||supervisor.id===officer.id||rankLevel(supervisor.rank)>=rankLevel(proposed)))throw new Error('Reporting supervisor must be a different active higher-ranking officer.');
+ if(supervisor&&!eligibleReportingSupervisors({...officer,rank:proposed,platoon,supervisor_id:superId},users).some(u=>u.id===superId))throw new Error('Select an eligible higher-ranking supervisor in this regional chain.');
  if(rankLevel(proposed)>2&&!supervisor)throw new Error('Select the higher-ranking command officer who will supervise this officer.');
  const transfer=Boolean(input.transfer_platoon);
  if(transfer&&!supervisorRank(proposed))throw new Error('Platoon command transfer requires Sergeant rank or higher.');
  if(transfer&&!allConfigured.some((name:any)=>key(name)===key(rankLevel(proposed)<=2?oversight:platoon)))throw new Error('Choose an existing regional platoon before transferring its chain of command.');
  const affectedPlatoon=rankLevel(proposed)<=2?oversight:platoon;
- const transfers=transfer?users.filter(u=>isEmployee(u)&&u.id!==officer.id&&u.platoon===affectedPlatoon&&rankLevel(u.rank)>rankLevel(proposed)&&u.supervisor_id!==officer.id):[];
+ const transfers=transfer?users.filter(u=>isEmployee(u)&&u.id!==officer.id&&u.platoon===affectedPlatoon&&key(u.division)===key(officer.division)&&rankLevel(u.rank)>rankLevel(proposed)&&u.supervisor_id!==officer.id):[];
  if(transfers.length>150)throw new Error('Command transfer exceeds 150 officers. Use platoon balance to resolve the roster first.');
  const rolesChanged=nextSystemRole!==trim(officer.role||'user')||
    [...nextRoles].sort().join('|')!==[...(officer.additional_roles||[])].map((v:any)=>trim(v).toLowerCase()).sort().join('|');
@@ -235,7 +237,7 @@ async function applyApprovedPromotion(entities:any,event:any){
   // Reassignment and notifications happen ONLY after the officer's effective update.
   for(const subordinateId of event.planned_transfers||[]){
    const member=await entities.User.get(subordinateId);
-   if(!isEmployee(member)||member.platoon!==(event.oversight_platoon||event.new_platoon)){
+   if(!isEmployee(member)||member.platoon!==(event.oversight_platoon||event.new_platoon)||String(member.division||'').trim().toLowerCase()!==String(after.division||'').trim().toLowerCase()){
     warnings.push('Subordinate '+subordinateId+' is no longer eligible for command transfer');continue;
    }
    await entities.User.update(member.id,{supervisor_id:after.id,supervisor_email:after.email,
@@ -244,6 +246,10 @@ async function applyApprovedPromotion(entities:any,event:any){
    changed++;
    try{await entities.Notification.create({recipient_email:member.email,title:'New Platoon Command',message:`Your new reporting officer is ${after.rank} ${name(after)}. Check your assignment in Pathfinder.`,type:'system_issue',priority:'high',requires_acknowledgment:true,is_read:false,event_key:'promotion-transfer:'+event.id+':'+member.id});}catch(e:any){warnings.push('Subordinate notification pending: '+e.message);}
   }
+  // Effective promotions must refresh the entire affected reporting chain,
+  // not just the promoted officer or the explicitly transferred records.
+  try{await syncPersonnelReporting(entities,user,after);}
+  catch(error){warnings.push('Reporting synchronization needs review: '+String(error?.message||error));}
   const email=after.email||event.officer_email;
   try{await entities.Notification.create({recipient_email:email,title:'Personnel Promotion Effective',message:`Your personnel change is now effective: ${event.new_rank}, unit ${event.new_unit}. Please review your assignment.`,type:'system_issue',priority:'high',requires_acknowledgment:true,is_read:false,event_key:'promotion-effective:'+event.id});}catch(e:any){warnings.push('Officer notification pending: '+e.message);}
   const title=event.previous_rank===event.new_rank?'🎖️ OFFICIAL CHANGE OF COMMAND':'🎖️ OFFICIAL PERSONNEL PROMOTION & CHANGE OF COMMAND';

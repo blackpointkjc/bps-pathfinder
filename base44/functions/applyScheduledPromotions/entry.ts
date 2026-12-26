@@ -1,3 +1,4 @@
+import {syncPersonnelReporting} from './autoReporting.ts';
 import {isScheduledPlatformJob} from './scheduledPlatformJob.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import {createClientFromRequest} from 'npm:@base44/sdk';
@@ -68,7 +69,7 @@ async function runOne(entities:any,event:any,clock:any){
   // Reassignment and notifications happen ONLY after the officer's effective update.
   for(const subordinateId of event.planned_transfers||[]){
    const member=await entities.User.get(subordinateId);
-   if(!isActive(member)||member.platoon!==(event.oversight_platoon||event.new_platoon)){
+   if(!isActive(member)||member.platoon!==(event.oversight_platoon||event.new_platoon)||String(member.division||'').trim().toLowerCase()!==String(after.division||'').trim().toLowerCase()){
     warnings.push('Subordinate '+subordinateId+' is no longer eligible for command transfer');continue;
    }
    await entities.User.update(member.id,{supervisor_id:after.id,supervisor_email:after.email,
@@ -77,6 +78,10 @@ async function runOne(entities:any,event:any,clock:any){
    changed++;
    try{await entities.Notification.create({recipient_email:member.email,title:'New Platoon Command',message:`Your new reporting officer is ${after.rank} ${names(after)}. Check your assignment in Pathfinder.`,type:'system_issue',priority:'high',requires_acknowledgment:true,is_read:false,event_key:'promotion-transfer:'+event.id+':'+member.id});}catch(e:any){warnings.push('Subordinate notification pending: '+e.message);}
   }
+  // Effective promotions must refresh the entire affected reporting chain,
+  // not just the promoted officer or the explicitly transferred records.
+  try{await syncPersonnelReporting(entities,user,after);}
+  catch(error){warnings.push('Reporting synchronization needs review: '+String(error?.message||error));}
   const email=after.email||event.officer_email;
   try{await entities.Notification.create({recipient_email:email,title:'Personnel Promotion Effective',message:`Your personnel change is now effective: ${event.new_rank}, unit ${event.new_unit}. Please review your assignment.`,type:'system_issue',priority:'high',requires_acknowledgment:true,is_read:false,event_key:'promotion-effective:'+event.id});}catch(e:any){warnings.push('Officer notification pending: '+e.message);}
   const title=event.previous_rank===event.new_rank?'🎖️ OFFICIAL CHANGE OF COMMAND':'🎖️ OFFICIAL PERSONNEL PROMOTION & CHANGE OF COMMAND';
