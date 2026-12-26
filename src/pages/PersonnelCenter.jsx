@@ -20,7 +20,7 @@ const views=[
 ];
 export default function PersonnelCenter(){
  const {user}=useAuth();const [params]=useSearchParams();
- const available=views.flatMap(view=>{const index=view.pages.findIndex(page=>canAccessPage(user,page));return index<0?[]:[{...view,Component:view.components[index]}]});
+ const available=views.flatMap(view=>{const index=view.id==='people'&&user?.role==='admin'&&canAccessPage(user,'ManageCompanyEmployees')?1:view.pages.findIndex(page=>canAccessPage(user,page));return index<0?[]:[{...view,Component:view.components[index]}]});
  const current=available.find(view=>view.id===params.get('view'))||available.find(view=>!view.secondary)||available[0];
  if(!current)return <div className="p-4">Personnel access is not available.</div>;
  const Component=current.Component;
