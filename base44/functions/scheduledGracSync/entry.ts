@@ -1302,15 +1302,16 @@ async function handleGracIngestion(req) {
   try {
     const base44 = createClientFromRequest(req);
     const jobInput = await req.clone().json().catch(() => ({}));
-    const platformScheduledAdmin = jobInput.scheduled === true;
+    const jobActor=await base44.auth.me().catch(()=>null);
+    const platformScheduledAdmin = jobInput.scheduled===true && !!jobActor && !jobActor.disabled && !jobActor.termination_date && (jobActor.is_service===true || (jobActor.role==='admin' && ['6ae7d733d4b1a647cd3e6f38','6a72bbee2842d6338cbae513'].includes(String(jobActor.id))));
     const __portalCaller = await base44.auth.me().then((user2) => platformScheduledAdmin && user2?.role === "admin" ? user2 : __portalAppIdentity(user2)).then(__limitFullAccess).catch(() => null);
     if (__portalCaller && !__portalCaller.is_service && !(__portalCaller.role === "admin" && platformScheduledAdmin) && !await __portalLoginIsCurrent(req, base44, __portalCaller)) return Response.json({ error: "Your Pathfinder session ended. Please sign in again.", code: "SESSION_REAUTH_REQUIRED" }, { status: 401 });
-    let __portalService = false;
-    // A successful entity read does not authenticate a service principal.
+    // A service token must prove service-only access via the ordinary caller client; an empty list is not authentication.
+    const __portalService = !__portalCaller && Boolean(req.headers.get('Authorization')) && await (async()=>{try{const proof=await base44.entities.PortalAuthSession.list('-created_date',1);return Array.isArray(proof)&&proof.length===1&&Boolean(proof[0]?.id);}catch{return false;}})();
     if (!__portalCaller && !__portalService || __portalCaller && ((__portalCaller.additional_roles || []).includes("visitor") || __portalCaller.disabled || __portalCaller.termination_date && Date.parse(__portalCaller.termination_date) <= Date.now() || String(__portalCaller.employment_status || "").toLowerCase() === "terminated" || !__portalCaller.is_service && __portalCaller.role !== "admin" && !(__portalCaller.additional_roles || []).length && !["investigator", "reviewer"].includes(__portalCaller.ps_role))) return Response.json({ error: "Approved portal access required" }, { status: 403 });
     base44.auth.me = async () => __portalCaller;
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
-    const scheduledRun = body?.scheduled === true;
+    const scheduledRun = body?.scheduled === true && (platformScheduledAdmin||__portalService||__portalCaller?.is_service===true);
     const user = __portalService ? { id: "scheduled-cad-ingestion", role: "dispatch", additional_roles: ["cad_access"], is_service: true } : await base44.auth.me().then((user2) => platformScheduledAdmin && user2?.role === "admin" ? user2 : __portalAppIdentity(user2)).then(__limitFullAccess).catch(() => null);
     if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
     const roles = new Set((user.additional_roles || []).map((role) => String(role).trim().toLowerCase()));

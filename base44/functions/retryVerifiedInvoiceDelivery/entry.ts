@@ -160,8 +160,8 @@ async function handleWeeklyBilling(req) {
     if(jobInput.scheduled===true&&!platformScheduledAdmin)return Response.json({error:'Verified billing automation required'},{status:403});
     const __portalCaller = await Promise.resolve(platformScheduledAdmin?verifiedJobUser:__portalAppIdentity(verifiedJobUser));
     if (__portalCaller && !__portalCaller.is_service && !platformScheduledAdmin && !await __portalLoginIsCurrent(req, base44, __portalCaller)) return Response.json({ error: "Your Pathfinder session ended. Please sign in again.", code: "SESSION_REAUTH_REQUIRED" }, { status: 401 });
-    let __portalService = false;
-    // A successful entity read does not authenticate a service principal.
+    // A service token must prove service-only access via the ordinary caller client; an empty list is not authentication.
+    const __portalService = !__portalCaller && Boolean(req.headers.get('Authorization')) && await (async()=>{try{const proof=await base44.entities.PortalAuthSession.list('-created_date',1);return Array.isArray(proof)&&proof.length===1&&Boolean(proof[0]?.id);}catch{return false;}})();
     if (!__portalCaller && !__portalService || __portalCaller && ((__portalCaller.additional_roles || []).includes("visitor") || __portalCaller.disabled || __portalCaller.termination_date || String(__portalCaller.employment_status || "").toLowerCase() === "terminated" || !__portalCaller.is_service && __portalCaller.role !== "admin" && !(__portalCaller.additional_roles || []).length && !["investigator", "reviewer"].includes(__portalCaller.ps_role))) return Response.json({ error: "Approved portal access required" }, { status: 403 });
     base44.auth.me = async () => __portalCaller;
     const requestingUser = await base44.auth.me().then(user=>platformScheduledAdmin ? user:__portalAppIdentity(user)).catch(() => null);

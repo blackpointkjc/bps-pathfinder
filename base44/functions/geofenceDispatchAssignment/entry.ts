@@ -93,21 +93,13 @@ Deno.serve(async (req) => {
     // Pending account identities cannot call operational service-role endpoints.
     const __portalCaller = await base44.auth.me().then(__portalAppIdentity).then(__limitFullAccess).catch(()=>null);
     if(__portalCaller&&!__portalCaller.is_service&&!await __portalLoginIsCurrent(req,base44,__portalCaller))return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
-    let __portalService=false;
-    // A successful entity read does not authenticate a service principal.
+    // A service token must prove service-only access via the ordinary caller client; an empty list is not authentication.
+    const __portalService = !__portalCaller && Boolean(req.headers.get('Authorization')) && await (async()=>{try{const proof=await base44.entities.PortalAuthSession.list('-created_date',1);return Array.isArray(proof)&&proof.length===1&&Boolean(proof[0]?.id);}catch{return false;}})();
     if ((!__portalCaller && !__portalService) || (__portalCaller && ((__portalCaller.additional_roles||[]).includes('visitor') || __portalCaller.disabled || __portalCaller.termination_date || String(__portalCaller.employment_status||'').toLowerCase()==='terminated' || (!__portalCaller.is_service && __portalCaller.role!=='admin' && !(__portalCaller.additional_roles||[]).length && !['investigator','reviewer'].includes(__portalCaller.ps_role))))) return Response.json({error:'Approved portal access required'},{status:403});
     base44.auth.me = async () => __portalCaller;
 
     let user:any = await base44.auth.me().then(__portalAppIdentity).then(__limitFullAccess).catch(() => null);
-    // Service-to-service calls have no interactive user. Validate the caller's
-    // actual Authorization token against an admin-only entity through the
-    // ordinary client, never the elevated client or a caller-supplied flag.
-    if (!user && req.headers.get('Authorization')) {
-      try {
-        await base44.entities.SystemScanRun.list('-created_date', 1);
-        user = { id: 'automatic-dispatch-service', role: 'dispatch', additional_roles: [] };
-      } catch { /* Missing or unprivileged credentials remain unauthorized. */ }
-    }
+    if(!user&&__portalService)user={id:'automatic-dispatch-service',role:'dispatch',additional_roles:[],is_service:true};
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
     const authorized = user.is_service === true || user.role === 'admin' || user.role === 'dispatch' || Boolean(user.dispatch_role)
       || hasRole(user, 'full_access') || hasRole(user, 'cad_access') || hasRole(user, 'supervisor') || hasRole(user, 'dispatch');
