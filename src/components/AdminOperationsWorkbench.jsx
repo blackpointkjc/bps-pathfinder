@@ -1,3 +1,6 @@
+import { useSearchParams } from 'react-router-dom';
+import AdminQRReports from '@/pages/AdminQRReports';
+import { QRCodeSVG } from 'qrcode.react';
 import AIRewriteField from '@/components/AIRewriteField';
 import { confirmInApp } from '@/lib/inAppDialog';
 import { useState, useEffect, useRef } from 'react';
@@ -59,6 +62,7 @@ function CheckpointEditor({checkpoint,site,email,onSaved}) {
  return <Editor onSaved={onSaved} entity="QRCheckpoint" record={checkpoint} seed={{property_site:site,checkpoint_name:'',location_label:'',zone_or_building:'',description:'',is_active:true,is_required:true,qr_unique_id:'QR-'+crypto.randomUUID(),created_by_admin:email,print_count:0}} queryKey={['qrCheckpoints']}>
   {(draft,change)=><>
    <div className="grid gap-3 sm:grid-cols-2">{[['checkpoint_name','Checkpoint name'],['location_label','Physical location'],['zone_or_building','Zone / building'],['description','Notes']].map(([field,label])=><Field key={field} label={label}><input className={inputClass} value={draft[field]||''} onChange={event=>change(field,event.target.value)}/></Field>)}</div>
+   {checkpoint?.qr_unique_id&&<div className="flex flex-wrap items-center gap-3 text-xs text-slate-300"><div className="rounded bg-white p-2"><QRCodeSVG value={checkpoint.qr_unique_id} size={80}/></div><span className="break-all">{checkpoint.qr_unique_id}</span></div>}
    <div className="flex gap-5 text-sm">{[['is_active','Active'],['is_required','Required']].map(([field,label])=><label key={field} className="flex items-center gap-2"><input type="checkbox" checked={draft[field]!==false} onChange={event=>change(field,event.target.checked)}/>{label}</label>)}</div>
   </>}
  </Editor>;
@@ -70,7 +74,10 @@ function Expand({title,children}) {
 
 export default function AdminOperationsWorkbench() {
  const {user,isLoadingAuth} = useAuth();
+ const [params,setParams]=useSearchParams();
+ const view=['print','reports'].includes(params.get('site_view'))?params.get('site_view'):'manage';
  const [scope,setScope]=useState('site');
+ const [includeInactive,setIncludeInactive]=useState(false);
  const [search,setSearch] = useState('');
  const [division,setDivision] = useState('');
  const [region,setRegion] = useState('');
@@ -84,6 +91,7 @@ export default function AdminOperationsWorkbench() {
   window.addEventListener('operations-draft',track);window.addEventListener('beforeunload',unload);
   return ()=>{window.removeEventListener('operations-draft',track);window.removeEventListener('beforeunload',unload);};
  },[]);
+ const changeView=async next=>{if(next===view)return;if(dirtyDrafts.current.size&&!await confirmInApp('Discard unsaved site changes?'))return;dirtyDrafts.current.clear();const updated=new URLSearchParams(params);updated.set('site_view',next);setParams(updated,{replace:true});setNewCheckpoint(false);};
  const changeScope = async next => {
   if(next===scope)return;
   if(dirtyDrafts.current.size&&!await confirmInApp('Switch operations workspace and discard unsaved changes?'))return;
@@ -95,7 +103,7 @@ export default function AdminOperationsWorkbench() {
   for(const key of dirtyDrafts.current) if(!key.startsWith('GeneralPostOrder:'))dirtyDrafts.current.delete(key);setSelected(id);setNewCheckpoint(false);
  };
  const canManage = user?.role === 'admin';
- const queryOptions = {enabled:canManage,staleTime:60000,refetchOnWindowFocus:false};
+ const queryOptions = {enabled:canManage&&view==='manage',staleTime:60000,refetchOnWindowFocus:false};
  const locationsQuery = useQuery({queryKey:['operationsLocations'],queryFn:()=>listDirectoryLocations('site_name',1000),...queryOptions});
  const ordersQuery = useQuery({queryKey:['postOrders'],queryFn:()=>base44.entities.PostOrder.list('site_name'),...queryOptions});
  const rulesQuery = useQuery({queryKey:['jobDutyRules'],queryFn:()=>base44.entities.JobDutyRule.list('property_site',1000),...queryOptions});
@@ -104,13 +112,13 @@ export default function AdminOperationsWorkbench() {
  if(isLoadingAuth) return <p className="p-6 text-slate-300">Loading access…</p>;
  if(!canManage) return <p className="p-6 text-slate-300">Administrator access required.</p>;
  const queries=[locationsQuery,ordersQuery,rulesQuery,checkpointsQuery,generalQuery];
- if(queries.some(query=>query.isPending)) return <p role="status" className="p-6 text-slate-300">Loading site operations…</p>;
- if(queries.some(query=>query.isError)) return <div className="p-6 text-white">Site operations could not load. <button type="button" className="text-cyan-300" onClick={()=>queries.filter(query=>query.isError).forEach(query=>query.refetch())}>Retry</button></div>;
+ if(view==='manage'&&queries.some(query=>query.isPending)) return <p role="status" className="p-6 text-slate-300">Loading site operations…</p>;
+ if(view==='manage'&&queries.some(query=>query.isError)) return <div className="p-6 text-white">Site operations could not load. <button type="button" className="text-cyan-300" onClick={()=>queries.filter(query=>query.isError).forEach(query=>query.refetch())}>Retry</button></div>;
  const allLocations=locationsQuery.data||[];
  // Site Operations only offers active properties. An inactive location is removed
  // from this operational workspace automatically until it is reactivated.
- const locations=allLocations.filter(location=>location.active!==false);
- const filtered=locations.filter(location=>(!division||location.division===division)&&(!region||(location.subdivision||location.substation)===region)&&[location.site_name,location.address,location.division,location.subdivision,location.substation].join(' ').toLowerCase().includes(search.toLowerCase()));
+ const locations=allLocations.filter(location=>includeInactive||location.active!==false);
+ const filtered=locations.filter(location=>(!division||location.division===division)&&(!region||(location.subdivision||location.substation)===region)&&[location.site_name,location.address,location.division,location.subdivision,location.substation,...(checkpointsQuery.data||[]).filter(cp=>cp.property_site===location.site_name).flatMap(cp=>[cp.checkpoint_name,cp.location_label])].join(' ').toLowerCase().includes(search.toLowerCase()));
  const site=filtered.find(location=>location.id===selected)||filtered[0];
  const order=(ordersQuery.data||[]).find(row=>row.site_name===site?.site_name);
  const rule=(rulesQuery.data||[]).find(row=>row.property_site===site?.site_name);
@@ -119,13 +127,17 @@ export default function AdminOperationsWorkbench() {
 
  return <div className="min-h-full bg-[#07101c] p-3 text-slate-100 md:p-5">
   <div className="mx-auto max-w-[1700px] space-y-4">
-   <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-700 pb-4"><div><div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-cyan-300"><Shield className="h-4 w-4"/>Administration</div><h1 className="mt-2 text-2xl font-black">Site Operations</h1><p className="mt-1 text-sm text-slate-400">One property. Its patrol standards and checkpoints.</p></div><div className="text-sm text-slate-400">{locations.length} properties</div></header>
-   {scope==='site'&&
+   <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-700 pb-4"><div><div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-cyan-300"><Shield className="h-4 w-4"/>Administration</div><h1 className="mt-2 text-2xl font-black">Site Operations</h1><p className="mt-1 text-sm text-slate-400">One property. Its patrol standards and checkpoints.</p></div></header>
+   <nav aria-label="Site operations views" className="flex flex-wrap gap-2">{[['manage','Manage properties'],['print','Print labels'],['reports','Verification reports']].map(([id,label])=><button type="button" key={id} aria-pressed={view===id} onClick={()=>changeView(id)} className="min-h-10 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold aria-pressed:border-cyan-500 aria-pressed:bg-cyan-950">{label}</button>)}</nav>
+   {view==='print'&&<AdminQRPrintManager/>}
+   {view==='reports'&&<AdminQRReports/>}
+   {view==='manage'&&scope==='site'&&
    <div className="grid items-start gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
     <aside className="rounded-2xl border border-slate-700 bg-slate-900 p-3 lg:sticky lg:top-3">
      <select aria-label="Division" className={inputClass} value={division} onChange={event=>{setDivision(event.target.value);setRegion('');}}><option value="">All divisions</option>{[...new Set(locations.map(l=>l.division).filter(Boolean))].sort().map(value=><option key={value}>{value}</option>)}</select>
      <select aria-label="Region or substation" className={inputClass} value={region} onChange={event=>setRegion(event.target.value)}><option value="">All regions / substations</option>{[...new Set(locations.filter(l=>!division||l.division===division).map(l=>l.subdivision||l.substation).filter(Boolean))].sort().map(value=><option key={value}>{value}</option>)}</select>
      <label className="mt-3 flex items-center gap-2 rounded-lg border border-slate-600 px-2"><Search className="h-4 w-4 text-slate-400"/><input aria-label="Find a property" placeholder="Find a property" value={search} onChange={event=>setSearch(event.target.value)} className="min-h-11 min-w-0 w-full bg-transparent text-sm outline-none"/></label>
+     <label className="mt-2 flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={includeInactive} onChange={event=>setIncludeInactive(event.target.checked)}/> Include inactive properties</label>
      <div className="mt-3 max-h-[30vh] space-y-1 overflow-auto lg:max-h-[65vh]">{filtered.map(location=><button type="button" key={location.id} aria-pressed={site?.id===location.id} onClick={()=>selectSite(location.id)} className="w-full rounded-lg border border-transparent p-3 text-left text-sm hover:bg-slate-800 aria-pressed:border-cyan-700 aria-pressed:bg-cyan-950"><span className="block font-bold">{location.site_name}</span><span className="mt-1 block text-xs text-slate-400">{[location.division,location.subdivision,location.substation].filter(Boolean).join(' / ') || location.address}</span></button>)}{!filtered.length&&<p className="p-3 text-xs text-slate-400">No matching properties.</p>}</div>
     </aside>
     <main className="min-w-0 space-y-4">

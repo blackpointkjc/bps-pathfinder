@@ -376,6 +376,7 @@ Deno.serve(async (req) => {
         filter('CallAssignment', { assigned_at: { $gte: activityCutoff, $lt: activityEndExclusive } }, '-assigned_at', 1500),
       ]);
       const callHistory = await safe('CallHistory', async () => {
+        if(errors.CallAssignment)throw new Error('Assignment links unavailable');
         const dateRange={created_date:{$gte:activityCutoff,$lt:activityEndExclusive}};
         const rows=await readArchive(dutyOnly?{...dateRange,assigned_units:{$exists:true,$ne:[]}}:dateRange);
         // Assigned calls may have been archived AFTER the review window. Include
