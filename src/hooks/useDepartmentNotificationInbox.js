@@ -1,17 +1,31 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {base44,getBase44RequestHealth} from '@/api/base44Client';
-import {departmentNotificationKey,notificationEmail,recentDepartmentNotices,countDepartmentUnread,loadRecentDepartmentNotices,departmentNoticeCutoff,excludeConfirmedDismissals} from '@/lib/departmentNotificationInbox';
+import {departmentNotificationKey,notificationEmail,recentDepartmentNotices,countDepartmentUnread,loadRecentDepartmentNotices,departmentNoticeCutoff,excludeConfirmedDismissals,readSavedDismissals,rememberSavedDismissals,dismissalStorageKey} from '@/lib/departmentNotificationInbox';
 
 // One recipient-scoped query feeds the bell, its panel and tool unread badges.
 export function useDepartmentNotificationInbox(user){
  const email=notificationEmail(user?.email),userId=user?.id;
  const [now,setNow]=useState(()=>Date.now());
  const nowRef=useRef(now);
- const [dismissals,setDismissals]=useState({owner:null,ids:new Set()});
  const owner=String(userId||'')+':'+email;
- const dismissedIds=useMemo(()=>dismissals.owner===owner?dismissals.ids:new Set(),[dismissals,owner]);
- const rememberDismissals=useCallback(ids=>setDismissals(previous=>({owner,ids:new Set([...(previous.owner===owner?previous.ids:[]),...ids.map(String)])})),[owner]);
+ const [dismissals,setDismissals]=useState(()=>({owner,ids:readSavedDismissals(email)}));
+ const [pending,setPending]=useState({owner,ids:new Set()});
+ const dismissedIds=useMemo(()=>new Set([...(dismissals.owner===owner?dismissals.ids:readSavedDismissals(email)),...(pending.owner===owner?pending.ids:[])]),[dismissals,pending,owner,email]);
+ const rememberDismissals=useCallback(ids=>{
+  if(!email)return;
+  const stored=rememberSavedDismissals(email,ids);
+  setDismissals(previous=>({owner,ids:new Set([...(previous.owner===owner?previous.ids:[]),...stored])}));
+ },[owner,email]);
+ const beginDismissals=useCallback(ids=>setPending({owner,ids:new Set(ids.filter(Boolean).map(String))}),[owner]);
+ const finishDismissals=useCallback(()=>setPending({owner,ids:new Set()}),[owner]);
+ useEffect(()=>{
+  setDismissals({owner,ids:readSavedDismissals(email)});
+  setPending({owner,ids:new Set()});
+  const onStorage=event=>{if(event.key===dismissalStorageKey(email))setDismissals({owner,ids:readSavedDismissals(email)});};
+  window.addEventListener('storage',onStorage);
+  return()=>window.removeEventListener('storage',onStorage);
+ },[owner,email]);
  const advanceClock=useCallback(()=>{const value=Date.now();nowRef.current=value;setNow(value);return value;},[]);
  const queryKey=useMemo(()=>departmentNotificationKey(userId,email),[userId,email]);
  const query=useQuery({
@@ -46,5 +60,5 @@ export function useDepartmentNotificationInbox(user){
   return()=>{clearTimeout(timer);clearInterval(interval);clearInterval(expiryClock);if(typeof unsubscribe==='function')unsubscribe();window.removeEventListener('bps-unread-refresh',onRefresh);window.removeEventListener('online',onRefresh);document.removeEventListener('visibilitychange',onVisible);};
  },[email,userId,refresh,advanceClock,rememberDismissals]);
  const recent=useMemo(()=>recentDepartmentNotices(excludeConfirmedDismissals(query.data,dismissedIds),email,now),[query.data,query.dataUpdatedAt,email,now,dismissedIds]);
- return {queryKey,recent,dismissedIds,rememberDismissals,unreadCount:countDepartmentUnread(recent),loaded:query.data!==undefined,loading:query.isFetching,error:query.error,refresh,email,userId,now,cutoff:departmentNoticeCutoff(now)};
+ return {queryKey,recent,dismissedIds,rememberDismissals,beginDismissals,finishDismissals,unreadCount:countDepartmentUnread(recent),loaded:query.data!==undefined,loading:query.isFetching,error:query.error,refresh,email,userId,now,cutoff:departmentNoticeCutoff(now)};
 }

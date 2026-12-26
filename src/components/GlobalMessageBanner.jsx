@@ -1,4 +1,4 @@
-import {departmentNoticeCutoff} from '@/lib/departmentNotificationInbox';
+import {departmentNoticeCutoff,readSavedDismissals,dismissalStorageKey} from '@/lib/departmentNotificationInbox';
 import {cadDestination,roleCallDestination} from '@/lib/cadNavigation';
 import {canAccessPage,hasOperationalAccess,allowedCenters} from '@/lib/workspaceAccess';
 import {canAccessDispatchCenter} from '@/lib/dispatchPermissions';
@@ -311,7 +311,7 @@ export default function GlobalMessageBanner({ user }) {
     const showBanner = (source, record, options = {}) => {
       const allowAudio = options.allowAudio !== false && isLiveAudioEvent(record);
       if (!record?.id) return;
-      if(source.entity==='Notification'&&(record.is_dismissed===true||record.dismissed_at||Date.parse(record.created_date)<Date.parse(departmentNoticeCutoff())))return;
+      if(source.entity==='Notification'&&(record.is_dismissed===true||record.dismissed_at||readSavedDismissals(user.email).has(String(record.id))||Date.parse(record.created_date)<Date.parse(departmentNoticeCutoff())))return;
       if (source.sourceName && record.source_name !== source.sourceName) return;
       const senderIdentity = normalized(record.created_by_id || record.sender_user_id || record.sender_id || record.sender_email || record.created_by);
       const isOwnRecord = myIds.includes(senderIdentity);
@@ -989,6 +989,9 @@ export default function GlobalMessageBanner({ user }) {
     const onInboxDismissed=event=>{
       if(normalized(event.detail?.recipientEmail)===normalized(user.email)&&Array.isArray(event.detail?.ids))removeDismissedNotices(event.detail.ids);
     };
+    const onSavedDismissals=event=>{if(event.key===dismissalStorageKey(user.email))removeDismissedNotices([...readSavedDismissals(user.email)]);};
+    window.addEventListener('storage',onSavedDismissals);
+    unsubscribers.push(()=>window.removeEventListener('storage',onSavedDismissals));
     window.addEventListener('bps-notification-dismissed',onInboxDismissed);
     unsubscribers.push(()=>window.removeEventListener('bps-notification-dismissed',onInboxDismissed));
     for (const source of SOURCES) {

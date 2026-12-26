@@ -3,7 +3,7 @@ import {canAccessPage} from '@/lib/workspaceAccess';
 import {createPageUrl} from '@/utils';
 import {Link} from 'react-router-dom';
 import { useState } from "react";
-import { DEPARTMENT_NOTICE_PAGE_SIZE, historicalDepartmentNotices, historyDepartmentNoticeQuery, applyDepartmentNoticeChange, deletableDepartmentNotice, requiresNoticeAcknowledgment, dismissDepartmentInbox, excludeConfirmedDismissals } from "@/lib/departmentNotificationInbox";
+import { DEPARTMENT_NOTICE_PAGE_SIZE, historicalDepartmentNotices, historyDepartmentNoticeQuery, applyDepartmentNoticeChange, deletableDepartmentNotice, requiresNoticeAcknowledgment, dismissDepartmentInbox, dismissOneWithFallback, deleteAllDepartmentNotices, canRetryDismissal, excludeConfirmedDismissals } from "@/lib/departmentNotificationInbox";
 import { withRequestTimeout } from "@/lib/requestTimeout";
 import "./notification-inbox.css";
 import { base44, clearBase44ReadCacheMatching } from "@/api/base44Client";
@@ -51,7 +51,8 @@ export default function NotificationCenter({ user, inbox }) {
     window.dispatchEvent(new Event('bps-unread-refresh'));
   };
   const onWriteError=error=>{setActionMessage({error:true,text:error?.response?.data?.error||error?.message||'Unable to update notification. Try again.'});window.dispatchEvent(new Event('bps-unread-refresh'));};
-  const invokeDismiss=payload=>withRequestTimeout(base44.functions.invoke('manageDepartmentInbox',payload),18000,'Notification deletion');
+  const invokeDismiss=payload=>withRequestTimeout(base44.functions.invoke('manageDepartmentInbox',payload),25000,'Notification deletion');
+  const invalidateNoticeReads=()=>clearBase44ReadCacheMatching('entity:Notification:');
   const markAsReadMutation = useMutation({
     mutationFn: (id) => base44.entities.Notification.update(id, { is_read: true }),
     onMutate:cancelReads,
@@ -79,13 +80,12 @@ export default function NotificationCenter({ user, inbox }) {
   const deleteNotificationMutation = useMutation({
     mutationFn: async notice=>{
       if(!deletableDepartmentNotice(notice,inbox.email))throw Error('Acknowledge the notice before deleting it.');
-      const result=await dismissDepartmentInbox(invokeDismiss,{noticeId:notice.id});
-      if(!result.confirmed.includes(String(notice.id)))throw Error('Deletion was not confirmed. Try again.');
-      return result.confirmed;
+      return dismissOneWithFallback(invokeDismiss,base44.entities.Notification,inbox.email,notice,{invalidateReads:invalidateNoticeReads});
     },
-    onMutate:async()=>{setActionMessage(null);await cancelReads();},
+    onMutate:async notice=>{setActionMessage(null);if(deletableDepartmentNotice(notice,inbox.email))inbox.beginDismissals([notice.id]);await cancelReads();},
     onSuccess:ids=>{updateConfirmed(ids,{deleted:true});setExpanded(null);void queryClient.invalidateQueries({queryKey:['department-notification-history',inbox.userId,inbox.email]});setActionMessage({text:'Notification deleted.'});},
     onError:onWriteError,
+    onSettled:()=>inbox.finishDismissals(),
   });
 
   const acknowledgeNoticeMutation=useMutation({
@@ -109,10 +109,34 @@ export default function NotificationCenter({ user, inbox }) {
   });
 
   const deleteAllMutation=useMutation({
-    mutationFn:()=>dismissDepartmentInbox(invokeDismiss,{onBatch:(ids,total)=>{
-      updateConfirmed(ids,{deleted:true});setDeleteProgress({completed:total});
-    }}),
-    onMutate:async()=>{setActionMessage(null);setDeleteProgress({completed:0});await cancelReads();},
+    mutationFn:async()=>{
+      const confirmed=new Set();
+      const onBatch=(ids,total)=>{
+        ids.forEach(id=>confirmed.add(String(id)));
+        updateConfirmed(ids,{deleted:true});setDeleteProgress({completed:confirmed.size});
+      };
+      const snapshot=Date.now();
+      let remaining=true;
+      try{
+        const result=await dismissDepartmentInbox(invokeDismiss,{onBatch:(ids,total)=>onBatch(ids,total)});
+        remaining=result.remaining;
+        // If a legacy server returned an empty success, retry with the
+        // signed-in recipient's own authenticated entity writes.
+        if(!result.deleted&&inbox.recent.some(n=>deletableDepartmentNotice(n,inbox.email,snapshot)))remaining=true;
+      }catch(error){
+        if(!canRetryDismissal(error))throw error;
+      }
+      if(remaining){
+        const result=await deleteAllDepartmentNotices(base44.entities.Notification,inbox.email,{now:snapshot,onBatch,invalidateReads:invalidateNoticeReads});
+        remaining=result.failed>0;
+      }
+      return {confirmed:[...confirmed],deleted:confirmed.size,remaining};
+    },
+    onMutate:async()=>{
+      setActionMessage(null);setDeleteProgress({completed:0});
+      inbox.beginDismissals([...inbox.recent,...visible].filter(n=>deletableDepartmentNotice(n,inbox.email)).map(n=>n.id));
+      await cancelReads();
+    },
     onSuccess:async result=>{
       await cancelReads();
       if(result.confirmed.length)updateConfirmed(result.confirmed,{deleted:true});
@@ -124,7 +148,7 @@ export default function NotificationCenter({ user, inbox }) {
       setActionMessage(result.remaining?{error:true,text:result.deleted+' deleted. More notifications remain; select Delete all again to continue.'}:{text:result.deleted?result.deleted+' notification'+(result.deleted===1?'':'s')+' deleted.'+retained:'No eligible notifications remain.'+retained});
     },
     onError:onWriteError,
-    onSettled:()=>setDeleteProgress(null),
+    onSettled:()=>{inbox.finishDismissals();setDeleteProgress(null);},
   });
   const requestDeleteAll=()=>{
     if(!inbox.email||deleteAllMutation.isPending)return;

@@ -16,7 +16,7 @@ function matches(row,q){
 const db=(initial,{noOp=false,fail=false}={})=>{
  const rows=initial.map(row=>({...row})),calls=[];
  return {rows,calls,entity:{
-  filter:async(q,sort,limit)=>{calls.push(['read',limit]);return rows.filter(row=>matches(row,q)).slice(0,limit).map(row=>({...row}));},
+  filter:async(q,sort,limit,skip=0)=>{calls.push(['read',limit]);if(q.$and?.some(part=>part.$or))return [];return rows.filter(row=>matches(row,q)).slice(skip,skip+limit).map(row=>({...row}));},
   updateMany:async(q,operation)=>{calls.push(['bulk']);if(fail)throw Object.assign(Error('rate limited'),{status:429});const selected=noOp?[]:rows.filter(row=>matches(row,q));selected.forEach(row=>Object.assign(row,operation.$set));return {success:true,updated:selected.length,has_more:false};},
   update:async(id,patch)=>{calls.push(['single',id]);Object.assign(rows.find(row=>row.id===id),patch);}
  }};
@@ -58,4 +58,12 @@ test('server action uses authenticated email, user scoped SDK, and existing port
  assert.ok(!panel.includes('toast.'));
  const css=readFileSync('src/components/notification-inbox.css','utf8');
  assert.ok(css.includes('var(--radix-popover-content-available-height'));assert.ok(css.includes('.pf-notice-list{flex:1 1 auto;min-height:0;'));
+});
+
+test('a full page of protected notices cannot block older deletable notices',async()=>{
+ const {entity,rows}=db([...Array.from({length:240},(_,i)=>notice('protected-'+i,{requires_acknowledgment:true})),notice('old',{created_date:'2026-11-01T00:00:00Z'}),notice('future',{scheduled_send_date:'2026-12-26'})]);
+ const result=await dismissDepartmentInbox(payload=>dismissInboxBatch(entity,email,payload,now),{clock:()=>now});
+ assert.deepEqual(result.confirmed,['old']);
+ assert.equal(result.remaining,false);
+ assert.equal(rows.filter(row=>row.is_dismissed).length,1);
 });

@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {readLocalToolUsage,recordToolVisit,mergeAccountToolUsage,frequentTools,usageStorageKey} from '../src/lib/workspaceToolUsage.js';
-import {deleteAllDepartmentNotices,deleteDepartmentNotice,deletableDepartmentNotice,recentDepartmentNotices,historicalDepartmentNotices,excludeConfirmedDismissals,countDepartmentUnread} from '../src/lib/departmentNotificationInbox.js';
+import {deleteAllDepartmentNotices,deleteDepartmentNotice,deletableDepartmentNotice,recentDepartmentNotices,historicalDepartmentNotices,excludeConfirmedDismissals,countDepartmentUnread,dismissOneWithFallback,rememberSavedDismissals,readSavedDismissals} from '../src/lib/departmentNotificationInbox.js';
 const now=Date.parse('2026-12-25T09:00:00Z');
 const user={id:'a',email:'a@example.test'};
 const other={id:'b',email:'b@example.test'};
@@ -133,4 +133,19 @@ test('single no-op update never reports deletion and bulk confirmation is in-app
  const schema=JSON.parse(readFileSync('base44/entities/Notification.jsonc','utf8'));
  assert.equal(schema.properties.is_dismissed.default,false);
  assert.equal(schema.properties.dismissed_at.format,'date-time');
+});
+
+test('endpoint failure falls back to recipient-scoped persistence and confirmed IDs survive reload, without leaking to another account',async()=>{
+ const n=notice('recent'),{entity,rows}=fakeNotificationEntity([n]);
+ let invalidations=0;
+ const ids=await dismissOneWithFallback(async()=>({data:{success:true,confirmed:[]}}),entity,user.email,n,{now,invalidateReads:()=>invalidations++});
+ assert.deepEqual(ids,['recent']);assert.equal(invalidations,2);
+ assert.ok(rows[0].is_dismissed);
+ const entries=new Map(),store={getItem:key=>entries.get(key),setItem:(key,value)=>entries.set(key,value)};
+ rememberSavedDismissals(user.email,ids,store);
+ assert.deepEqual([...readSavedDismissals(user.email,store)],ids);
+ assert.deepEqual([...readSavedDismissals(other.email,store)],[]);
+ const blocked=fakeNotificationEntity([notice('blocked')]);
+ await assert.rejects(dismissOneWithFallback(async()=>{throw Object.assign(Error('Sign in'),{status:401});},blocked.entity,user.email,notice('blocked'),{now}));
+ assert.equal(blocked.writes.length,0);
 });

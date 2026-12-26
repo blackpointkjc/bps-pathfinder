@@ -1,6 +1,6 @@
 const lower=value=>String(value||'').trim().toLowerCase();
 const BATCH=200;
-const PAGE=200;
+const PAGE=BATCH+1;
 const eligible=(row,email,now,cutoff)=>row?.id&&lower(row.recipient_email)===email&&row.is_dismissed!==true&&!row.dismissed_at&&Number.isFinite(Date.parse(row.created_date))&&Date.parse(row.created_date)<=cutoff&&(!row.scheduled_send_date||(Number.isFinite(Date.parse(row.scheduled_send_date))&&Date.parse(row.scheduled_send_date)<=now))&&!(row.requires_acknowledgment===true&&!row.acknowledged_at);
 const isSaved=(row,email)=>lower(row.recipient_email)===email&&row.is_dismissed===true&&!!row.dismissed_at&&row.is_read===true;
 const statusOf=e=>Number(e?.response?.status||e?.status||0);
