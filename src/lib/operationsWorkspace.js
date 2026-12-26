@@ -198,6 +198,6 @@ export function operationsModules(user){
 export function searchOperations(modules,query){
  const words=String(query||'').toLowerCase().trim().split(/\s+/).filter(Boolean);
  return modules.map(module=>({...module,tools:module.tools.filter(tool=>words.every(word=>
-  (tool.label+' '+tool.page+' '+tool.detail+' '+(tool.memberPages||[]).join(' ')+' '+module.title+' '+module.description).toLowerCase().includes(word)
+  (tool.label+' '+tool.page+' '+tool.detail+' '+(tool.searchTerms||'')+' '+(tool.memberPages||[]).join(' ')+' '+module.title+' '+module.description).toLowerCase().includes(word)
  ))})).filter(module=>module.tools.length);
 }

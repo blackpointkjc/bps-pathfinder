@@ -2,7 +2,7 @@ import { previewAccountType, previewDisplayName } from '@/utils/previewIdentity'
 import { comparePersonnel } from '@/utils/rankPolicy';
 import { lazy, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Activity, Briefcase, Building2, Calendar, ClipboardList, Eye, MessageCircle, Settings, Shield, Users } from 'lucide-react';
 import AdminDashboard from './AdminDashboard';
 import { base44 } from '@/api/base44Client';
@@ -26,9 +26,7 @@ const AdminAnalytics = lazy(() => import('./AdminAnalytics'));
 const AdminLocationTracker = lazy(() => import('./AdminLocationTracker'));
 const AdminGeofenceAlerts = lazy(() => import('./AdminGeofenceAlerts'));
 const AdminAutoDispatchControls = lazy(() => import('./AdminAutoDispatchControls'));
-const AdminOfficerManagement = lazy(() => import('./AdminOfficerManagement'));
 const AdminUsers = lazy(() => import('./AdminUsers'));
-const AdminPromotions = lazy(() => import('./AdminPromotions'));
 const AdminDutyAttendance = lazy(() => import('./AdminDutyAttendance'));
 const AdminLocations = lazy(() => import('./AdminLocations'));
 const AdminReports = lazy(() => import('./AdminReports'));
@@ -114,11 +112,11 @@ function AdminInlineFunctions({ tools, queryParam, defaultTool }) {
   );
 }
 
+function PersonnelCenterLaunch(){return <div className="rounded-lg border border-slate-700 bg-slate-900 p-4"><h2 className="text-lg font-bold text-white">Personnel &amp; organization</h2><p className="mt-1 mb-3 text-sm text-slate-400">Manage employee records, regions, platoons, command and promotions in one place.</p><Link to="/PersonnelCenter" className="inline-flex rounded-md bg-blue-200 px-4 py-2 font-semibold text-slate-950">Open personnel center</Link></div>;}
 function AdminPersonnelAccessHub() {
  return <AdminInlineFunctions queryParam="admin_people_tool" defaultTool="availability" tools={[
-  {id:'availability',label:'Personnel & Command',component:AdminOfficerManagement},
+  {id:'availability',label:'Personnel & organization',component:PersonnelCenterLaunch},
   {id:'users',label:'Accounts & Access',component:AdminUsers},
-  {id:'promotion',label:'Promotions & Command',component:AdminPromotions},
   {id:'clients',label:'Client Accounts',component:ManageClients},
   {id:'duty',label:'Duty & Attendance',component:AdminDutyAttendance},
  ]}/>;

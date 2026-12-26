@@ -25,11 +25,14 @@ export default function PersonnelCenter(){
  const current=available.find(view=>view.id===params.get('view'))||available.find(view=>!view.secondary)||available[0];
  if(!current)return <div className="p-4">Personnel access is not available.</div>;
  const Component=current.Component;
+ const contextView={workforce:'people',duties:'command',availability:'assignments','roster-records':'people','account-controls':'people'};
+ const group=contextView[current.id]||current.id;
+ const related=available.filter(view=>view.secondary&&(view.id===current.id||contextView[view.id]===group||(group==='people'&&view.id==='availability')));
  const navLink=view=><Link key={view.id} to={workspacePreviewHref(personnelViewUrl(view.id),preview?previewRole:'',previewModule)} aria-current={current.id===view.id?'page':undefined}><view.icon size={16}/><span>{view.label}</span>{view.secondary&&<ArrowUpRight size={13}/>}</Link>;
  return <main className="personnel-center">
   <header className="personnel-heading"><div className="personnel-mark"><Users size={24}/></div><div><h1>Personnel &amp; organization</h1><p>Employee records, structure and reporting assignments.</p></div><Link className="personnel-back" to={workspacePreviewHomeHref(preview?previewRole:'',previewModule)}>Workspace <ArrowUpRight size={14}/></Link></header>
   <nav className="personnel-primary" aria-label="Personnel center">{available.filter(view=>!view.secondary).map(navLink)}</nav>
-  {available.some(view=>view.secondary)&&<div className="personnel-utilities" aria-label="Related operations">{available.filter(view=>view.secondary).map(navLink)}</div>}
+  {related.length>0&&<div className="personnel-utilities" aria-label="Related operations">{related.map(navLink)}</div>}
   <div className="personnel-center-panel"><Suspense fallback={<div className="personnel-loading">Loading {current.label.toLowerCase()}…</div>}><Component key={current.id} embedded={current.id==='account-controls'}/></Suspense></div>
  </main>;
 }

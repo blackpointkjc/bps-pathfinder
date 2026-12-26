@@ -60,6 +60,7 @@ export default function HROverview() {
       return payload;
     },
     onSuccess: (_payload, item) => {
+      queryClient.invalidateQueries({queryKey:['workspaceActionQueue']});
       queryClient.setQueryData(['hrOverviewSnapshot'], current => {
         if (!current) return current;
         const tasks = (current.tasks || []).filter(task => task.id !== item.id);
