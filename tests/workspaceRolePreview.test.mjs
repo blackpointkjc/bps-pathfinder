@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {workspacePreviewOptions,workspacePreviewProfile,canPreviewWorkspace,workspacePreviewHref,workspacePreviewHomeHref,portalReviewRole} from '../src/lib/workspaceRolePreview.js';
 import {allowedCenters,canAccessPage,workspaceHome,workspaceTitle} from '../src/lib/workspaceAccess.js';
 import {departmentOperationsModules,operationalWorkspaceLaunches} from '../src/lib/departmentWorkspace.js';
-const owner={id:'6ae7d733d4b1a647cd3e6f38',role:'admin',additional_roles:['full_access','dispatch'],first_name:'Real',email:'real@example.test'};
+const owner={id:'6ae7d733d4b1a647cd3e6f38',role:'admin',additional_roles:['full_access','accounting','dispatch'],first_name:'Real',email:'real@example.test'};
 const admin={id:'ordinary-admin',role:'admin'};
 test('only department role options remain and the Admin tab is the actual administrator workspace',()=>{
  const snapshot=JSON.stringify(owner);

@@ -5,7 +5,7 @@ import {allowedCenters,canAccessPage,workspaceHome,hasCadAccess} from '../src/li
 import {workspaceSections} from '../src/lib/workspaceCatalog.js';
 import {buildSync} from 'esbuild';
 const role=(...additional_roles)=>({role:'user',additional_roles});
-const owner={id:'6ae7d733d4b1a647cd3e6f38',role:'admin',additional_roles:['full_access']};
+const owner={id:'6ae7d733d4b1a647cd3e6f38',role:'admin',additional_roles:['full_access','accounting']};
 const base=[['officer','TimeClock'],['supervisor','SupervisorTasks'],['cad_access','CADCenter'],['dispatch','DispatchCenter'],['hr','HRCenter'],['trainer','TrainerCenter'],['support','AdminSupportStaffClock'],['ia','ProfessionalStandards']];
 test('each assigned role gets its own functions and not unrelated department workspaces',()=>{
  for(const [grant,route] of base){

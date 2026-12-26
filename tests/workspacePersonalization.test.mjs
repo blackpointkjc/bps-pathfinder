@@ -33,8 +33,8 @@ test('cloud snapshots aggregate per account and do not double-count repeated dev
 });
 test('private usage entity is creator scoped; personalized section and manual pins are independent',()=>{
  const schema=JSON.parse(readFileSync('base44/entities/WorkspaceToolUsage.jsonc','utf8'));
- for(const verb of ['read','update','delete'])assert.deepEqual(schema.rls[verb],{created_by_id:'{{user.id}}'});
- assert.deepEqual(schema.rls.create.$and,[{created_by_id:'{{user.id}}'},{'data.owner_user_id':'{{user.id}}'}]);
+ for(const verb of ['read','update','delete'])assert.ok(schema.rls[verb].$and.some(rule=>rule.created_by_id==='{{user.id}}'));
+ assert.ok(schema.rls.create.$and.some(rule=>rule.created_by_id==='{{user.id}}'));assert.ok(schema.rls.create.$and.some(rule=>rule['data.owner_user_id']==='{{user.id}}'));
  assert.match(readFileSync('src/pages/Home.jsx','utf8'),/frequentTools\(usage,tools,\[\.\.\.starred\]\)/);
  assert.match(readFileSync('src/Layout.jsx','utf8'),/canAccessPage\(user,page\)\)recordToolVisit/);
 });

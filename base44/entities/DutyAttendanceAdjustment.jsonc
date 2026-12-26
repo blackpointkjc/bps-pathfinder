@@ -79,34 +79,16 @@
             },
             {
               "user_condition": {
-                "role": "user"
+                "role": "user",
+                "data.portal_approved": true
               }
             }
           ]
         },
         {
-          "$and": [
-            {
-              "$or": [
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                },
-                {
-                  "user_condition": {
-                    "role": "user",
-                    "data.portal_approved": true
-                  }
-                }
-              ]
-            },
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            }
-          ]
+          "user_condition": {
+            "role": "admin"
+          }
         }
       ]
     },
@@ -121,39 +103,21 @@
             },
             {
               "user_condition": {
-                "role": "user"
+                "role": "user",
+                "data.portal_approved": true
               }
             }
           ]
         },
         {
-          "$and": [
+          "$or": [
             {
-              "$or": [
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                },
-                {
-                  "user_condition": {
-                    "role": "user",
-                    "data.portal_approved": true
-                  }
-                }
-              ]
+              "data.officer_email": "{{user.email}}"
             },
             {
-              "$or": [
-                {
-                  "data.officer_email": "{{user.email}}"
-                },
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                }
-              ]
+              "user_condition": {
+                "role": "admin"
+              }
             }
           ]
         }
@@ -170,34 +134,16 @@
             },
             {
               "user_condition": {
-                "role": "user"
+                "role": "user",
+                "data.portal_approved": true
               }
             }
           ]
         },
         {
-          "$and": [
-            {
-              "$or": [
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                },
-                {
-                  "user_condition": {
-                    "role": "user",
-                    "data.portal_approved": true
-                  }
-                }
-              ]
-            },
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            }
-          ]
+          "user_condition": {
+            "role": "admin"
+          }
         }
       ]
     },
@@ -212,34 +158,16 @@
             },
             {
               "user_condition": {
-                "role": "user"
+                "role": "user",
+                "data.portal_approved": true
               }
             }
           ]
         },
         {
-          "$and": [
-            {
-              "$or": [
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                },
-                {
-                  "user_condition": {
-                    "role": "user",
-                    "data.portal_approved": true
-                  }
-                }
-              ]
-            },
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            }
-          ]
+          "user_condition": {
+            "role": "admin"
+          }
         }
       ]
     }

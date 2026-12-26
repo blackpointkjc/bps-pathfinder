@@ -1,3 +1,4 @@
+import {hasAccountingAccess} from '../base44/shared/businessRolePolicy.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -53,7 +54,7 @@ test('real time-entry handler permits authorized admin edits but rejects rank-on
   PayrollPeriod:{list:async()=>[]},
  };
  const sdk={auth:{me:async()=>actor},asServiceRole:{entities:serviceEntities}};
- new Function('Deno','createClientFromRequest',compiled)({serve:fn=>handler=fn},()=>sdk);
+ new Function('Deno','createClientFromRequest','hasAccountingAccess',compiled)({serve:fn=>handler=fn},()=>sdk,hasAccountingAccess);
  const call=async(user,body)=>{actor=user;sdk.auth.me=async()=>actor;const response=await handler(new Request('https://test.invalid/',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer mock-session'},body:JSON.stringify(body)}));return {status:response.status,...await response.json()};};
  const list=await call(admin,{action:'list'});assert.equal(list.status,200);assert.equal(list.entries[0].id,entry.id);
  const edit=await call(admin,{action:'update',id:entry.id,data:{notes:'Verified mock correction'}});assert.equal(edit.status,200);assert.equal(edit.entry.notes,'Verified mock correction');assert.equal(writes,1);

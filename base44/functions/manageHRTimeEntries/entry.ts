@@ -12,7 +12,6 @@ async function __portalLoginIsCurrent(request,sdk,user){
   return !!session&&session.user_id===user.id&&!session.revoked&&Date.parse(session.started_at)>=Date.parse(__portalReauthAfter)&&Date.now()-Date.parse(session.last_activity_at)<13*60*60*1000;
  }catch{return false;}
 }
-const __limitFullAccess = (user:any) => user && !hasAccountingAccess(user) ? {...user,additional_roles:(user.additional_roles||[]).filter((role:any)=>String(role).toLowerCase()!=='full_access')} : user;
 
 const normalized = (value: unknown) => String(value || '').trim().toLowerCase();
 const rolesOf = (user: any) => new Set([user?.role, ...(Array.isArray(user?.additional_roles) ? user.additional_roles : [])].map(normalized));
@@ -299,7 +298,7 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
     // Pending account identities cannot call operational service-role endpoints.
-    const __portalCaller = await base44.auth.me().then(__portalAppIdentity).then(__limitFullAccess).catch(()=>null);
+    const __portalCaller = await base44.auth.me().then(__portalAppIdentity).catch(()=>null);
     if(__portalCaller&&!__portalCaller.is_service&&!await __portalLoginIsCurrent(req,base44,__portalCaller))return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
     // Time-entry access uses the same administrator/HR rule as the portal
     // route. Never let rank alone, a stale Full Access grant, or a private

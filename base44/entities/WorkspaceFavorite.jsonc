@@ -44,14 +44,10 @@
           ]
         },
         {
-          "$and": [
-            {
-              "created_by_id": "{{user.id}}"
-            },
-            {
-              "data.owner_user_id": "{{user.id}}"
-            }
-          ]
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.owner_user_id": "{{user.id}}"
         }
       ]
     },

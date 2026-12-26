@@ -1,3 +1,4 @@
+import { isScheduledPlatformJob } from '../generateScheduledPayroll/scheduledPlatformJob.ts';
 import { hasAccountingAccess } from '../../shared/businessRolePolicy.ts';
 // base44/functions/retryVerifiedInvoiceDelivery/entry.ts
 import { createClientFromRequest as createClientFromRequest2 } from "npm:@base44/sdk";
@@ -154,27 +155,23 @@ async function handleWeeklyBilling(req) {
   try {
     const base44 = createClientFromRequest(req);
     const jobInput = await req.clone().json().catch(() => ({}));
-    const platformScheduledAdmin = jobInput.scheduled === true;
-    const __portalCaller = await base44.auth.me().then(user=>platformScheduledAdmin&&user?.role==='admin'?user:__portalAppIdentity(user)).catch(() => null);
-    if (__portalCaller && !__portalCaller.is_service && !(__portalCaller.role === "admin" && platformScheduledAdmin) && !await __portalLoginIsCurrent(req, base44, __portalCaller)) return Response.json({ error: "Your Pathfinder session ended. Please sign in again.", code: "SESSION_REAUTH_REQUIRED" }, { status: 401 });
+    const verifiedJobUser = await base44.auth.me().catch(()=>null);
+    const platformScheduledAdmin = isScheduledPlatformJob(verifiedJobUser,jobInput) && ['scheduled','send_ready_drafts'].includes(String(jobInput.action||'scheduled'));
+    if(jobInput.scheduled===true&&!platformScheduledAdmin)return Response.json({error:'Verified billing automation required'},{status:403});
+    const __portalCaller = await Promise.resolve(platformScheduledAdmin?verifiedJobUser:__portalAppIdentity(verifiedJobUser));
+    if (__portalCaller && !__portalCaller.is_service && !platformScheduledAdmin && !await __portalLoginIsCurrent(req, base44, __portalCaller)) return Response.json({ error: "Your Pathfinder session ended. Please sign in again.", code: "SESSION_REAUTH_REQUIRED" }, { status: 401 });
     let __portalService = false;
-    if (!__portalCaller && req.headers.get("Authorization")) {
-      try {
-        await base44.entities.SystemScanRun.list("-created_date", 1);
-        __portalService = true;
-      } catch {
-      }
-    }
+    // A successful entity read does not authenticate a service principal.
     if (!__portalCaller && !__portalService || __portalCaller && ((__portalCaller.additional_roles || []).includes("visitor") || __portalCaller.disabled || __portalCaller.termination_date || String(__portalCaller.employment_status || "").toLowerCase() === "terminated" || !__portalCaller.is_service && __portalCaller.role !== "admin" && !(__portalCaller.additional_roles || []).length && !["investigator", "reviewer"].includes(__portalCaller.ps_role))) return Response.json({ error: "Approved portal access required" }, { status: 403 });
     base44.auth.me = async () => __portalCaller;
-    const requestingUser = await base44.auth.me().then(user=>platformScheduledAdmin&&user?.role==='admin'?user:__portalAppIdentity(user)).catch(() => null);
-    if (!(requestingUser?.role === "admin" && platformScheduledAdmin) && !hasAccountingAccess(requestingUser)) return Response.json({ error: "Accounting access required" }, { status: 403 });
+    const requestingUser = await base44.auth.me().then(user=>platformScheduledAdmin ? user:__portalAppIdentity(user)).catch(() => null);
+    if (!platformScheduledAdmin && !hasAccountingAccess(requestingUser)) return Response.json({ error: "Accounting access required" }, { status: 403 });
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
     const action = String(body?.action || "scheduled").toLowerCase();
     if (!["scheduled", "run_now", "backfill_drafts", "send_existing", "approve_historical_rate", "create_draft", "create_invoice", "send_ready_drafts"].includes(action)) return Response.json({ error: "Unsupported invoice operation" }, { status: 400 });
-    const manual = action !== "scheduled" && !(platformScheduledAdmin && requestingUser?.role === "admin" && action === "send_ready_drafts");
+    const manual = action !== "scheduled" && !(platformScheduledAdmin && action === "send_ready_drafts");
     if (manual) {
-      const caller = await base44.auth.me().then(user=>platformScheduledAdmin&&user?.role==='admin'?user:__portalAppIdentity(user)).catch(() => null);
+      const caller = await base44.auth.me().then(user=>platformScheduledAdmin ? user:__portalAppIdentity(user)).catch(() => null);
       const roles = new Set((caller?.additional_roles || []).map((role) => String(role).toLowerCase()));
       if (!caller || !hasAccountingAccess(caller)) return Response.json({ error: "Accounting access required" }, { status: 403 });
     }
@@ -203,7 +200,7 @@ async function handleWeeklyBilling(req) {
         total += amount;
         return { ...item, rate: verifiedRate.toFixed(2), amount: amount.toFixed(2) };
       });
-      const actor = await base44.auth.me().then(user=>platformScheduledAdmin&&user?.role==='admin'?user:__portalAppIdentity(user));
+      const actor = await base44.auth.me().then(user=>platformScheduledAdmin ? user:__portalAppIdentity(user));
       const locations2 = await base44.asServiceRole.entities.Location.list("site_name", 2e3);
       const location = (locations2 || []).find((site) => siteOf(site.site_name).toLowerCase() === siteOf(invoice.site_name).toLowerCase());
       if (!location) return Response.json({ error: "Site missing: cannot apply approved rate to company billing records" }, { status: 409 });

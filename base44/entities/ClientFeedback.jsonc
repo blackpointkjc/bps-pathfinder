@@ -82,74 +82,38 @@
             },
             {
               "user_condition": {
-                "role": "user"
+                "role": "user",
+                "data.portal_approved": true
               }
             }
           ]
         },
         {
-          "$and": [
+          "$or": [
             {
-              "$or": [
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                },
-                {
-                  "user_condition": {
-                    "role": "user",
-                    "data.portal_approved": true
-                  }
-                }
-              ]
+              "created_by_id": "{{user.id}}"
             },
             {
-              "$or": [
-                {
-                  "created_by_id": "{{user.id}}"
-                },
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                }
-              ]
+              "user_condition": {
+                "role": "admin"
+              }
             }
           ]
         }
       ]
     },
     "read": {
-      "$and": [
+      "$or": [
         {
-          "$or": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "user_condition": {
-                "role": "user"
-              }
-            }
-          ]
+          "user_condition": {
+            "role": "admin"
+          }
         },
         {
-          "$or": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "user_condition": {
-                "role": "user",
-                "data.portal_approved": true
-              }
-            }
-          ]
+          "user_condition": {
+            "role": "user",
+            "data.portal_approved": true
+          }
         }
       ]
     },
@@ -164,39 +128,21 @@
             },
             {
               "user_condition": {
-                "role": "user"
+                "role": "user",
+                "data.portal_approved": true
               }
             }
           ]
         },
         {
-          "$and": [
+          "$or": [
             {
-              "$or": [
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                },
-                {
-                  "user_condition": {
-                    "role": "user",
-                    "data.portal_approved": true
-                  }
-                }
-              ]
+              "created_by_id": "{{user.id}}"
             },
             {
-              "$or": [
-                {
-                  "created_by_id": "{{user.id}}"
-                },
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                }
-              ]
+              "user_condition": {
+                "role": "admin"
+              }
             }
           ]
         }
@@ -213,39 +159,21 @@
             },
             {
               "user_condition": {
-                "role": "user"
+                "role": "user",
+                "data.portal_approved": true
               }
             }
           ]
         },
         {
-          "$and": [
+          "$or": [
             {
-              "$or": [
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                },
-                {
-                  "user_condition": {
-                    "role": "user",
-                    "data.portal_approved": true
-                  }
-                }
-              ]
+              "created_by_id": "{{user.id}}"
             },
             {
-              "$or": [
-                {
-                  "created_by_id": "{{user.id}}"
-                },
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                }
-              ]
+              "user_condition": {
+                "role": "admin"
+              }
             }
           ]
         }

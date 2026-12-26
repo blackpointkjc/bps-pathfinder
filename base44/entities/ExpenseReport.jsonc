@@ -219,65 +219,14 @@
       ]
     },
     "create": {
-      "$and": [
-        {
-          "$or": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "user_condition": {
-                "role": "user",
-                "data.portal_approved": true
-              }
-            }
-          ]
-        },
-        {
-          "created_by_id": "{{user.id}}"
-        },
-        {
-          "data.officer_email": "{{user.email}}"
-        }
-      ]
+      "user_condition": {
+        "role": "__service_only__"
+      }
     },
     "update": {
-      "$and": [
-        {
-          "$or": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "user_condition": {
-                "role": "user",
-                "data.portal_approved": true
-              }
-            }
-          ]
-        },
-        {
-          "created_by_id": "{{user.id}}"
-        },
-        {
-          "data.officer_email": "{{user.email}}"
-        },
-        {
-          "data.status": {
-            "$in": [
-              "draft",
-              "pending",
-              "submitted",
-              "pending_review",
-              "rejected"
-            ]
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "__service_only__"
+      }
     },
     "delete": {
       "$and": [

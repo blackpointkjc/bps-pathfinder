@@ -69,9 +69,13 @@ export default function ExpenseReports() {
       if (editingExpenseId) {
         const current = expenses.find(item => item.id === editingExpenseId);
         if (!current || current.status !== 'rejected') throw new Error('Only rejected expenses can be edited and resubmitted.');
-        return await base44.entities.ExpenseReport.update(editingExpenseId, payload);
+        const result=await base44.functions.invoke('manageOfficerExpense',{id:editingExpenseId,data:payload});
+        if(!result.data?.record)throw new Error(result.data?.error||'Could not resubmit expense');
+        return result.data.record;
       }
-      return await base44.entities.ExpenseReport.create(payload);
+      const result=await base44.functions.invoke('manageOfficerExpense',{data:payload});
+      if(!result.data?.record)throw new Error(result.data?.error||'Could not submit expense');
+      return result.data.record;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['myExpenses'] });

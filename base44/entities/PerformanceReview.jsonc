@@ -356,42 +356,24 @@
             },
             {
               "user_condition": {
-                "role": "user"
+                "role": "user",
+                "data.portal_approved": true
               }
             }
           ]
         },
         {
-          "$and": [
+          "$or": [
             {
-              "$or": [
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                },
-                {
-                  "user_condition": {
-                    "role": "user",
-                    "data.portal_approved": true
-                  }
-                }
-              ]
+              "data.reviewer_email": "{{user.email}}"
             },
             {
-              "$or": [
-                {
-                  "data.reviewer_email": "{{user.email}}"
-                },
-                {
-                  "created_by_id": "{{user.id}}"
-                },
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                }
-              ]
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
             }
           ]
         }
@@ -408,45 +390,27 @@
             },
             {
               "user_condition": {
-                "role": "user"
+                "role": "user",
+                "data.portal_approved": true
               }
             }
           ]
         },
         {
-          "$and": [
+          "$or": [
             {
-              "$or": [
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                },
-                {
-                  "user_condition": {
-                    "role": "user",
-                    "data.portal_approved": true
-                  }
-                }
-              ]
+              "data.officer_email": "{{user.email}}"
             },
             {
-              "$or": [
-                {
-                  "data.officer_email": "{{user.email}}"
-                },
-                {
-                  "data.reviewer_email": "{{user.email}}"
-                },
-                {
-                  "created_by_id": "{{user.id}}"
-                },
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                }
-              ]
+              "data.reviewer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
             }
           ]
         }
@@ -463,45 +427,27 @@
             },
             {
               "user_condition": {
-                "role": "user"
+                "role": "user",
+                "data.portal_approved": true
               }
             }
           ]
         },
         {
-          "$and": [
+          "$or": [
             {
-              "$or": [
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                },
-                {
-                  "user_condition": {
-                    "role": "user",
-                    "data.portal_approved": true
-                  }
-                }
-              ]
+              "data.reviewer_email": "{{user.email}}"
             },
             {
-              "$or": [
-                {
-                  "data.reviewer_email": "{{user.email}}"
-                },
-                {
-                  "data.officer_email": "{{user.email}}"
-                },
-                {
-                  "created_by_id": "{{user.id}}"
-                },
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                }
-              ]
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
             }
           ]
         }
@@ -518,34 +464,16 @@
             },
             {
               "user_condition": {
-                "role": "user"
+                "role": "user",
+                "data.portal_approved": true
               }
             }
           ]
         },
         {
-          "$and": [
-            {
-              "$or": [
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                },
-                {
-                  "user_condition": {
-                    "role": "user",
-                    "data.portal_approved": true
-                  }
-                }
-              ]
-            },
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            }
-          ]
+          "user_condition": {
+            "role": "admin"
+          }
         }
       ]
     }

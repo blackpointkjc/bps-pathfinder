@@ -39,7 +39,7 @@ test('pending add and removal survive remount, override stale server data and ne
 });
 test('account model is private; favorites use a per-tool durable server write, never a whole-list overwrite',()=>{
  const schema=JSON.parse(readFileSync('base44/entities/WorkspaceFavorite.jsonc','utf8'));
- assert.deepEqual(schema.rls.read,{created_by_id:'{{user.id}}'});
+ assert.ok(schema.rls.read.$and.some(rule=>rule.created_by_id==='{{user.id}}'));assert.ok(schema.rls.read.$and.some(rule=>rule.$or?.every(item=>['user','admin'].includes(item.user_condition?.role))));
  assert.deepEqual(schema.rls.update,schema.rls.read);assert.deepEqual(schema.rls.delete,schema.rls.read);
  assert.ok(schema.rls.create.$and.some(rule=>rule['data.owner_user_id']==='{{user.id}}'));
  const hook=readFileSync('src/lib/useWorkspaceFavorites.js','utf8');

@@ -1,6 +1,7 @@
 // Workspace role samples affect presentation only. The signed-in actor
 // remains the authenticated identity for all live tools and backend requests.
 import {activeWorkspaceAccount,exclusiveIdentity,canAccessPage} from './workspaceAccess.js';
+import {canAccessAccounting} from './accountingAccess.js';
 import {hasWholeAppAccess,isFullAccessOwner,hasIAAccess} from './portalAccess.js';
 
 const profiles=[
@@ -21,14 +22,14 @@ export function canPreviewWorkspace(actor){
 export function workspacePreviewOptions(actor){
  if(!canPreviewWorkspace(actor))return [];
  const basic=[{id:'admin',label:'Admin'},...profiles.filter(([id])=>id!=='standards'||hasIAAccess(actor)).map(([id,label])=>({id,label}))];
- if(isFullAccessOwner(actor))basic.push({id:'accounting',label:'Accounting'});
+ if(canAccessAccounting(actor))basic.push({id:'accounting',label:'Accounting'});
  return basic;
 }
 export function workspacePreviewProfile(actor,role){
  if(!role||role==='admin'||!workspacePreviewOptions(actor).some(option=>option.id===role))return null;
  const item=profiles.find(([id])=>id===role);
  const sample={id:'workspace-role-preview:'+role,role:'user',portal_approved:true,first_name:'Role',last_name:'preview',additional_roles:[]};
- if(role==='accounting')return {...sample,id:actor.id,rank:'Accounting',additional_roles:['accounting']};
+ if(role==='accounting')return {...sample,rank:'Accounting',additional_roles:['accounting']};
  return item?{...sample,...item[2],additional_roles:[...item[2].additional_roles]}:null;
 }
 // The admin tab is the real signed-in workspace; historical preview_role=admin

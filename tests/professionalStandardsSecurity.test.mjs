@@ -165,7 +165,7 @@ console.log('PASS: complaint category persists; assignment and investigation sta
 actor={...reviewer,termination_date:'2026-01-01'};
 assert.equal((await call({action:'list',ps_access:reviewToken})).httpStatus,401);
 for(const name of ['PSCase','PSRecord','PSAudit','PSAccess','PortalInvitation','PortalRegistration']){
- const model=JSON.parse(fs.readFileSync('base44/entities/'+name+'.jsonc'));assert.deepEqual(model.rls,{create:false,read:false,update:false,delete:false});
+ const model=JSON.parse(fs.readFileSync('base44/entities/'+name+'.jsonc'));assert.equal(model.rls.read,false);assert.equal(model.rls.delete,false);for(const verb of ['create','update'])assert.equal(model.rls[verb].user_condition.role,'__service_only__');
 }
 const user=JSON.parse(fs.readFileSync('base44/entities/User.jsonc'));
 for(const key of ['portal_approved','ps_role','additional_roles'])assert.equal(user.properties[key].rls.write,false);

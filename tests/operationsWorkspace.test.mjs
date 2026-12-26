@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {operationsModules,searchOperations,OPERATIONS_MODULES} from '../src/lib/operationsWorkspace.js';
 import {canAccessPage} from '../src/lib/workspaceAccess.js';
 const staff=(...additional_roles)=>({role:'user',additional_roles});
-const owner={id:'6ae7d733d4b1a647cd3e6f38',role:'admin',additional_roles:['full_access','dispatch']};
+const owner={id:'6ae7d733d4b1a647cd3e6f38',role:'admin',additional_roles:['full_access','accounting','dispatch']};
 const pages=u=>operationsModules(u).flatMap(m=>m.tools).map(t=>t.page);
 test('one function-based directory composes tools from assigned roles and permitted rank',()=>{
  const officer=pages(staff('officer')),cad=pages(staff('cad_access')),dispatch=pages(staff('dispatch')),hr=pages(staff('hr'));

@@ -1,3 +1,6 @@
+import {hasAccountingAccess} from '../base44/shared/businessRolePolicy.ts';
+import {isScheduledPlatformJob} from '../base44/functions/generateScheduledPayroll/scheduledPlatformJob.ts';
+globalThis.__billingPolicy={hasAccountingAccess,isScheduledPlatformJob};
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {build, transform} from 'esbuild';
@@ -18,7 +21,7 @@ assert.equal(posts[0].payload.message.from.emailAddress.address,'management@blac
 assert.equal(posts[0].payload.message.toRecipients[0].emailAddress.address,'client@example.test');
 roles=['Sites.Selected'];const restricted=await loadGraph();await assert.rejects(()=>restricted.sendCompanyEmail({to:'client@example.test',subject:'Unit',body:'Synthetic'}),/Mail.Send APPLICATION/);assert.equal(posts.length,1);
 console.log('PASS company Graph: app-only credentials, fixed company sender, missing Mail.Send blocks delivery, no personal Outlook token');
-const owner={id:'6ae7d733d4b1a647cd3e6f38',email:'owner@example.test',role:'admin',additional_roles:[],last_name:'Owner'};
+const owner={id:'6ae7d733d4b1a647cd3e6f38',email:'owner@example.test',role:'admin',additional_roles:['accounting'],last_name:'Owner'};
 let actor={id:'6a72bbee2842d6338cbae513',rank:'Support Staff',email:'scheduler@example.test',role:'admin',additional_roles:['officer']};
 let reads=[],writes=[];
 const token='unit-billing-token',hash=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))).toString('hex');
@@ -42,6 +45,7 @@ const entities=new Proxy({}, {get(_target,name){
 }});
 globalThis.__billingSdk={auth:{me:async()=>actor},entities,asServiceRole:{entities}};
 let source=fs.readFileSync('base44/functions/generateWeeklyInvoices/entry.ts','utf8').replace(/^import .*from ["']npm:@base44\/sdk["'];?$/m,'const createClientFromRequest=()=>globalThis.__billingSdk;');
+source=source.replace(/^import \{ (hasAccountingAccess|isScheduledPlatformJob) \} from .*;$/gm,(_,name)=>'const '+name+'=globalThis.__billingPolicy.'+name+';');
 const transformed=await transform(source,{loader:'ts',format:'esm'});
 await import('data:text/javascript;base64,'+Buffer.from(transformed.code).toString('base64'));
 const handler=globalThis.__registeredHandler;
