@@ -15,7 +15,8 @@ const profiles=[
 ];
 
 export function canPreviewWorkspace(actor){
- return activeWorkspaceAccount(actor)&&!exclusiveIdentity(actor)&&(actor.role==='admin'||hasWholeAppAccess(actor));
+ // Only Colonel Hiers's existing owner account can enter or inspect role previews.
+ return activeWorkspaceAccount(actor)&&isFullAccessOwner(actor)&&!exclusiveIdentity(actor)&&(actor.role==='admin'||hasWholeAppAccess(actor));
 }
 export function workspacePreviewOptions(actor){
  if(!canPreviewWorkspace(actor))return [];

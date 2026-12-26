@@ -109,9 +109,18 @@ test('full-page home renders functional cards for combined roles, and the all-to
  const unauthorized=render({role:'user',id:'restricted',additional_roles:['officer']},'/Home?preview_role=trainer');
  assert.match(unauthorized,/<h1>Officer workspace<\/h1>/);
  assert.doesNotMatch(unauthorized,/Workspace roles|data-preview-tool=|AdminDashboard/);
- const available=render(admin);
+ const normalOwner=render(admin);
+ assert.match(normalOwner,/aria-label="Open private workspace preview" aria-expanded="false"/);
+ assert.doesNotMatch(normalOwner,/View workspace as|data-role="officer"|Workspace roles/);
+ const available=render(admin,'/Home?preview_role=officer');
  for(const [role] of roleChecks)assert.ok(available.includes('data-role="'+role+'"'));
- assert.match(available,/data-role="admin" aria-pressed="true"/);
+ assert.match(available,/data-role="officer" aria-pressed="true"/);
+ assert.match(available,/aria-label="Hide private workspace preview" aria-expanded="true"/);
+ for(const entry of ['/Home','/Home?preview_role=officer','/Home?preview_role=student']){
+  const ordinary=render({id:'ordinary-colonel',role:'admin',rank:'Colonel',last_name:'Hiers',additional_roles:['full_access']},entry);
+  assert.match(ordinary,/<h1>Admin workspace<\/h1>/);
+  assert.doesNotMatch(ordinary,/private workspace preview|View workspace as|Workspace roles|data-preview-tool=/);
+ }
  for(const removed of ['cad','dispatch','support','full-admin']){
   assert.ok(!available.includes('data-role="'+removed+'"'));
   const old=render(admin,'/Home?preview_role='+removed);

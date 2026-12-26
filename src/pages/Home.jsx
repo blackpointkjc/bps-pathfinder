@@ -5,7 +5,7 @@ import {useMobileFieldLayout} from '@/hooks/useMobileFieldLayout';
 import {UnreadBadge,WorkspaceUnreadContext,useWorkspaceUnread} from '@/lib/workspaceUnread.js';
 import {useMemo,useState,useEffect} from 'react';
 import {useLocation,useNavigate} from 'react-router-dom';
-import {ArrowUpRight,LogOut,RadioTower,Search,Shield,Star,X,History,Clock3,ScanLine,FileText,Calendar,Map as MapIcon} from 'lucide-react';
+import {ArrowUpRight,Eye,LogOut,RadioTower,Search,Shield,Star,X,History,Clock3,ScanLine,FileText,Calendar,Map as MapIcon} from 'lucide-react';
 import {useAuth} from '@/lib/AuthContext';
 import {departmentOperationsModules,operationalWorkspaceLaunches,isOperationalWorkspacePage} from '@/lib/departmentWorkspace';
 import {consolidatedFavorites,consolidatedUsage,familyToolIndex,familyPages,searchConsolidatedOperations} from '@/lib/operationsToolFamilies';
@@ -37,6 +37,9 @@ export default function Home(){
  const isPreview=Boolean(previewUser);
  const user=previewUser||signedInUser;
  const options=workspacePreviewOptions(signedInUser);
+ const [previewPanelOpen,setPreviewPanelOpen]=useState(()=>isPreview);
+ useEffect(()=>{if(isPreview)setPreviewPanelOpen(true);},[isPreview]);
+ const showPreviewPanel=options.length>0&&previewPanelOpen;
  const [previewPins,setPreviewPins]=useState({});
  const [search,setSearch]=useState('');
  useEffect(()=>{setSearch('')},[location.search]);
@@ -62,7 +65,7 @@ export default function Home(){
  const results=q?searchConsolidatedOperations(modules,q):selected?[selected]:modules;
  const overview=!q&&(!category||category==='overview'||(!selected&&category!=='all'));
  const choose=id=>{setSearch('');const next=new URLSearchParams();if(isPreview)next.set('preview_role',requestedRole);if(id!=='overview')next.set('module',id);navigate({pathname:createPageUrl('Home'),search:next.toString()?'?'+next.toString():''});};
- const chooseRole=role=>{setSearch('');setPreviewPins({});const next=new URLSearchParams();if(role!=='admin'&&options.some(o=>o.id===role))next.set('preview_role',role);navigate({pathname:createPageUrl('Home'),search:next.toString()?'?'+next.toString():''});};
+ const chooseRole=role=>{setSearch('');setPreviewPins({});if(role==='admin')setPreviewPanelOpen(false);const next=new URLSearchParams();if(role!=='admin'&&options.some(o=>o.id===role))next.set('preview_role',role);navigate({pathname:createPageUrl('Home'),search:next.toString()?'?'+next.toString():''});};
  const previewContext=isPreview?{role:requestedRole,module:category}:null;
  const {cad,dispatch,cadUnread,dispatchUnread}=operationalWorkspaceLaunches(user);
  const fieldTasks=FIELD_TASKS.filter(([page])=>!isOperationalWorkspacePage(page)&&canAccessPage(user,page));
@@ -72,9 +75,9 @@ export default function Home(){
    <header className="ops-welcome">
     <div className="ops-welcome-heading"><span className="ops-brand-mark"><Shield size={21}/></span><div><h1>{workspaceTitle(user)}</h1><p>Pathfinder · Black Point Security</p></div></div>
     <div className="ops-searchbar"><label><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a tool…" aria-label="Search all authorized department tools"/>{search&&<button onClick={()=>setSearch('')} type="button" aria-label="Clear search"><X size={16}/></button>}</label></div>
-    <div className="ops-account"><div>{user?.profile_photo_url?<img src={user.profile_photo_url} alt=""/>:<span className="ops-avatar">{(user?.first_name?.[0]||user?.full_name?.[0]||'P').toUpperCase()}</span>}</div><div><strong>{nameOf(user)}</strong><small>{user?.unit_number?'Unit '+user.unit_number:user?.email}</small></div>{!isPreview&&<button type="button" onClick={()=>logout(true)} title="Sign out" aria-label="Sign out"><LogOut size={16}/></button>}</div>
+    <div className="ops-account"><div>{user?.profile_photo_url?<img src={user.profile_photo_url} alt=""/>:<span className="ops-avatar">{(user?.first_name?.[0]||user?.full_name?.[0]||'P').toUpperCase()}</span>}</div><div><strong>{nameOf(user)}</strong><small>{user?.unit_number?'Unit '+user.unit_number:user?.email}</small></div>{options.length>0&&<button type="button" className="ops-private-preview-toggle" aria-label={showPreviewPanel?'Hide private workspace preview':'Open private workspace preview'} aria-expanded={showPreviewPanel} aria-controls={showPreviewPanel?'private-workspace-role-preview':undefined} title={showPreviewPanel?'Hide private preview':'Private workspace preview'} onClick={()=>setPreviewPanelOpen(open=>!open)}><Eye size={16}/></button>}{!isPreview&&<button type="button" onClick={()=>logout(true)} title="Sign out" aria-label="Sign out"><LogOut size={16}/></button>}</div>
    </header>
-   <WorkspaceRolePreviewBar options={options} role={isPreview?requestedRole:''} onChoose={chooseRole}/>
+   {showPreviewPanel&&<WorkspaceRolePreviewBar options={options} role={isPreview?requestedRole:''} onChoose={chooseRole}/>}
    {(cad||dispatch)&&<section className="ops-command-launch" aria-label="Operational workspaces"><div className="ops-command-actions">{cad&&<WorkspaceDestination tool={{page:cad,label:"Open CAD"}} className="ops-command-primary" to={createPageUrl(cad)}><RadioTower size={17}/> Open CAD <UnreadBadge pages={cadUnread}/><ArrowUpRight size={15}/></WorkspaceDestination>}{dispatch&&<WorkspaceDestination tool={{page:dispatch,label:"Open Dispatch"}} className="ops-command-secondary" to={createPageUrl(dispatch)}><RadioTower size={17}/> Open Dispatch <UnreadBadge pages={dispatchUnread}/><ArrowUpRight size={15}/></WorkspaceDestination>}</div></section>}
    {mobileField&&overview&&fieldTasks.length>0&&<section className="ops-field-actions" aria-label="Officer field tools"><h2>Field tools</h2><div>{fieldTasks.map(([page,label,icon])=>{const Icon=({calls:RadioTower,clock:Clock3,scan:ScanLine,report:FileText,calendar:Calendar,map:MapIcon})[icon];return <WorkspaceDestination key={page} tool={{page,label}} to={createPageUrl(page)}><Icon size={21}/><strong>{label}</strong><UnreadBadge page={page}/></WorkspaceDestination>})}</div></section>}
    <div className="ops-overview-grid" data-overview={overview}>

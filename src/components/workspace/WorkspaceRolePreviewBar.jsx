@@ -10,7 +10,7 @@ export default function WorkspaceRolePreviewBar({options,role,onChoose}){
  useEffect(()=>{const strip=choices.current;const current=strip?.querySelector('[aria-pressed=true]');if(!current||strip.scrollWidth<=strip.clientWidth)return;const bounds=strip.getBoundingClientRect();const item=current.getBoundingClientRect();if(item.right>bounds.right)strip.scrollLeft+=item.right-bounds.right+8;else if(item.left<bounds.left)strip.scrollLeft-=bounds.left-item.left+8;},[role]);
  if(!options.length)return null;
  const active=Boolean(role);
- return <section className="ops-role-preview-bar" data-preview-active={active} aria-label="Workspace role preview">
+ return <section id="private-workspace-role-preview" className="ops-role-preview-bar" data-preview-active={active} aria-label="Workspace role preview">
   <div className="ops-role-preview-heading"><Eye size={15} aria-hidden="true"/><strong>View workspace as</strong>{active&&<span className="ops-role-preview-live">Admin session · live tools</span>}</div>
   <div ref={choices} className="ops-role-preview-choices" role="group" aria-label="Workspace roles">
    {options.map(option=>{const Icon=icons[option.id]||UserRound;const selected=(role||'admin')===option.id;return <button key={option.id} type="button" data-role={option.id} aria-pressed={selected} onClick={()=>onChoose(option.id)}><Icon size={15} aria-hidden="true"/><span>{option.label}</span></button>})}

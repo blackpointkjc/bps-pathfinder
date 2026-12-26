@@ -24,3 +24,10 @@
 .cad-app[data-mobile-field=true] .ops-role-preview-choices>button{flex:none;min-height:36px;white-space:nowrap;justify-content:flex-start;text-align:left;padding:6px 9px}
 .cad-app[data-mobile-field=true] .ops-role-review-return>a,.cad-app[data-mobile-field=true] .ops-role-preview-exit{min-height:40px}
 @media(max-width:480px){.ops-role-review-return>span,.ops-role-preview-live{display:none}.ops-role-preview-choices>button{white-space:normal}}
+
+/* Hiers-only control lives beside the account actions; the role strip isn't
+   mounted at all until this button is opened. */
+.ops-account button.ops-private-preview-toggle{flex:none;background:transparent;color:#839bb5;border-color:transparent}
+.ops-account button.ops-private-preview-toggle:hover,.ops-account button.ops-private-preview-toggle[aria-expanded=true]{color:#e1eeff;border-color:#55789c;background:#213953}
+.ops-account button.ops-private-preview-toggle:focus-visible{outline:2px solid #a5d0ff;outline-offset:2px}
+.cad-app[data-mobile-field=true] .ops-account button.ops-private-preview-toggle{min-width:36px;min-height:36px}
