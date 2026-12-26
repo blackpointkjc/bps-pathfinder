@@ -29,22 +29,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Admin access required' }, { status: 403 });
     }
 
-    const configs = await base44.asServiceRole.entities.PayrollConfig.list();
-    const config = configs[0];
-
-    if (!config) {
-      return Response.json({ error: 'No payroll config found' }, { status: 404 });
-    }
-
-    // Update locked fields only - can only be changed via backend
-    const updated = await base44.asServiceRole.entities.PayrollConfig.update(config.id, {
-      company_legal_name: 'KJC Security Solution Llc DBA Black Point',
-      employer_ein: '41-3267629',
-      company_address: '701 E Franklin Street, 105 1052, Richmond, VA 23219',
-      payroll_email: 'admin@blackpointkjc.com',
-    });
-
-    return Response.json({ success: true, data: updated });
+    return Response.json({error:'Legacy tax setup is retired. Use gross payroll settings.'},{status:410});
   } catch (error: any) {
     return Response.json({ error: error.message }, { status: 500 });
   }

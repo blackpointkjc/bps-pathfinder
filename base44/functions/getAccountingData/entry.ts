@@ -36,13 +36,14 @@ Deno.serve(async (req) => {
     // Load only the tables required by the active accounting screen; a full
     // 14-table read used to block every tab and exacerbate API 429s.
     const scopeTables: Record<string,string[]> = {
+      payroll_settings: ['configs'],
       payroll: ['users','periods','payrollEntries','configs','timeEntries'],
       invoices: ['users','invoices','locations','configs'],
       expenses: ['users','expenseReports','companyExpenses','recurringBills'],
       profit: ['users','configs','payrollEntries','timeEntries','invoices','locations','expenseReports','companyExpenses','ptoUsage','schedules'],
       overview: ['users','periods','payrollEntries','expenseReports','companyExpenses','recurringBills','invoices','timeEntries','locations','schedules'],
       finance: ['users','periods','payrollEntries','configs','timeEntries','invoices','locations','expenseReports','companyExpenses','recurringBills','ptoUsage','schedules'],
-      full: ['users','periods','payrollEntries','configs','timeEntries','invoices','locations','expenseReports','companyExpenses','recurringBills','timeOffRequests','ptoUsage','w2Forms','schedules'],
+      full: ['users','periods','payrollEntries','configs','timeEntries','invoices','locations','expenseReports','companyExpenses','recurringBills','timeOffRequests','ptoUsage','schedules'],
     };
     const selected = scopeTables[scope] || scopeTables.full;
     const loadErrors: string[] = [];
@@ -60,7 +61,6 @@ Deno.serve(async (req) => {
       recurringBills: {label:'recurring monthly bills',load:()=>base44.asServiceRole.entities.RecurringCompanyBill.list('next_due_date',1000)},
       timeOffRequests: {label:'time-off requests',load:()=>base44.asServiceRole.entities.TimeOffRequest.list('-created_date',2000)},
       ptoUsage: {label:'PTO usage',load:()=>base44.asServiceRole.entities.PTOUsage.list('-usage_date',5000)},
-      w2Forms: {label:'W-2 forms',load:()=>base44.asServiceRole.entities.W2Form.list('-tax_year',2000)},
       schedules: {label:'schedules',load:()=>base44.asServiceRole.entities.Schedule.list('-shift_date',5000)},
     };
     const result: Record<string,any[]> = {};
@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
     const {
       users=[], periods=[], payrollEntries=[], configs=[], timeEntries=[], invoices=[],
       locations=[], expenseReports=[], companyExpenses=[], recurringBills=[], timeOffRequests=[],
-      ptoUsage=[], w2Forms=[], schedules=[],
+      ptoUsage=[], schedules=[],
     } = result;
 
     const clients = (users || []).filter((u: any) => {
@@ -251,7 +251,7 @@ Deno.serve(async (req) => {
       timeEntries: timeEntries || [],
       payrollEntries: payrollEntries || [],
       payroll_entries: payrollEntries || [],
-      config: configs?.[0] || null,
+      config: scope==='payroll_settings'&&configs?.[0]?Object.fromEntries(['id','config_name','overtime_threshold_hours','overtime_multiplier','holiday_multiplier'].map(key=>[key,configs[0][key]])):configs?.[0]||null,
       payrollPeriods: periods || [],
       payroll_periods: periods || [],
       periods: periods || [],
@@ -262,7 +262,6 @@ Deno.serve(async (req) => {
       recurringBills: recurringBills || [],
       timeOffRequests: timeOffRequests || [],
       ptoUsage: ptoUsage || [],
-      w2Forms: w2Forms || [],
       schedules: schedules || [],
     });
   } catch (error:any) {

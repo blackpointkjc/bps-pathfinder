@@ -12,7 +12,7 @@ async function __portalLoginIsCurrent(request,sdk,user){
  }catch{return false;}
 }
 
-const ALLOWED_ENTITIES = new Set(['Invoice', 'PayrollEntry', 'PayrollConfig', 'W2Form']);
+const ALLOWED_ENTITIES = new Set(['Invoice', 'PayrollEntry', 'PayrollConfig']);
 
 Deno.serve(async (req) => {
   try {
@@ -77,6 +77,15 @@ Deno.serve(async (req) => {
     const entity = String(body.entity || '');
     const action = String(body.action || '');
     if (!ALLOWED_ENTITIES.has(entity)) return Response.json({ error: 'Unsupported accounting entity' }, { status: 400 });
+    if (entity === 'PayrollConfig') {
+      if (!['create','update'].includes(action)) return Response.json({error:'Gross payroll settings can only be created or updated.'},{status:400});
+      const allowed = new Set(['config_name','overtime_threshold_hours','overtime_multiplier','holiday_multiplier']);
+      const data = body.data || {};
+      if (Object.keys(data).some(key=>!allowed.has(key))) return Response.json({error:'Only gross payroll calculation settings can be changed.'},{status:400});
+      for (const [key,min,max] of [['overtime_threshold_hours',1,168],['overtime_multiplier',1,10],['holiday_multiplier',1,10]] as const) {
+        if (data[key]!==undefined && (!Number.isFinite(Number(data[key]))||Number(data[key])<min||Number(data[key])>max)) return Response.json({error:'Invalid gross payroll setting: '+key},{status:400});
+      }
+    }
     const api = (base44.asServiceRole.entities as any)[entity];
     if (!api) return Response.json({ error: 'Accounting entity unavailable' }, { status: 400 });
 

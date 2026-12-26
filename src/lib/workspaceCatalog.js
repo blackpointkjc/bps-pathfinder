@@ -304,6 +304,7 @@ Object.entries(DESKTOP_CENTER_PAGE).forEach(([center, page]) => {
 
 
 export function pageLabel(pageName) {
+  if(pageName==='PersonnelCenter')return 'Personnel & organization';
  if(pageName==='Home')return 'Workspace';
  for(const config of Object.values(CENTER_CONFIG))for(const group of config.groups){
   const match=group.items.find(([,page])=>page===pageName);
