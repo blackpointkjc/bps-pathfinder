@@ -16,7 +16,7 @@ export function departmentOperationsModules(user){
   const sections=(tool.sections||[]).filter(t=>!isOperationalWorkspacePage(t.page)&&!isOperationalWorkspacePage(t.targetPage));
   const primary=sections[0];
   if(!primary)return [];
-  return [{...tool,...primary,label:sections.length>1?tool.label:primary.label,memberPages,sections,detail:sections.map(t=>t.label).join(' · '),aliases:Object.fromEntries(Object.entries(tool.aliases||{}).filter(([p,target])=>memberPages.includes(p)&&memberPages.includes(target)))}];
+  return [{...tool,...primary,label:sections.length>1?tool.label:primary.label,memberPages,sections,detail:sections.map(t=>t.label).join(' · '),searchTerms:sections.map(t=>t.label).join(' '),aliases:Object.fromEntries(Object.entries(tool.aliases||{}).filter(([p,target])=>memberPages.includes(p)&&memberPages.includes(target)))}];
  })})).filter(m=>m.tools.length);
 }
 const permitted=(user,pages)=>pages.filter(p=>canAccessPage(user,p));
