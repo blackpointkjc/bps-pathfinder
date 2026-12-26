@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
+import { base44, clearBase44ReadCacheMatching } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -36,6 +36,7 @@ function useReviewSegment(name, enabled, startDate, endDate) {
       });
       const payload = result?.data || result || {};
       if (payload.error) throw new Error(payload.error);
+      if (Object.keys(payload.service_errors || {}).length) clearBase44ReadCacheMatching('function:getCompanyAnalyticsSegment:');
       return payload;
     },
     enabled,
@@ -65,7 +66,7 @@ export default function AdminDutyAttendance() {
   const isAdmin = user?.role === 'admin' || (user?.additional_roles || []).map(role => String(role).toLowerCase()).includes('full_access');
   const core = useReviewSegment('core', !!user && isAdmin, startDate, endDate);
   const duty = useReviewSegment('duty', !!user && isAdmin && Boolean(core.data || core.isError), startDate, endDate);
-  const calls = useReviewSegment('calls', !!user && isAdmin && Boolean(duty.data || duty.isError), startDate, endDate);
+  const calls = useReviewSegment('duty_calls', !!user && isAdmin && Boolean(duty.data || duty.isError), startDate, endDate);
 
   const reviewData = useMemo(() => {
     const payloads = [core.data, duty.data, calls.data].filter(Boolean);
@@ -80,16 +81,27 @@ export default function AdminDutyAttendance() {
 
   const adjustmentsQuery = useQuery({
     queryKey: ['dutyAttendanceAdjustments', startDate, endDate],
-    queryFn: () => base44.entities.DutyAttendanceAdjustment.filter({ item_date: { $gte: startDate, $lte: endDate } }, '-created_date', 500),
+    queryFn: async () => {
+      const rows=[];
+      for(let skip=0;skip<20000;skip+=500){
+        const part=await base44.entities.DutyAttendanceAdjustment.filter({item_date:{$gte:startDate,$lte:endDate}},'-id',500,skip);
+        if(!Array.isArray(part))throw new Error('Invalid adjustment data');
+        rows.push(...part);
+        if(part.length<500)return rows;
+      }
+      throw new Error('Adjustment history exceeds the complete read limit');
+    },
     enabled: !!user && isAdmin,
     staleTime: 30 * 1000,
     refetchOnWindowFocus: false,
   });
+  const verifiedReady = segmentsReady && !serviceErrors.length && !core.isError && !duty.isError && !calls.isError && adjustmentsQuery.isSuccess && !adjustmentsQuery.isError;
+  const reviewLoading = loading || adjustmentsQuery.isPending || core.isFetching || duty.isFetching || calls.isFetching || adjustmentsQuery.isFetching;
   const adjustments = useMemo(() => adjustmentsQuery.data || [], [adjustmentsQuery.data]);
 
   const allRows = useMemo(
-    () => segmentsReady ? buildDutyAttendanceRows(reviewData, { start_date: startDate, end_date: endDate, adjustments }) : [],
-    [segmentsReady, reviewData, startDate, endDate, adjustments]
+    () => verifiedReady ? buildDutyAttendanceRows(reviewData, { start_date: startDate, end_date: endDate, adjustments }) : [],
+    [verifiedReady, reviewData, startDate, endDate, adjustments]
   );
   const summary = useMemo(() => summarizeReview(allRows), [allRows]);
 
@@ -115,7 +127,7 @@ export default function AdminDutyAttendance() {
   );
 
   useEffect(() => {
-    if (!isAdmin || !segmentsReady || syncedFindingsRef.current === findingsSignature) return undefined;
+    if (!isAdmin || !verifiedReady || reviewLoading || syncedFindingsRef.current === findingsSignature) return undefined;
     syncedFindingsRef.current = findingsSignature;
     let cancelled = false;
     setFollowUpSync(current => ({ ...current, status: 'saving', error: '' }));
@@ -131,7 +143,7 @@ export default function AdminDutyAttendance() {
         setFollowUpSync({ status: 'error', open: 0, supervisors: 0, error: failure?.message || 'Supervisor follow-ups could not be assigned.' });
       });
     return () => { cancelled = true; };
-  }, [findingsSignature, segmentsReady, isAdmin, startDate, endDate, findings]);
+  }, [findingsSignature, verifiedReady, reviewLoading, isAdmin, startDate, endDate, findings]);
 
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -145,14 +157,18 @@ export default function AdminDutyAttendance() {
   }, [allRows, search, sort]);
 
   const refresh = async () => {
-    await Promise.all([core.refetch(), duty.refetch(), calls.refetch(), adjustmentsQuery.refetch()]);
+    clearBase44ReadCacheMatching('function:getCompanyAnalyticsSegment:');
+    await core.refetch();
+    await duty.refetch();
+    await calls.refetch();
+    await adjustmentsQuery.refetch();
   };
 
   // Exemptions are stored once and read by every scoring surface (this review, the
   // officer performance card and company analytics), so the decision is not a
   // display-only flag.
   const applyExemption = async (officer, item, reason) => {
-    if (!item?.key) return;
+    if (!verifiedReady || reviewLoading || !item?.key) return;
     setSavingKey(item.key);
     try {
       await base44.entities.DutyAttendanceAdjustment.create({
@@ -179,7 +195,7 @@ export default function AdminDutyAttendance() {
   };
 
   const removeExemption = async (officer, item) => {
-    if (!item?.key) return;
+    if (!verifiedReady || reviewLoading || !item?.key) return;
     setSavingKey(item.key);
     try {
       const match = adjustments.find(row => String(row.item_key) === String(item.key) && String(row.officer_email || '').trim().toLowerCase() === String(officer.email || '').trim().toLowerCase());
@@ -202,7 +218,7 @@ export default function AdminDutyAttendance() {
   };
 
   const completeReviewTask = async () => {
-    if (!queueTask) return;
+    if (!queueTask || !verifiedReady || reviewLoading) return;
     setCompleting(true);
     try {
       const result = await base44.functions.invoke('getRoleWorkQueue', {
@@ -264,13 +280,13 @@ export default function AdminDutyAttendance() {
         {queueTask && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
             <span>This review was opened from an administrative work queue task.</span>
-            <Button onClick={completeReviewTask} disabled={completing} size="sm" className="border border-emerald-500/40 bg-emerald-500/15 text-emerald-100 hover:bg-emerald-500/25">
+            <Button onClick={completeReviewTask} disabled={completing || !verifiedReady || reviewLoading} size="sm" className="border border-emerald-500/40 bg-emerald-500/15 text-emerald-100 hover:bg-emerald-500/25">
               <CheckCircle2 className="mr-2 h-4 w-4" />{completing ? 'Saving…' : 'Mark review complete'}
             </Button>
           </div>
         )}
 
-        {isAdmin && segmentsReady && (
+        {isAdmin && verifiedReady && !reviewLoading && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-sm text-cyan-100">
             <span className="inline-flex min-w-0 items-center gap-2">
               <ClipboardList className="h-4 w-4 shrink-0 text-cyan-300" />
@@ -291,16 +307,16 @@ export default function AdminDutyAttendance() {
 
         {!!serviceErrors.length && (
           <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-            <AlertTriangle className="mr-2 inline h-4 w-4" />Partial data: {serviceErrors.join(', ')} could not be loaded. Scores below may be incomplete.
+            <AlertTriangle className="mr-2 inline h-4 w-4" />Could not verify {serviceErrors.join(', ')}. Scores and supervisor follow-ups are paused until the source is available. <button type="button" className="font-bold underline" onClick={refresh}>Retry</button>
           </div>
         )}
-        {!segmentsReady && !loading && (
+        {(!segmentsReady || adjustmentsQuery.isError || core.isError || duty.isError || calls.isError) && !reviewLoading && (
           <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-            Duty and attendance performance could not load: {(core.error || duty.error || calls.error)?.message || 'data sources unavailable'}.
+            Duty and attendance performance could not load: {(core.error || duty.error || calls.error || adjustmentsQuery.error)?.message || 'data sources unavailable'}.
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {verifiedReady && !reviewLoading && <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <Card className="bps-kpi-card border border-blue-500/30 bg-[#0d2033] p-4 text-white">
             <div className="bps-kpi-value text-3xl font-black text-white">{summary.officers}</div>
             <div className="bps-kpi-label text-sm font-bold text-white">Officers reviewed</div>
@@ -321,7 +337,7 @@ export default function AdminDutyAttendance() {
             <div className="bps-kpi-label text-sm font-bold text-white">Call-outs recorded</div>
             <p className="bps-kpi-detail text-xs text-purple-200">{summary.averageAttendance == null ? 'Attendance not scorable' : `${summary.averageAttendance}% average attendance`}</p>
           </Card>
-        </div>
+        </div>}
 
         <section className="rounded-2xl border border-slate-800 bg-[#0a1421] p-4 shadow-lg sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -344,13 +360,13 @@ export default function AdminDutyAttendance() {
           </div>
 
           <div className="mt-4 space-y-2">
-            {loading && <div className="rounded-xl border border-dashed border-slate-800 p-7 text-center text-sm text-slate-400">Loading duty and attendance records…</div>}
-            {!loading && !rows.length && (
+            {reviewLoading && <div className="rounded-xl border border-dashed border-slate-800 p-7 text-center text-sm text-slate-400">Loading duty and attendance records…</div>}
+            {!reviewLoading && verifiedReady && !rows.length && (
               <div className="rounded-xl border border-dashed border-slate-800 p-7 text-center text-sm text-slate-400">
                 {allRows.length ? 'No officer matches this search.' : 'No officer performance records were returned for this period.'}
               </div>
             )}
-            {!loading && rows.map(row => (
+            {!reviewLoading && verifiedReady && rows.map(row => (
               <DutyAttendanceRow
                 key={row.officer.id || row.officer.email}
                 row={row}

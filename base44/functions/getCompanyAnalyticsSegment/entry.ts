@@ -199,7 +199,7 @@ Deno.serve(async (req) => {
         let lastError: any = null;
         for (let attempt = 0; attempt < 2; attempt += 1) {
           try {
-            const sourceKey = entityName + ':' + String(body.start_date||'month') + ':' + String(body.end_date||'month');
+            const sourceKey = (entityName === 'CallHistory' ? segment + ':' : '') + entityName + ':' + String(body.start_date||'month') + ':' + String(body.end_date||'month');
             const rows = await cachedRows(sourceKey, 120000, loader);
             return Array.isArray(rows) ? rows : [];
           } catch (error: any) {
@@ -234,6 +234,37 @@ Deno.serve(async (req) => {
         if (page.length < 500) return rows;
       }
       throw new Error(name + ' exceeds the complete read limit; totals unavailable');
+    };
+    // CallHistory's indexed system timestamp records the archive creation time.
+    // Cursor reads avoid the expensive offset scan on this large collection.
+    const readArchive = async (query:any) => {
+      const rows:any[] = [];
+      let cursor:string|null = null;
+      for (let page=0; page<100; page++) {
+        const result:any = cursor
+          ? await entity('CallHistory').list({cursor,limit:1000})
+          : await entity('CallHistory').filter(query,{sort:'-created_date',limit:1000});
+        // Older SDK responses have no cursor. Fall back to a complete positional
+        // read with the same indexed date sort rather than accepting a partial page.
+        if (Array.isArray(result)) {
+          if (page!==0) throw new Error('CallHistory continuation returned no cursor metadata');
+          if (result.length<1000) return result;
+          const all=[...result];
+          for(let skip=1000;skip<100000;skip+=1000){
+            const next=await entity('CallHistory').filter(query,'-created_date',1000,skip);
+            if(!Array.isArray(next))throw new Error('CallHistory returned invalid records');
+            all.push(...next);
+            if(next.length<1000)return all;
+          }
+          throw new Error('CallHistory exceeds complete read limit');
+        }
+        if(!Array.isArray(result?.items))throw new Error('CallHistory returned invalid records');
+        rows.push(...result.items);
+        if(!result.next_cursor)return rows;
+        if(result.next_cursor===cursor)throw new Error('CallHistory cursor did not advance');
+        cursor=result.next_cursor;
+      }
+      throw new Error('CallHistory exceeds complete read limit');
     };
     const list = (name:string, _sort?:string, _limit=1000) => safe(name, () => completeRows(name));
     const filter = (name:string, query:any, _sort?:string, _limit=1000) => safe(name, () => completeRows(name, query));
@@ -334,13 +365,28 @@ Deno.serve(async (req) => {
       });
     }
 
-    if (segment === 'calls') {
-      const [dispatchCallsLive, callHistory, propertyAlerts, callAssignments] = await Promise.all([
+    if (segment === 'calls' || segment === 'duty_calls') {
+      // Duty review needs only calls that were actually assigned internally.
+      // Keep company-wide call analytics complete; do not scan the public-feed
+      // archive for every officer review.
+      const dutyOnly=segment==='duty_calls';
+      const [dispatchCallsLive, propertyAlerts, callAssignments] = await Promise.all([
         filter('DispatchCall', { time_received: { $gte: activityCutoff, $lt: activityEndExclusive } }, '-time_received', 750),
-        filter('CallHistory', { archived_date: { $gte: activityCutoff, $lt: activityEndExclusive } }, '-archived_date', 500),
         filter('PropertyAlert', { created_date: { $gte: activityCutoff, $lt: activityEndExclusive } }, '-created_date', 1500),
         filter('CallAssignment', { assigned_at: { $gte: activityCutoff, $lt: activityEndExclusive } }, '-assigned_at', 1500),
       ]);
+      const callHistory = await safe('CallHistory', async () => {
+        const dateRange={created_date:{$gte:activityCutoff,$lt:activityEndExclusive}};
+        const rows=await readArchive(dutyOnly?{...dateRange,assigned_units:{$exists:true,$ne:[]}}:dateRange);
+        // Assigned calls may have been archived AFTER the review window. Include
+        // their original IDs so an archive date does not erase officer credit.
+        const ids=[...new Set(callAssignments.map((row:any)=>String(row.call_id||'')).filter(Boolean))];
+        for(let offset=0;offset<ids.length;offset+=75){
+          const chunk=ids.slice(offset,offset+75);
+          rows.push(...await readArchive({$or:[{id:{$in:chunk}},{original_call_id:{$in:chunk}},{call_id:{$in:chunk}}]}));
+        }
+        return [...new Map(rows.map((row:any)=>[String(row.id),row])).values()];
+      });
       const calls = buildDispatchCalls(dispatchCallsLive, callHistory, propertyAlerts);
       // Read the decision table once and match locally. Sending every call id as
       // an $in filter exceeded the query size limit and failed the whole segment.
