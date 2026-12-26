@@ -1,6 +1,6 @@
 import { confirmInApp } from '@/lib/inAppDialog';
 import { useRef, useState } from "react";
-import ExcelJS from 'exceljs';
+import {readSheet} from 'read-excel-file/browser';
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -250,11 +250,9 @@ export default function AdminEquipment({ embedded=false }) {
       if (extension === 'csv') {
         rawRows = parseCsv(await file.text());
       } else if (extension === 'xlsx') {
-        const workbook = new ExcelJS.Workbook();
-        await workbook.xlsx.load(await file.arrayBuffer());
-        const sheet = workbook.worksheets[0];
-        if (!sheet) throw new Error('The workbook does not contain a worksheet.');
-        sheet.eachRow({ includeEmpty: false }, row => rawRows.push(row.values.slice(1).map(cellText)));
+        if(file.size>10*1024*1024)throw new Error('Equipment spreadsheets must be 10 MB or smaller.');
+        const sheet=await readSheet(file,1);
+        rawRows=sheet.filter(row=>row.some(value=>value!==null&&value!==undefined&&String(value).trim())).map(row=>row.map(cellText));
       } else {
         throw new Error('Use an .xlsx or .csv equipment file.');
       }

@@ -52,7 +52,7 @@ const prebundledDependencies = [
   'html2canvas',
   'jspdf',
   'jspdf-autotable',
-  'exceljs',
+  'read-excel-file/browser',
   'three',
   '@hello-pangea/dnd',
   '@radix-ui/react-accordion',
@@ -120,7 +120,7 @@ export default defineConfig({
           if (!id.includes('node_modules')) return undefined;
           if (id.includes('@tomtom-org') || id.includes('maplibre-gl') || id.includes('leaflet')) return 'maps';
           if (id.includes('three')) return 'three';
-          if (id.includes('exceljs')) return 'exceljs';
+          if (id.includes('read-excel-file') || id.includes('unzipper-esm')) return 'spreadsheet-reader';
           if (id.includes('jspdf') || id.includes('html2canvas')) return 'pdf-tools';
           if (id.includes('recharts') || id.includes('/d3-')) return 'charts';
           if (id.includes('@huggingface') || id.includes('onnxruntime')) return 'on-device-ai';
