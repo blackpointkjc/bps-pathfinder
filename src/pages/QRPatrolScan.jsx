@@ -17,7 +17,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { captureQrFix, scanGpsLabel, snapshotQrFix } from '@/lib/qrScanLocation';
 import { stageQRScan, readPendingQRScans, mergeQRScanRows, syncQueuedQRScans } from '@/lib/qrScanOutbox';
 import QRPatrolMap from '@/components/qr/QRPatrolMap';
-import { readQRReportScans } from '@/lib/qrReportScans';
+import { readQRReportScans,applyQRScanReportEvent } from '@/lib/qrReportScans';
 import { offlineGet, offlinePut } from '@/lib/offlineWork';
 
 // Build rule-driven round slots from shift start.
@@ -174,6 +174,7 @@ export default function QRPatrolScan() {
   const [processing, setProcessing] = useState(false);
   const [officerNote, setOfficerNote] = useState("");
   const [gps, setGps] = useState(null);
+  const [gpsClock,setGpsClock]=useState(Date.now());
   const {user:authUser}=useAuth();
   const [pendingScans,setPendingScans]=useState([]);
   const [syncError,setSyncError]=useState('');
@@ -187,7 +188,7 @@ export default function QRPatrolScan() {
     return ()=>{window.removeEventListener('online',connectivity);window.removeEventListener('offline',connectivity);};
   },[]);
   useEffect(()=>{
-    setPendingScans([]);setOfflineContext(null);
+    setPendingScans([]);setOfflineContext(null);setLastScan(null);setSyncError('');cooldownRef.current={};
     if(!owner)return;
     refreshPending();
     offlineGet(owner+':qr-context').then(saved=>{if(saved?.owner===owner&&Date.now()-saved.updatedAt<12*3600000)setOfflineContext(saved.data);}).catch(()=>{});
@@ -221,10 +222,9 @@ export default function QRPatrolScan() {
     },
     enabled: !!user?.email,
     refetchInterval: 60000,
-    placeholderData: (prev) => prev,
   });
 
-  const activeEntry=connected?activeEntryQuery.data:(activeEntryQuery.data??offlineContext?.activeEntry??null);
+  const activeEntry=connected?activeEntryQuery.data:(activeEntryQuery.data===undefined?offlineContext?.activeEntry??null:activeEntryQuery.data);
 
   // Extract site name from active entry if available
   const activeSiteName = activeEntry?.location
@@ -253,14 +253,13 @@ export default function QRPatrolScan() {
     },
     enabled: !!activeSiteName,
     staleTime: 120000,
-    placeholderData: (prev) => prev ?? [],
   });
 
-  const siteCheckpoints=connected?(siteCheckpointsQuery.data||[]):(siteCheckpointsQuery.data?.length?siteCheckpointsQuery.data:offlineContext?.site===activeSiteName?offlineContext.checkpoints:[]);
+  const siteCheckpoints=(connected?(siteCheckpointsQuery.data||[]):(siteCheckpointsQuery.data?.length?siteCheckpointsQuery.data:offlineContext?.site===activeSiteName?offlineContext.checkpoints:[])).filter(cp=>cp.property_site===activeSiteName&&cp.is_active!==false);
   useEffect(()=>{
-    if(!owner||preview||!connected||!activeEntryQuery.isSuccess)return;
-    if(activeEntry&&!siteCheckpointsQuery.isSuccess)return;
-    const context={activeEntry:activeEntry||null,site:activeSiteName,checkpoints:siteCheckpointsQuery.data||[]};
+    if(!owner||preview||!connected||!activeEntryQuery.isSuccess||activeEntryQuery.isPlaceholderData)return;
+    if(activeEntry&&(!siteCheckpointsQuery.isSuccess||siteCheckpointsQuery.isPlaceholderData))return;
+    const context={activeEntry:activeEntry||null,site:activeSiteName,checkpoints:siteCheckpoints};
     setOfflineContext(context);
     offlinePut({key:owner+':qr-context',owner,kind:'snapshot',updatedAt:Date.now(),data:context}).catch(()=>{});
   },[owner,preview,connected,activeEntryQuery.isSuccess,activeEntry?.id,activeEntry?.location,activeSiteName,siteCheckpointsQuery.isSuccess,siteCheckpointsQuery.data]);
@@ -310,8 +309,9 @@ export default function QRPatrolScan() {
   // Keep the device receiver active even before the camera reads the code.
   useEffect(()=>{
     const release=startLiveLocationTracking();
-    const unsubscribe=subscribeLiveLocation(setGps);
-    return ()=>{unsubscribe();release();};
+    const unsubscribe=subscribeLiveLocation(fix=>{setGps(fix);setGpsClock(Date.now());});
+    const timer=window.setInterval(()=>setGpsClock(Date.now()),5000);
+    return ()=>{window.clearInterval(timer);unsubscribe();release();};
   },[]);
   const ownDay=scan=>scan.scanned_date===today&&scan.officer_email===user?.email;
   const confirmedScans=todayScans.filter(ownDay);
@@ -337,20 +337,8 @@ export default function QRPatrolScan() {
       if (event.data?.property_site === activeSiteName) {
         queryClient.invalidateQueries({ queryKey: ['teamQRScans', activeSiteName, today] });
       }
-      if (event.data?.officer_email !== user.email) return;
-      const key = ['todayQRScans', user.email, today];
-      if (event.type === 'create') {
-        queryClient.setQueryData(key, (old) => {
-          if (!old) return [event.data];
-          if (old.find(s => s.id === event.data.id)) return old;
-          return [event.data, ...old];
-        });
-      } else if (event.type === 'update') {
-        queryClient.setQueryData(key, (old) => {
-          if (!old) return old;
-          return old.map(s => s.id === event.id ? event.data : s);
-        });
-      }
+      const key=['todayQRScans',user.email,today];
+      queryClient.setQueryData(key,old=>applyQRScanReportEvent(old,event,scan=>scan.officer_email===user.email&&scan.scanned_date===today));
     });
     return unsub;
   }, [user?.email, activeSiteName, today, queryClient]);
@@ -525,7 +513,7 @@ export default function QRPatrolScan() {
         </Card>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-200"><span>{snapshotQrFix(gps,Date.now())?scanGpsLabel(snapshotQrFix(gps,Date.now())):'Waiting for device GPS'}</span>{pendingScans.length>0&&<button type="button" onClick={()=>void syncPending()} className="rounded border border-amber-500 px-2 py-1 text-amber-200">{pendingScans.length} pending sync{connected?' · Retry':''}</button>}</div>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-200"><span>{snapshotQrFix(gps,gpsClock)?scanGpsLabel(snapshotQrFix(gps,gpsClock)):'Waiting for device GPS'}</span>{pendingScans.length>0&&<button type="button" onClick={()=>void syncPending()} className="rounded border border-amber-500 px-2 py-1 text-amber-200">{pendingScans.length} pending sync{connected?' · Retry':''}</button>}</div>
       {syncError&&pendingScans.length>0&&<p role="status" className="rounded-lg border border-amber-600 bg-amber-950 p-2 text-xs text-amber-100">Patrol scans are saved on this device and awaiting sync. {syncError}</p>}
       {/* Hourly rounds tracker — shows per-hour round with all checkpoints, 30-min window */}
       {activeEntry && activeSiteName && siteCheckpoints.length > 0 && (
