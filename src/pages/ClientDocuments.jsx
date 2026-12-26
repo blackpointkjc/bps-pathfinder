@@ -20,7 +20,7 @@ export default function ClientDocuments(){
  const {data:locations=[]}=useQuery({queryKey:['clientPostOrderChainLocations'],queryFn:()=>listDirectoryLocations(),enabled:!!user,staleTime:60000});
  const assigned=[...new Set([...(user?.assigned_locations||[]),...(user?.assigned_sites||[]),user?.assigned_location,...locations.filter(site=>[site.assigned_client_email,site.billing_contact_email].some(email=>email&&siteKey(email)===siteKey(user?.email))).map(site=>site.site_name)].filter(Boolean))];
  const orderQuery=useQuery({queryKey:['clientPostOrderLibrary',user?.id,preview,assigned.join('|')],enabled:!!user,queryFn:async()=>{
-  const rows=await base44.entities.PostOrder.list('-updated_date',1000);
+  const response=await base44.functions.invoke('getClientOfficerDirectory',{action:'post_orders',client_id:preview||undefined});const data=response.data||response;if(data.error)throw new Error(data.error);const rows=data.orders||[];
   const allowed=new Set(assigned.map(siteKey)),seen=new Set();
   return rows.filter(row=>allowed.has(siteKey(row.site_name))).filter(row=>{const k=siteKey(row.site_name);if(seen.has(k))return false;seen.add(k);return true;});
  },staleTime:60000});

@@ -36,10 +36,11 @@ async function call(payload,files=[]){
 const digest=async s=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))).toString('hex');
 assert.equal((await call({action:'list'})).httpStatus,401);
 assert.equal((await call({action:'contact'})).httpStatus,200);
-const receipt=await call({action:'submit',kind:'complaint',anonymous:true,complainant_name:'DO NOT STORE',contact_email:'private@example.test',description:'A synthetic test description without real allegations.',location:'Test-only location',incident_date:'2026-01-01T12:00',officers:'Unknown'},[new File(['evidence'],'test.txt',{type:'text/plain'})]);
-assert.equal(receipt.httpStatus,200);assert.match(receipt.tracking_code,/^[0-9]{4}$/);
+const receipt=await call({action:'submit',kind:'complaint',anonymous:true,complainant_name:'DO NOT STORE',contact_email:'private@example.test',description:'A synthetic test description without real allegations.',location:'Test-only location',incident_date:'2026-01-01T12:00',officers:'Unknown'});
+assert.equal(receipt.httpStatus,200);assert.match(receipt.tracking_code,/^[a-f0-9]{32}$/);
+const uploaded=await call({action:'public_evidence',reference:receipt.reference,tracking_code:receipt.tracking_code},[new File(['evidence'],'test.txt',{type:'text/plain'})]);assert.equal(uploaded.httpStatus,200);
 const c=tables.PSCase[0];assert.equal(c.complainant_name,'Anonymous');assert.equal(c.contact_email,'');assert.notEqual(c.tracking_hash,receipt.tracking_code);
-assert.equal(receipt.evidence_error,'');
+assert.equal(receipt.evidence_error,undefined);
 assert.equal(tables.PSRecord[0].file_uri,evidenceUri);
 assert.equal(tables.PSRecord[0].file_hash,await digest('evidence'));
 const tracking=await call({action:'track',reference:receipt.reference,tracking_code:receipt.tracking_code});

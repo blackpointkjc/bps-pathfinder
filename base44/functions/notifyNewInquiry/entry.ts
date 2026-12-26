@@ -51,6 +51,11 @@ Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const actor=await base44.auth.me().catch(()=>null);
   if(!actor||actor.role!=='admin'||actor.disabled||actor.termination_date||actor.portal_approved===false)return Response.json({error:'Active administrator required'}, {status:403});
+  const token=String(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,'');
+  if(!token)return Response.json({error:'Current administrator session required'},{status:401});
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))).map(v=>v.toString(16).padStart(2,'0')).join('');
+  const [session]=await base44.asServiceRole.entities.PortalAuthSession.filter({token_hash:hash},'-created_date',1).catch(()=>[]);
+  if(!session||session.user_id!==actor.id||session.revoked||Date.now()-Date.parse(session.last_activity_at)>=13*60*60*1000)return Response.json({error:'Current administrator session required'},{status:401});
   const data = await req.json().catch(()=>({}));
   if (data.test === true) {
     const admin = await base44.auth.me().catch(()=>null);

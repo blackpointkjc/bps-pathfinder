@@ -1,0 +1,85 @@
+{
+  "name": "ContactInquiry",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "company": {
+      "type": "string"
+    },
+    "service_interest": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "source_hash": {
+      "type": "string",
+      "rls": {
+        "read": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "status": {
+      "type": "string"
+    },
+    "notification_status": {
+      "type": "string"
+    },
+    "notification_sent_at": {
+      "type": "string"
+    },
+    "notification_error": {
+      "type": "string"
+    },
+    "notification_provider": {
+      "type": "string"
+    },
+    "sms_consent": {
+      "type": "boolean"
+    },
+    "event_dates": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "name",
+    "email",
+    "message"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
+    }
+  }
+}

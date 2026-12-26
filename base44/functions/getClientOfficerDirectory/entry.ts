@@ -32,15 +32,38 @@ Deno.serve(async (req) => {
     const allowed = currentUser.role === 'admin' || roles.has('full_access') || client;
     if (!allowed) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
-    const { officerEmails = [] } = await req.json();
-    const requested = new Set((officerEmails || []).filter(Boolean).map((value: string) => value.trim().toLowerCase()));
+    const input=await req.json().catch(()=>({}));
+    const db=base44.asServiceRole.entities;
+    const profile=(currentUser.role==='admin'&&input.client_id)?await db.User.get(String(input.client_id)).catch(()=>null):await db.User.get(currentUser.id);
+    if(!profile||profile.disabled||profile.termination_date||profile.portal_approved===false||!([profile.role,profile.rank,profile.user_type,profile.account_type,profile.portal_type,...(profile.additional_roles||[])].some(v=>String(v||'').toLowerCase()==='client')))return Response.json({error:'Approved client account required'},{status:403});
+    const siteKey=v=>String(v||'').split(' - ')[0].split(':')[0].trim().toLowerCase();
+    const locations=await db.Location.list('-updated_date',1000);
+    const sites=new Set([...(profile.assigned_locations||[]),...(profile.assigned_sites||[]),profile.assigned_location,...locations.filter(l=>[l.assigned_client_email,l.billing_contact_email].some(v=>v&&String(v).toLowerCase()===String(profile.email).toLowerCase())).map(l=>l.site_name)].filter(Boolean).map(siteKey));
+    if(input.action==='post_orders'){
+      const orders=await db.PostOrder.list('-updated_date',1000);
+      return Response.json({orders:orders.filter(o=>sites.has(siteKey(o.site_name)))});
+    }
+    const week=String(input.week_start_date||'');
+    const allSchedules=await db.Schedule.list('-shift_date',2000);
+    const schedules=allSchedules.filter(s=>s.archived!==true&&sites.has(siteKey(s.location)));
+    const permittedEmails=new Set(schedules.map(s=>String(s.officer_email||'').toLowerCase()).filter(Boolean));
+    if(input.action==='schedule'){
+      const statuses=/^\d{4}-\d{2}-\d{2}$/.test(week)?await db.ScheduleWeekStatus.filter({week_start_date:week},'-updated_date',1):[];
+      const status=statuses[0];
+      const end=week?new Date(Date.parse(week+'T00:00:00Z')+6*86400000).toISOString().slice(0,10):'';
+      const rows=week?schedules.filter(s=>s.shift_date>=week&&s.shift_date<=end):[];
+      const held=new Set((status?.unpublished_officer_emails||[]).map(e=>String(e).toLowerCase()));
+      return Response.json({schedules:status?.is_ready?rows.filter(s=>!held.has(String(s.officer_email||'').toLowerCase())):[],weekStatus:status?{week_start_date:week,is_ready:status.is_ready,unpublished_officer_emails:[]}:null});
+    }
+    const requested = new Set((Array.isArray(input.officerEmails)?input.officerEmails:[]).filter(Boolean).map(v=>String(v).trim().toLowerCase()).filter(v=>permittedEmails.has(v)));
+    if(!requested.size)return Response.json({officers:[]});
     const users = await base44.asServiceRole.entities.User.list(undefined, 1000);
     const officers = (users || [])
       .filter((u: any) => {
         const roles = new Set((u.additional_roles || []).map((r: string) => String(r).toLowerCase()));
         const isOfficer = roles.has('officer') || ['colonel','lt colonel','lieutenant colonel','major','captain','lieutenant','first sergeant','sergeant','corporal','senior officer','officer','unarmed officer'].includes(String(u.rank || '').trim().toLowerCase());
         const active = !u.termination_date && u.employment_status !== 'terminated';
-        return isOfficer && active && (requested.size === 0 || [u.email,u.work_email,u.pathfinder_email,u.microsoft_email,u.outlook_email,...(Array.isArray(u.email_aliases) ? u.email_aliases : [])].some(value => requested.has(String(value || '').trim().toLowerCase())));
+        return isOfficer && active && ([u.email,u.work_email,u.pathfinder_email,u.microsoft_email,u.outlook_email,...(Array.isArray(u.email_aliases) ? u.email_aliases : [])].some(value => requested.has(String(value || '').trim().toLowerCase())));
       })
       .map((u: any) => ({ email: u.email, email_aliases: [u.email,u.work_email,u.pathfinder_email,u.microsoft_email,u.outlook_email,...(Array.isArray(u.email_aliases) ? u.email_aliases : [])].filter(Boolean), rank: u.rank || 'Officer', last_name: u.last_name || '', unit_number: u.unit_number || '' }));
 

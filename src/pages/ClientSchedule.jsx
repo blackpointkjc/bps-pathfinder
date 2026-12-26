@@ -31,16 +31,19 @@ export default function ClientSchedule() {
   const assignedSiteKeys = useMemo(() => new Set(clientLocations.map(siteKey)), [clientLocations.join('|')]);
   const effectiveLocation = clientLocations.length > 1 ? 'All Assigned Sites' : clientLocations[0];
 
-  const { data: schedules, isLoading: schedulesLoading } = useQuery({
-    queryKey: ['clientSchedules', clientLocations.join('|')],
+  const weekStart = addWeeks(startOfWeek(new Date(), { weekStartsOn: 0 }), currentWeekOffset);
+  const weekEnd = addDays(weekStart, 6);
+  const { data: siteSchedule, isLoading: schedulesLoading } = useQuery({
+    queryKey: ['clientSchedules', user?.id, getClientPreviewId(),format(weekStart,'yyyy-MM-dd')],
     queryFn: async () => {
-      if (!clientLocations.length) return [];
-      const allSchedules = await base44.entities.Schedule.list('shift_date');
-      return allSchedules.filter(s => s.archived !== true && assignedSiteKeys.has(siteKey(s.location)));
+      const response=await base44.functions.invoke('getClientOfficerDirectory',{action:'schedule',client_id:getClientPreviewId()||undefined,week_start_date:format(weekStart,'yyyy-MM-dd')});
+      const data=response?.data||response;if(data.error)throw new Error(data.error);return data;
     },
-    enabled: clientLocations.length > 0,
-    staleTime: 30000,
+    enabled: !!user,
+    staleTime:30000,
   });
+  const schedules=siteSchedule?.schedules||[];
+  const weekStatus=siteSchedule?.weekStatus;
 
   const officerEmails = useMemo(() => [...new Set((schedules || []).map(s => s.officer_email).filter(email => email && email !== 'OPEN'))], [schedules]);
 
@@ -55,18 +58,6 @@ export default function ClientSchedule() {
     },
     enabled: officerEmails.length > 0,
     staleTime: 300000,
-  });
-
-  const weekStart = addWeeks(startOfWeek(new Date(), { weekStartsOn: 0 }), currentWeekOffset);
-  const weekEnd = addDays(weekStart, 6);
-
-  const { data: weekStatus } = useQuery({
-    queryKey: ['scheduleWeekStatus', format(weekStart, 'yyyy-MM-dd')],
-    queryFn: async () => {
-      const statuses = await base44.entities.ScheduleWeekStatus.list();
-      return statuses.find(s => s.week_start_date === format(weekStart, 'yyyy-MM-dd'));
-    },
-    enabled: !!user,
   });
 
   // Filter schedules to only show if week is marked as ready

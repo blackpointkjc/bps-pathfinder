@@ -1,3 +1,4 @@
+import {derivePrivateRecordGrants} from '../../shared/businessRolePolicy.ts';
 import {syncPersonnelReporting,eligibleReportingSupervisors} from './autoReporting.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import {createClientFromRequest} from 'npm:@base44/sdk';
@@ -213,7 +214,7 @@ async function applyApprovedPromotion(entities:any,event:any){
   if(patch.additional_roles.includes('full_access')&&user.id!=='6ae7d733d4b1a647cd3e6f38')throw Error('Full Access is reserved for Colonel Hiers; reschedule this change with corrected roles');
   // Recheck direct supervisor still active, but no authorization elevation before this point.
   if(patch.supervisor_id){const supervisor=await entities.User.get(patch.supervisor_id);if(!isEmployee(supervisor))throw Error('Reporting supervisor is no longer an active employee');}
-  await entities.User.update(user.id,patch);
+  await entities.User.update(user.id,{...patch,...derivePrivateRecordGrants({...user,...patch})});
   const after=await entities.User.get(user.id);
   const check=['rank','unit_number','platoon','supervisor_id','role','profile_photo_url','profile_photo_original_url'];
   if(check.some(key=>patch[key]!==undefined&&String(after[key]??'')!==String(patch[key]??'')))throw Error('Updated officer rank, access, photo or command could not be verified');

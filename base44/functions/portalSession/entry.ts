@@ -1,3 +1,4 @@
+import {derivePrivateRecordGrants} from '../../shared/businessRolePolicy.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import {createClient,createClientFromRequest} from 'npm:@base44/sdk';
 import {portalSessionState} from '../../shared/portalLoginGuard.ts';
@@ -56,6 +57,8 @@ export default async function(req){
    if(inactive(saved))return expired();
    const profile=__portalAppIdentity({...user,...saved});
    profile.additional_roles=(profile.additional_roles||[]).filter(role=>String(role).toLowerCase()!=='full_access'||String(profile.id)==='6ae7d733d4b1a647cd3e6f38');
+   const grants=derivePrivateRecordGrants(profile);
+   if(Object.entries(grants).some(([key,value])=>saved[key]!==value)){await db.User.update(saved.id,grants);Object.assign(profile,grants);}
    const assigned=profile.role==='admin'||profile.additional_roles.length>0||['investigator','reviewer'].includes(profile.ps_role);
    // Approved users need no invitation search, role cleanup scan or extra
    // profile round-trip. Pending/mismatched accounts retain onboarding flow.
