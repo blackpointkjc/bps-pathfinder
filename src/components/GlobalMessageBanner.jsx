@@ -311,6 +311,7 @@ export default function GlobalMessageBanner({ user }) {
     const showBanner = (source, record, options = {}) => {
       const allowAudio = options.allowAudio !== false && isLiveAudioEvent(record);
       if (!record?.id) return;
+      if (source.kind === 'announcement' && getLocalReadAnnouncementIds(user.email).has(String(record.id))) return;
       if(source.entity==='Notification'&&(record.is_dismissed===true||record.dismissed_at||readSavedDismissals(user.email).has(String(record.id))||Date.parse(record.created_date)<Date.parse(departmentNoticeCutoff())))return;
       if (source.sourceName && record.source_name !== source.sourceName) return;
       const senderIdentity = normalized(record.created_by_id || record.sender_user_id || record.sender_id || record.sender_email || record.created_by);
@@ -1140,6 +1141,16 @@ export default function GlobalMessageBanner({ user }) {
 
   const dismiss = async id => {
     const banner = banners.find(entry => entry.id === id);
+    // A slow or rate-limited receipt write must never leave a card covering the workspace.
+    const timer = timers.current.get(id);
+    if (timer) window.clearTimeout(timer);
+    timers.current.delete(id);
+    setBanners(current => current.filter(entry => entry.id !== id));
+    if (!banner) return;
+    if (banner.kind === 'announcement' && banner.recordId && user?.email) {
+      markAnnouncementsReadLocally(user.email, [banner.recordId]);
+      window.dispatchEvent(new CustomEvent('bps-unread-refresh'));
+    }
     if (banner?.notificationId) {
       await base44.entities.Notification.update(banner.notificationId, {
         is_read: true,
@@ -1147,7 +1158,6 @@ export default function GlobalMessageBanner({ user }) {
       }).catch(() => null);
     }
     if (banner?.kind === 'announcement' && banner?.recordId && user?.email) {
-      markAnnouncementsReadLocally(user.email, [banner.recordId]);
       const existing = await base44.entities.AnnouncementReceipt.filter({
         announcement_id: String(banner.recordId),
         user_email: String(user.email),
@@ -1176,10 +1186,7 @@ export default function GlobalMessageBanner({ user }) {
         }).catch(error => console.warn('Unable to save property alert acknowledgement:', error?.message));
       }
     }
-    const timer = timers.current.get(id);
-    if (timer) window.clearTimeout(timer);
-    timers.current.delete(id);
-    setBanners(current => current.filter(entry => entry.id !== id));
+    window.dispatchEvent(new CustomEvent('bps-unread-refresh'));
   };
 
   const visibleBanners = [...new Map(
@@ -1202,28 +1209,25 @@ export default function GlobalMessageBanner({ user }) {
       )}
       <AnimatePresence>
         {visibleBanners.slice(-3).map(banner => (
-          <motion.button
+          <motion.div
             key={banner.id}
-            type="button"
             initial={{ opacity: 0, y: -24, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -16, scale: 0.97 }}
-            onClick={async () => {
-              if (banner.kind === 'mention' && banner.recordId) {
-                await base44.entities.ChatMention.update(banner.recordId, { read: true, read_at: new Date().toISOString() }).catch(() => null);
-              }
-              if (banner.notificationId) {
-                await base44.entities.Notification.update(banner.notificationId, {
-                  is_read: true,
-                  acknowledged_at: new Date().toISOString(),
-                }).catch(() => null);
-              }
-              await dismiss(banner.id);
-              if(['CommandDashboard','OfficerDispatchQueue','DispatchCenter'].includes(banner.page)){const page=roleCallDestination(user,banner.page);if(page)navigate(cadDestination(page,new URLSearchParams(banner.callId?{call_id:banner.callId}:{})));}else if(canAccessPage(user,banner.page))navigate(createPageUrl(banner.page));
-            }}
+            exit={{ opacity: 0, y: -16, scale: 0.97, transition: { duration: 0.1 } }}
             className={`pointer-events-auto w-full overflow-hidden rounded-2xl border text-left text-white shadow-2xl backdrop-blur-xl ${banner.kind === 'property' || banner.kind === 'bolo' || banner.kind === 'assignment' || banner.kind === 'supervisor_task' ? 'border-red-400/40 bg-red-950/95' : banner.kind === 'announcement' ? 'border-amber-300/35 bg-[#29200d]/95' : 'border-white/15 bg-[#111827]/95'}`}
           >
-            <div className="flex items-start gap-3 p-4">
+            <div className="flex items-start gap-1 p-2">
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 items-start gap-3 rounded-xl p-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                onClick={() => {
+                  if (banner.kind === 'mention' && banner.recordId) {
+                    void base44.entities.ChatMention.update(banner.recordId, { read: true, read_at: new Date().toISOString() }).catch(() => null);
+                  }
+                  void dismiss(banner.id);
+                  if(['CommandDashboard','OfficerDispatchQueue','DispatchCenter'].includes(banner.page)){const page=roleCallDestination(user,banner.page);if(page)navigate(cadDestination(page,new URLSearchParams(banner.callId?{call_id:banner.callId}:{})));}else if(canAccessPage(user,banner.page))navigate(createPageUrl(banner.page));
+                }}
+              >
               <div className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl ring-1 ${banner.kind === 'property' || banner.kind === 'bolo' || banner.kind === 'assignment' || banner.kind === 'supervisor_task' ? 'bg-red-600/30 ring-red-300/40' : banner.kind === 'announcement' ? 'bg-amber-500/25 ring-amber-200/30' : 'bg-blue-600/30 ring-blue-300/30'}`}>
                 {banner.photo ? <img src={banner.photo} alt="" className="h-full w-full object-cover" /> : <BannerIcon kind={banner.kind} />}
               </div>
@@ -1235,16 +1239,19 @@ export default function GlobalMessageBanner({ user }) {
                 <p className="mt-1 truncate text-sm font-bold text-white">{banner.sender}</p>
                 <p className="mt-1 line-clamp-2 text-sm leading-5 text-slate-100">{banner.message}</p>
               </div>
-              <span
-                onClick={event => { event.stopPropagation(); void dismiss(banner.id); }}
-                className="rounded-full p-1 text-slate-300 hover:bg-white/10 hover:text-white"
+              </button>
+              <button
+                type="button"
+                onClick={event => { event.preventDefault(); event.stopPropagation(); void dismiss(banner.id); }}
+                className="pointer-events-auto relative z-10 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-200 hover:bg-white/15 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
                 aria-label="Dismiss alert"
+                title="Dismiss alert"
               >
-                <X className="h-4 w-4" />
-              </span>
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
             </div>
-            <div className={`h-1 origin-left animate-[shrink_20s_linear_forwards] ${banner.kind === 'property' || banner.kind === 'bolo' || banner.kind === 'assignment' || banner.kind === 'supervisor_task' ? 'bg-red-400' : banner.kind === 'announcement' ? 'bg-amber-300' : 'bg-blue-400'}`} />
-          </motion.button>
+            <div className={`h-1 origin-left ${banner.persistent ? "" : "animate-[shrink_20s_linear_forwards]"} ${banner.kind === 'property' || banner.kind === 'bolo' || banner.kind === 'assignment' || banner.kind === 'supervisor_task' ? 'bg-red-400' : banner.kind === 'announcement' ? 'bg-amber-300' : 'bg-blue-400'}`} />
+          </motion.div>
         ))}
       </AnimatePresence>
     </div>
