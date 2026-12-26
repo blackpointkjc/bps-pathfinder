@@ -28,7 +28,7 @@ test('full-page home renders functional cards for combined roles, and the all-to
   globalThis.__testMobileField=mobile;
   const adminHome=render(admin);
   assert.equal((adminHome.match(/class="df-card"/g)||[]).length,14);
-  assert.equal((adminHome.match(/class="df-tool"/g)||[]).length,49);
+  assert.equal((adminHome.match(/class="df-tool"/g)||[]).length,48);
   assert.doesNotMatch(adminHome,/tools across [0-9]+ functions/);
   assert.doesNotMatch(adminHome,/Filter department functions|Back to workspace/);
   assert.match(adminHome,/class="ops-favorites ops-favorites-band"/);
@@ -87,7 +87,7 @@ test('full-page home renders functional cards for combined roles, and the all-to
  const roleChecks=[
   ['officer','Officer workspace','TimeClock'],
   ['supervisor','Supervisor workspace','SupervisorOverview'],
-  ['trainer','Trainer workspace','AdminTrainingCompliance'],
+  ['trainer','Trainer workspace','TrainerCenter'],
   ['student','Student workspace','StudentPortal'],
   ['visitor','Visitor workspace','VisitorPortal'],
   ['hr','Human Resources workspace','PersonnelCenter'],

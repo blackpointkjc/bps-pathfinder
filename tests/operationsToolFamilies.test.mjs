@@ -48,3 +48,43 @@ test('old favorites and usage consolidate without removing personal permissions,
  assert.equal(found[0].targetPage,'ManageTimeEntries');
  assert.equal(familyForRoute(u,'AdminUsers'),undefined);
 });
+
+import {DUPLICATE_ROUTES,duplicateRouteUrl} from '../src/lib/duplicateRoutes.js';
+test('canonical routes preserve deep links and never widen role permissions',()=>{
+ const users=[owner,{role:'admin'},...['officer','supervisor','cad_access','dispatch','hr','trainer','support','ia','accounting','client','student','visitor'].map(r=>staff(r))];
+ for(const u of users)for(const [source,[target,query]] of Object.entries(DUPLICATE_ROUTES)){
+  const path=duplicateRouteUrl(source,'?record_id=123&preview_role=officer',page=>canAccessPage(u,page));
+  if(!canAccessPage(u,source)||!canAccessPage(u,target)){assert.equal(path,null,source);continue;}
+  const url=new URL(path,'https://test.invalid');assert.equal(url.pathname,'/'+target);
+  assert.equal(url.searchParams.get('record_id'),'123');assert.equal(url.searchParams.get('preview_role'),'officer');
+  for(const [k,v] of Object.entries(query))assert.equal(url.searchParams.get(k),v);
+ }
+ for(const name of ['CADCenter','DispatchCenter','Navigation','CallHistory','OfficerDispatchQueue','OfficerPayrollDates','SupervisorChat','ClientParkingRecords','MDTrespassNotices','MDCriminalComplaints'])assert.equal(DUPLICATE_ROUTES[name],undefined,name);
+});
+test('actual duplicate workspaces launch the canonical editor and restore old favorites, search and access',()=>{
+ const cases=[
+  ['AdminQRCheckpoints','AdminQRCenter','site_view=manage'],
+  ['AdminQRPrintManager','AdminQRCenter','site_view=print'],
+  ['AdminQRReports','AdminQRCenter','site_view=reports'],
+  ['AdminPropertyDutyRules','AdminQRCenter','site_view=manage'],
+  ['AdminClientFeedback','AdminReports','report_view=feedback'],
+  ['AdminClientReports','AdminReports','report_view=clientreports'],
+  ['AdminEquipment','AdminAssets','asset_view=equipment'],
+  ['AdminTrainingCompliance','TrainerCenter','section=compliance&compliance_view=officer-records'],
+  ['TrainingComplianceTracker','TrainerCenter','section=compliance&compliance_view=overview'],
+  ['AdminCertificationAlerts','TrainerCenter','section=compliance&compliance_view=alerts'],
+  ['AdminPlannedShifts','Schedule','admin_schedule_tool=planned'],
+ ];
+ const tools=flat(owner);
+ for(const [source,primary,query] of cases){
+  const family=familyForRoute(owner,source);assert.ok(family,source);assert.equal(family.page,primary,source);
+  assert.ok(!family.sections.some(t=>t.page===source),source+' no separate duplicate tab');
+  const [pin]=consolidatedFavorites([source],tools);assert.equal(pin.query,query,source);
+  assert.equal(pin.targetPage,DUPLICATE_ROUTES[source][0]);
+ }
+ assert.equal(familyForRoute(staff('trainer'),'TrainerOverview').page,'TrainerCenter');
+ assert.equal(familyForRoute(staff('officer'),'TrainerCenter'),undefined);
+ assert.equal(familyForRoute(staff('officer'),'OfficerTraining').page,'OfficerTraining');
+ assert.equal(familyForRoute(staff('student'),'StudentPortal').page,'StudentPortal');
+ assert.equal(familyForRoute(staff('client'),'AdminReports'),undefined);
+});

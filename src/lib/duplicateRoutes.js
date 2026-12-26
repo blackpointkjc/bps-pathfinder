@@ -3,6 +3,8 @@
 export const DUPLICATE_ROUTES={
  AdminPTOReview:['AdminPTOApproval',{},'PTO review'],
  AdminExpenseApproval:['AccountingExpenses',{},'Expense approvals'],
+ CriminalComplaints:['VACriminalComplaints',{},'Virginia criminal complaints'],
+ TrespassingNotices:['VATrespassNotices',{},'Virginia trespass notices'],
  OfficerPerformance:['MyPerformanceAnalytics',{},'My performance'],
  OfficerAnalytics:['MyPerformanceAnalytics',{},'Officer analytics'],
  TeamChat:['OfficerChat',{},'Team chat'],
