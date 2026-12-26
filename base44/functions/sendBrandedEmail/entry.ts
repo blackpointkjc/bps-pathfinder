@@ -1,2 +1,2 @@
 // Generic unsolicited mail endpoint retired. Use a purpose-built verified workflow.
-export default async function(req:Request):Promise<Response>{return Response.json({error:'Generic mailbox sending is disabled.'},{status:410,headers:{'Cache-Control':'no-store'}});}
+Deno.serve(async(req:Request)=>Response.json({error:'Generic mailbox sending is disabled.',code:'LEGACY_INTEGRATION_DISABLED'},{status:410,headers:{'Cache-Control':'no-store'}}));

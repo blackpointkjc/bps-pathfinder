@@ -15,9 +15,9 @@
   "dependencies": {
     "@base44/sdk": "^0.8.71",
     "@base44/vite-plugin": "^1.0.56",
-    "@capacitor/android": "^8.5.2",
-    "@capacitor/cli": "8.5.2",
-    "@capacitor/core": "^8.5.2",
+    "@capacitor/android": "8.7.2",
+    "@capacitor/cli": "8.7.2",
+    "@capacitor/core": "8.7.2",
     "@ffmpeg/core": "0.12.10",
     "@ffmpeg/ffmpeg": "0.12.15",
     "@hello-pangea/dnd": "^17.0.0",
@@ -110,7 +110,8 @@
   },
   "overrides": {
     "@capacitor/cli": {
-      "tar": "8.2.1"
+      "tar": "8.2.1",
+      "xcode": "4.0.0"
     },
     "rimraf": "6.1.6"
   }
