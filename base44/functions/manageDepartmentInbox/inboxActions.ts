@@ -1,16 +1,24 @@
 const lower=value=>String(value||'').trim().toLowerCase();
 const BATCH=200;
+const PAGE=200;
 const eligible=(row,email,now,cutoff)=>row?.id&&lower(row.recipient_email)===email&&row.is_dismissed!==true&&!row.dismissed_at&&Number.isFinite(Date.parse(row.created_date))&&Date.parse(row.created_date)<=cutoff&&(!row.scheduled_send_date||(Number.isFinite(Date.parse(row.scheduled_send_date))&&Date.parse(row.scheduled_send_date)<=now))&&!(row.requires_acknowledgment===true&&!row.acknowledged_at);
 const isSaved=(row,email)=>lower(row.recipient_email)===email&&row.is_dismissed===true&&!!row.dismissed_at&&row.is_read===true;
 const statusOf=e=>Number(e?.response?.status||e?.status||0);
-export function inboxEligibleQuery(email,cutoff,now,id){
- const due=new Date(now).toISOString().slice(0,10);
- return {$and:[
-  {recipient_email:email},{is_dismissed:{$ne:true}},{created_date:{$lte:new Date(cutoff).toISOString()}},
-  {$or:[{scheduled_send_date:{$exists:false}},{scheduled_send_date:{$in:[null,'']}},{scheduled_send_date:{$lte:due}}]},
-  {$or:[{requires_acknowledgment:{$ne:true}},{$and:[{acknowledged_at:{$exists:true}},{acknowledged_at:{$nin:[null,'']}}]}]},
-  ...(id?[{id}]:[])
- ]};
+const fatal=e=>[401,403,429,500,502,503,504].includes(statusOf(e))||/network|offline|failed to fetch/i.test(String(e?.message||''));
+const idScope=(email,ids)=>({recipient_email:email,id:ids.length===1?ids[0]:{$in:ids}});
+// The live entity filter returns no rows for the previous nested $and/$or
+// selection, even for recipients who have hundreds of eligible notices.
+// Use simple indexed recipient/date filters; check the actual records in JS.
+export function inboxEligibleQuery(email,cutoff){
+ return {recipient_email:email,is_dismissed:{$ne:true},created_date:{$lte:new Date(cutoff).toISOString()}};
+}
+async function readExact(entity,email,ids){
+ const rows=await entity.filter(idScope(email,ids),'-created_date',ids.length);
+ if(!Array.isArray(rows))throw Error('Notification records could not be verified.');
+ return rows.filter(row=>ids.includes(String(row.id))&&lower(row.recipient_email)===email);
+}
+async function savedIds(entity,email,ids){
+ return (await readExact(entity,email,ids)).filter(row=>isSaved(row,email)).map(row=>String(row.id));
 }
 export async function dismissInboxBatch(entity,email,input,now=Date.now()){
  email=lower(email);
@@ -20,42 +28,50 @@ export async function dismissInboxBatch(entity,email,input,now=Date.now()){
  const timestamp=input.snapshot?Date.parse(input.snapshot):now;
  const cutoff=Number.isFinite(timestamp)?Math.min(timestamp,now):now;
  const snapshot=new Date(cutoff).toISOString();
- const scope=inboxEligibleQuery(email,cutoff,now,id);
- // No full-history snapshot, no pagination before first write. Select the
- // next bounded group and verify its ownership and due/receipt rules again.
- const rows=await entity.filter(scope,'-created_date',single?1:BATCH+1);
- if(!Array.isArray(rows))throw Error('Could not load the next notification batch.');
- const candidates=rows.filter(row=>eligible(row,email,now,cutoff)).slice(0,single?1:BATCH);
- if(single&&!candidates.length){
-  const same=await entity.filter({recipient_email:email,id},'-created_date',1);
-  if(Array.isArray(same)&&same.some(row=>String(row.id)===id&&isSaved(row,email)))return {success:true,confirmed:[id],hasMore:false,snapshot};
-  return {success:false,error:'This notice is unavailable or requires acknowledgment.',status:409};
+ const patch={is_dismissed:true,dismissed_at:new Date(now).toISOString(),is_read:true};
+ if(single){
+  const [row]=await readExact(entity,email,[id]);
+  if(row&&isSaved(row,email))return {success:true,confirmed:[id],hasMore:false,snapshot};
+  if(!eligible(row,email,now,cutoff))return {success:false,error:'This notice is unavailable or requires acknowledgment.',status:409};
+  await entity.update(id,patch);
+  const confirmed=await savedIds(entity,email,[id]);
+  if(!confirmed.length)return {success:false,error:'Notification deletion was not saved.',status:409};
+  return {success:true,confirmed,hasMore:false,snapshot};
  }
- if(!candidates.length)return {success:true,confirmed:[],hasMore:false,snapshot};
- const ids=candidates.map(row=>String(row.id)),patch={is_dismissed:true,dismissed_at:new Date(now).toISOString(),is_read:true};
- const idScope={recipient_email:email,id:ids.length===1?ids[0]:{$in:ids}};
+ const scope=inboxEligibleQuery(email,cutoff);
+ const candidates=[];let exhausted=false,skip=0;
+ // Skip protected rows rather than allowing a full page of required receipts
+ // or future reminders to make Delete all prematurely report success.
+ while(candidates.length<BATCH+1){
+  const rows=await entity.filter(scope,'-created_date',PAGE,skip);
+  if(!Array.isArray(rows))throw Error('Could not load the next notification batch.');
+  candidates.push(...rows.filter(row=>eligible(row,email,now,cutoff)));
+  if(rows.length<PAGE){exhausted=true;break;}
+  skip+=rows.length;
+  if(skip>=10000)break;
+ }
+ const selected=candidates.slice(0,BATCH);
+ if(!selected.length){
+  return {success:true,confirmed:[],hasMore:!exhausted,failed:!exhausted,snapshot};
+ }
+ const ids=selected.map(row=>String(row.id));
  let stop=false;
- try{const result=await entity.updateMany({$and:[scope,idScope]},{$set:patch});if(result?.success!==true)throw Error('Bulk update not confirmed');}
- catch(e){if([401,403,429,500,502,503,504].includes(statusOf(e))||/network|offline|failed to fetch/i.test(String(e?.message||'')))stop=true;}
- let verified=await entity.filter({...idScope,is_dismissed:true},'-created_date',ids.length);
- if(!Array.isArray(verified))throw Error('Notification update could not be verified.');
- const saved=new Set(verified.filter(row=>ids.includes(String(row.id))&&isSaved(row,email)).map(row=>String(row.id)));
- // Fallback for older SDKs that return success with zero changed rows.
- // Limit individual writes per invocation and never claim unverified ones.
- const remaining=candidates.filter(row=>!saved.has(String(row.id)));
+ // Do not nest boolean operators in the platform query. IDs come only from
+ // owned, eligible records above; retain a direct receipt guard at write.
+ const selection={...idScope(email,ids),is_dismissed:{$ne:true},created_date:scope.created_date,$or:[{requires_acknowledgment:{$ne:true}},{acknowledged_at:{$exists:true,$nin:[null,'']}}]};
+ try{const result=await entity.updateMany(selection,{$set:patch});if(result?.success!==true)throw Error('Bulk update not confirmed');}
+ catch(e){if(fatal(e))stop=true;}
+ const saved=new Set(await savedIds(entity,email,ids));
+ const remaining=ids.filter(id=>!saved.has(id));
  if(!stop&&remaining.length){
-  const fallback=remaining.slice(0,20).map(row=>String(row.id));
-  const fresh=await entity.filter({$and:[scope,{recipient_email:email,id:{$in:fallback}}]},'-created_date',fallback.length);
-  if(!Array.isArray(fresh))throw Error('Notification candidates could not be verified.');
+  const fresh=await readExact(entity,email,remaining.slice(0,20));
   for(let i=0;i<fresh.length;i+=5){
-   const valid=fresh.slice(i,i+5).filter(row=>fallback.includes(String(row.id))&&eligible(row,email,now,cutoff));
+   const valid=fresh.slice(i,i+5).filter(row=>eligible(row,email,now,cutoff));
    const writes=await Promise.allSettled(valid.map(row=>entity.update(row.id,patch)));
    if(writes.some(r=>r.status==='rejected')){stop=true;break;}
   }
-  verified=await entity.filter({...idScope,is_dismissed:true},'-created_date',ids.length);
-  if(!Array.isArray(verified))throw Error('Notification update could not be verified.');
-  for(const row of verified)if(ids.includes(String(row.id))&&isSaved(row,email))saved.add(String(row.id));
+  for(const id of await savedIds(entity,email,ids))saved.add(id);
  }
  const failed=stop||saved.size===0;
- return {success:true,confirmed:[...saved],snapshot,failed,hasMore:!single&&(rows.length>BATCH||saved.size<ids.length)};
+ return {success:true,confirmed:[...saved],snapshot,failed,hasMore:!exhausted||candidates.length>BATCH||saved.size<ids.length};
 }
