@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
+import { syncQueuedQRScans } from '@/lib/qrScanOutbox';
 import { syncWork } from '@/lib/offlineWork';
 import { toast } from '@/components/ui/use-toast';
 import { queryClientInstance } from '@/lib/query-client';
@@ -18,6 +19,13 @@ export default function OfflineAutoSync({ user }) {
       if (running || !navigator.onLine) return;
       running = true;
       try {
+        // QR scans have their own immutable event outbox; draft sync must not
+        // discard them or recompute their position at reconnect time.
+        const qr = await syncQueuedQRScans(base44, owner).catch(()=>null);
+        if(qr?.synced){
+          for(const name of ['todayQRScans','teamQRScans','adminLiveQRScans','clientQRScanEvents'])queryClientInstance.invalidateQueries({queryKey:[name]});
+          toast({title:'Patrol scans synced',description:`${qr.synced} patrol scan(s) saved with their original location and time.`});
+        }
         const result = await syncWork(base44, owner);
         if (result?.synced) {
           queryClientInstance.invalidateQueries({

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { getCurrentDirectoryUser } from '@/lib/appDirectory';
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,12 @@ import { toast } from "sonner";
 import { QrCode, CheckCircle2, AlertTriangle, MapPin, Clock, List, X, ScanLine, Camera, CameraOff, ChevronDown, ChevronUp, XCircle } from "lucide-react";
 import { format, addMinutes } from "date-fns";
 import { Html5Qrcode } from "html5-qrcode";
-import { subscribeLiveLocation } from '@/lib/liveLocationService';
+import { subscribeLiveLocation, getLiveLocation, requestFreshLiveLocation, startLiveLocationTracking } from '@/lib/liveLocationService';
+import { useAuth } from '@/lib/AuthContext';
+import { captureQrFix, scanGpsLabel, snapshotQrFix } from '@/lib/qrScanLocation';
+import { stageQRScan, readPendingQRScans, mergeQRScanRows, syncQueuedQRScans } from '@/lib/qrScanOutbox';
+import QRPatrolMap from '@/components/qr/QRPatrolMap';
+import { offlineGet, offlinePut } from '@/lib/offlineWork';
 
 // Build rule-driven round slots from shift start.
 function getHourlySlots(shiftStart, frequencyMinutes = 60, windowMinutes = 30) {
@@ -168,6 +173,26 @@ export default function QRPatrolScan() {
   const [processing, setProcessing] = useState(false);
   const [officerNote, setOfficerNote] = useState("");
   const [gps, setGps] = useState(null);
+  const {user:authUser}=useAuth();
+  const [pendingScans,setPendingScans]=useState([]);
+  const [syncError,setSyncError]=useState('');
+  const [offlineContext,setOfflineContext]=useState(null);
+  const [connected,setConnected]=useState(()=>navigator.onLine);
+  const owner=authUser?.id;
+  const refreshPending=useCallback(async()=>{if(!owner)return;try{setPendingScans(await readPendingQRScans(owner));}catch{setPendingScans([]);}},[owner]);
+  useEffect(()=>{
+    const connectivity=()=>setConnected(navigator.onLine);
+    window.addEventListener('online',connectivity);window.addEventListener('offline',connectivity);
+    return ()=>{window.removeEventListener('online',connectivity);window.removeEventListener('offline',connectivity);};
+  },[]);
+  useEffect(()=>{
+    setPendingScans([]);setOfflineContext(null);
+    if(!owner)return;
+    refreshPending();
+    offlineGet(owner+':qr-context').then(saved=>{if(saved?.owner===owner&&Date.now()-saved.updatedAt<12*3600000)setOfflineContext(saved.data);}).catch(()=>{});
+    window.addEventListener('bps-offline-work-changed',refreshPending);
+    return ()=>window.removeEventListener('bps-offline-work-changed',refreshPending);
+  },[owner,refreshPending]);
 
   const scannerRef = useRef(null);
   const html5Ref = useRef(null);
@@ -177,13 +202,16 @@ export default function QRPatrolScan() {
 
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery({
+  const { data: directoryUser } = useQuery({
     queryKey: ['currentUser'],
     queryFn: () => getCurrentDirectoryUser(),
   });
 
+  const user=directoryUser||authUser;
+  const preview=Boolean(user?.__officer_preview||user?.id!==owner);
+
   // Get active time entry to determine site (optional — used for site context only)
-  const { data: activeEntry } = useQuery({
+  const activeEntryQuery = useQuery({
     queryKey: ['activeTimeEntry', user?.email],
     queryFn: async () => {
       if (!user?.email) return null;
@@ -194,6 +222,8 @@ export default function QRPatrolScan() {
     refetchInterval: 60000,
     placeholderData: (prev) => prev,
   });
+
+  const activeEntry=connected?activeEntryQuery.data:(activeEntryQuery.data??offlineContext?.activeEntry??null);
 
   // Extract site name from active entry if available
   const activeSiteName = activeEntry?.location
@@ -214,7 +244,7 @@ export default function QRPatrolScan() {
     refetchInterval: 60000,
   });
 
-  const { data: siteCheckpoints = [] } = useQuery({
+  const siteCheckpointsQuery = useQuery({
     queryKey: ['siteCheckpoints', activeSiteName],
     queryFn: async () => {
       if (!activeSiteName) return [];
@@ -224,6 +254,15 @@ export default function QRPatrolScan() {
     staleTime: 120000,
     placeholderData: (prev) => prev ?? [],
   });
+
+  const siteCheckpoints=connected?(siteCheckpointsQuery.data||[]):(siteCheckpointsQuery.data?.length?siteCheckpointsQuery.data:offlineContext?.site===activeSiteName?offlineContext.checkpoints:[]);
+  useEffect(()=>{
+    if(!owner||preview||!connected||!activeEntryQuery.isSuccess)return;
+    if(activeEntry&&!siteCheckpointsQuery.isSuccess)return;
+    const context={activeEntry:activeEntry||null,site:activeSiteName,checkpoints:siteCheckpointsQuery.data||[]};
+    setOfflineContext(context);
+    offlinePut({key:owner+':qr-context',owner,kind:'snapshot',updatedAt:Date.now(),data:context}).catch(()=>{});
+  },[owner,preview,connected,activeEntryQuery.isSuccess,activeEntry?.id,activeEntry?.location,activeSiteName,siteCheckpointsQuery.isSuccess,siteCheckpointsQuery.data]);
 
   const today = format(new Date(), 'yyyy-MM-dd');
 
@@ -271,9 +310,24 @@ export default function QRPatrolScan() {
     placeholderData: (prev) => prev ?? [],
   });
 
-  useEffect(() => subscribeLiveLocation((fix) => {
-    setGps({ lat: fix.latitude, lng: fix.longitude });
-  }), []);
+  // Keep the device receiver active even before the camera reads the code.
+  useEffect(()=>{
+    const release=startLiveLocationTracking();
+    const unsubscribe=subscribeLiveLocation(setGps);
+    return ()=>{unsubscribe();release();};
+  },[]);
+  const visibleScans=mergeQRScanRows(todayScans,pendingScans.filter(s=>s.scanned_date===today&&s.officer_email===user?.email));
+  const syncPending=useCallback(async()=>{
+    if(!owner||!navigator.onLine)return [];
+    try{
+      const {records}=await syncQueuedQRScans(base44,owner);
+      for(const row of records){const key=['todayQRScans',row.officer_email,row.scanned_date];queryClient.setQueryData(key,old=>[row,...(old||[]).filter(s=>s.id!==row.id&&s.client_scan_id!==row.client_scan_id)]);}
+      setSyncError('');
+      if(records.length){queryClient.invalidateQueries({queryKey:['todayQRScans']});queryClient.invalidateQueries({queryKey:['teamQRScans']});}
+      return records;
+    }catch(error){setSyncError(error?.message||'Scan sync has not completed');return [];}
+    finally{refreshPending();}
+  },[owner,queryClient,refreshPending]);
 
   // Use subscription to append new scans directly to cache — avoids a full refetch (which causes flicker on 429)
   useEffect(() => {
@@ -300,34 +354,6 @@ export default function QRPatrolScan() {
     return unsub;
   }, [user?.email, activeSiteName, today, queryClient]);
 
-  const logScanMutation = useMutation({
-    mutationFn: async ({ checkpoint, status, note }) => {
-      const now = new Date();
-      return await base44.entities.QRScanEvent.create({
-        shift_id: activeEntry?.id || '',
-        officer_email: user.email,
-        officer_name: [user.rank, user.last_name].filter(Boolean).join(' ') || user.full_name || user.email,
-        property_site: activeSiteName || checkpoint.property_site,
-        checkpoint_id: checkpoint.id,
-        qr_unique_id: checkpoint.qr_unique_id,
-        checkpoint_name_snapshot: checkpoint.checkpoint_name,
-        location_label_snapshot: checkpoint.location_label,
-        scanned_at: now.toISOString(),
-        scanned_date: format(now, 'yyyy-MM-dd'),
-        scanned_time: format(now, 'HH:mm'),
-        device_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        gps_latitude: gps?.lat || null,
-        gps_longitude: gps?.lng || null,
-        scan_status: status,
-        duplicate_flag: status === 'duplicate',
-        officer_note: note || '',
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['todayQRScans'] });
-    },
-  });
-
   const stopCamera = useCallback(async () => {
     setScanning(false);
     if (html5Ref.current) {
@@ -340,83 +366,66 @@ export default function QRPatrolScan() {
   }, []);
 
   const handleScanResult = useCallback(async (decodedText) => {
-    if (processingRef.current) return;
-    processingRef.current = true;
+    if(processingRef.current||!user?.email||!owner||preview)return;
+    processingRef.current=true;
     setProcessing(true);
-
-    await stopCamera();
-
-    let checkpoints = [];
-    try {
-      checkpoints = await base44.entities.QRCheckpoint.filter({ qr_unique_id: decodedText });
-    } catch (_) {
-      toast.error("Error looking up checkpoint.");
-      processingRef.current = false;
-      setProcessing(false);
-      return;
-    }
-
-    const checkpoint = checkpoints[0];
-    if (!checkpoint) {
-      toast.error("Invalid QR code — checkpoint not found.");
-      processingRef.current = false;
-      setProcessing(false);
-      return;
-    }
-
-    if (!checkpoint.is_active) {
-      toast.warning(`⚠️ "${checkpoint.checkpoint_name}" is inactive.`);
-      await logScanMutation.mutateAsync({ checkpoint, status: 'inactive_checkpoint', note: officerNote });
-      setLastScan({ checkpoint, status: 'inactive_checkpoint', time: new Date() });
-      processingRef.current = false;
-      setProcessing(false);
-      return;
-    }
-
-    if (!activeEntry) {
-      toast.error('You must be clocked in at a property for a QR scan to count toward compliance.');
-      await logScanMutation.mutateAsync({ checkpoint, status: 'outside_property', note: officerNote });
-      setLastScan({ checkpoint, status: 'outside_property', time: new Date() });
-      processingRef.current = false;
-      setProcessing(false);
-      return;
-    }
-
-    // Enforce the checkpoint property against the officer's active clock-in site.
-    if (activeEntry) {
-      const officerSite = activeEntry.location.includes(': ')
-        ? activeEntry.location.split(': ')[0].trim()
-        : activeEntry.location.split(' - ')[0].trim();
-      const checkpointSite = checkpoint.property_site?.trim();
-      if (checkpointSite && officerSite && checkpointSite !== officerSite) {
-        toast.error(`❌ This checkpoint belongs to "${checkpointSite}" — you are at "${officerSite}".`);
-        await logScanMutation.mutateAsync({ checkpoint, status: 'outside_property', note: officerNote });
-        setLastScan({ checkpoint, status: 'outside_property', time: new Date() });
-        processingRef.current = false;
-        setProcessing(false);
+    // Freeze the timestamp and initiate the GPS observation before awaiting the
+    // camera, network, checkpoint lookup, or offline synchronization.
+    const scannedAt=Date.now(),when=new Date(scannedAt);
+    const positionPromise=captureQrFix(scannedAt,getLiveLocation(10000),()=>requestFreshLiveLocation({timeoutMs:5000}));
+    try{
+      await stopCamera();
+      let checkpoint=null;
+      if(navigator.onLine){
+        try{const records=await base44.entities.QRCheckpoint.filter({qr_unique_id:decodedText},'-created_date',2);checkpoint=records?.[0];}
+        catch(error){checkpoint=siteCheckpoints.find(cp=>cp.qr_unique_id===decodedText);if(!checkpoint)throw error;}
+      }else checkpoint=siteCheckpoints.find(cp=>cp.qr_unique_id===decodedText);
+      if(!checkpoint){
+        toast.error(navigator.onLine?'Invalid QR code — checkpoint not found.':'Checkpoint not cached. Reconnect and load the property checkpoints before scanning offline.');
         return;
       }
-    }
-
-    // 10-min in-session cooldown (prevents double-scan within same session)
-    const lastScanTime = cooldownRef.current[checkpoint.id];
-    if (lastScanTime && (Date.now() - lastScanTime) < 10 * 60 * 1000) {
-      toast.warning(`Already scanned "${checkpoint.checkpoint_name}" recently.`);
-      await logScanMutation.mutateAsync({ checkpoint, status: 'duplicate', note: officerNote });
-      setLastScan({ checkpoint, status: 'duplicate', time: new Date() });
-      processingRef.current = false;
-      setProcessing(false);
-      return;
-    }
-
-    cooldownRef.current[checkpoint.id] = Date.now();
-    await logScanMutation.mutateAsync({ checkpoint, status: 'success', note: officerNote });
-    setLastScan({ checkpoint, status: 'success', time: new Date() });
-    setOfficerNote("");
-    toast.success(`✅ Scanned: ${checkpoint.checkpoint_name}`);
-    processingRef.current = false;
-    setProcessing(false);
-  }, [activeEntry, officerNote, logScanMutation, stopCamera]);
+      let status='success';
+      if(checkpoint.is_active===false)status='inactive_checkpoint';
+      else if(!activeEntry||!activeSiteName||checkpoint.property_site?.trim()!==activeSiteName?.trim())status='outside_property';
+      else if(cooldownRef.current[checkpoint.id]&&scannedAt-cooldownRef.current[checkpoint.id]<10*60*1000)status='duplicate';
+      const captured=await positionPromise;
+      const payload={
+        client_scan_id:crypto.randomUUID(),shift_id:activeEntry?.id||'',officer_email:user.email,
+        officer_name:[user.rank,user.last_name].filter(Boolean).join(' ')||user.full_name||user.email,
+        property_site:activeSiteName||checkpoint.property_site,checkpoint_id:checkpoint.id,qr_unique_id:checkpoint.qr_unique_id,
+        checkpoint_name_snapshot:checkpoint.checkpoint_name,location_label_snapshot:checkpoint.location_label,
+        scanned_at:when.toISOString(),scanned_date:format(when,'yyyy-MM-dd'),scanned_time:format(when,'HH:mm'),
+        device_timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,...captured,
+        scan_status:status,duplicate_flag:status==='duplicate',officer_note:officerNote||'',
+      };
+      let pending;
+      try{pending=await stageQRScan(owner,payload);}
+      catch(error){
+        // On a device that disallows local storage, an online scan can still be
+        // sent directly. Do not claim an offline save when storage failed.
+        if(!navigator.onLine)throw new Error('Device could not save the offline scan. Reconnect and try again.');
+        const record=await base44.entities.QRScanEvent.create(payload);
+        pending={...record,id:record.client_scan_id||record.id};
+      }
+      if(pending.pending_sync){setPendingScans(old=>mergeQRScanRows(old,[pending]));}
+      if(status==='success')cooldownRef.current[checkpoint.id]=scannedAt;
+      setLastScan({checkpoint,status,time:when,event:pending});
+      setOfficerNote('');
+      if(pending.pending_sync){
+        // Display the recorded pin immediately; sync operates on that identical
+        // payload and never queries GPS.
+        toast.success('Scan saved on device'+(navigator.onLine?' · syncing':' · pending sync'));
+        void syncPending().then(records=>{
+          const confirmed=records.find(r=>r.client_scan_id===payload.client_scan_id);
+          if(confirmed)setLastScan(previous=>previous?.event?.client_scan_id===payload.client_scan_id?{...previous,status:confirmed.scan_status,event:{...confirmed,id:confirmed.client_scan_id||confirmed.id}}:previous);
+        });
+      }else{queryClient.setQueryData(['todayQRScans',user.email,payload.scanned_date],old=>[pending,...(old||[]).filter(s=>s.id!==pending.id)]);queryClient.invalidateQueries({queryKey:['teamQRScans']});toast.success('Scan logged');}
+      if(status==='outside_property')toast.warning('Scan recorded, but does not count toward this property or shift.');
+      else if(status==='duplicate'||status==='inactive_checkpoint')toast.warning('Scan attempt recorded: '+status.replaceAll('_',' '));
+      if(captured.gps_capture_status==='unavailable')toast.warning('GPS unavailable — this scan has no verified location pin.');
+    }catch(error){toast.error(error?.message||'Scan could not be saved. Please try again.');}
+    finally{processingRef.current=false;setProcessing(false);}
+  },[activeEntry,activeSiteName,siteCheckpoints,user,owner,preview,officerNote,stopCamera,syncPending,queryClient]);
 
   handlerRef.current = handleScanResult;
 
@@ -425,19 +434,10 @@ export default function QRPatrolScan() {
     setLastScan(null);
     processingRef.current = false;
 
-    try {
-      await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-    } catch (err) {
-      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-        setCameraError("Camera permission denied. Please allow camera access in your browser settings.");
-      } else {
-        setCameraError("Unable to access camera. Make sure no other app is using it and try again.");
-      }
-      return;
-    }
-
+    if(!user?.email||!owner||preview){setCameraError('Sign in as the officer completing the patrol before scanning.');return;}
+    if(!navigator.onLine&&(!activeEntry||!siteCheckpoints.length)){setCameraError('Reconnect and load your active shift and property checkpoints before scanning offline.');return;}
     setScanning(true);
-  }, []);
+  }, [user,owner,preview,activeEntry,siteCheckpoints]);
 
   useEffect(() => {
     if (!scanning || !scannerRef.current) return;
@@ -476,7 +476,7 @@ export default function QRPatrolScan() {
   }, []);
 
   const successScans = todayScans?.filter(s => s.scan_status === 'success') || [];
-  const totalScans = todayScans?.length || 0;
+  const totalScans = visibleScans.length;
 
   const statusColor = (status) => {
     if (status === 'success') return 'border-green-400 bg-green-50';
@@ -524,6 +524,8 @@ export default function QRPatrolScan() {
         </Card>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-200"><span>{snapshotQrFix(gps,Date.now())?scanGpsLabel(snapshotQrFix(gps,Date.now())):'Waiting for device GPS'}</span>{pendingScans.length>0&&<button type="button" onClick={()=>void syncPending()} className="rounded border border-amber-500 px-2 py-1 text-amber-200">{pendingScans.length} pending sync{connected?' · Retry':''}</button>}</div>
+      {syncError&&pendingScans.length>0&&<p role="status" className="rounded-lg border border-amber-600 bg-amber-950 p-2 text-xs text-amber-100">Patrol scans are saved on this device and awaiting sync. {syncError}</p>}
       {/* Hourly rounds tracker — shows per-hour round with all checkpoints, 30-min window */}
       {activeEntry && activeSiteName && siteCheckpoints.length > 0 && (
         <HourlyRoundsTracker
@@ -594,12 +596,13 @@ export default function QRPatrolScan() {
                   <MapPin className="w-3 h-3" /> {lastScan.checkpoint.location_label}
                 </p>
                 <p className="text-sm text-slate-600">{lastScan.checkpoint.property_site}</p>
+                <p className="mt-1 text-xs font-semibold text-slate-700">{scanGpsLabel(lastScan.event)}</p>
                 <p className="text-xs text-slate-500 flex items-center gap-1 mt-1">
                   <Clock className="w-3 h-3" /> {format(lastScan.time, 'h:mm:ss a')}
                 </p>
                 <div className="flex items-center justify-between mt-3">
                   <Badge className={`${lastScan.status === 'success' ? 'bg-green-100 text-green-800 border-green-300' : lastScan.status === 'outside_property' ? 'bg-red-100 text-red-800 border-red-300' : 'bg-amber-100 text-amber-800 border-amber-300'}`}>
-                    {lastScan.status === 'success' ? '✅ Logged Successfully' : lastScan.status.replace(/_/g, ' ')}
+                    {lastScan.event?.pending_sync ? 'Saved on device · pending sync' : lastScan.status === 'success' ? 'Logged successfully' : lastScan.status.replace(/_/g, ' ')}
                   </Badge>
                   <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={startCamera}>
                     <Camera className="w-4 h-4 mr-1" /> Scan Next
@@ -611,20 +614,23 @@ export default function QRPatrolScan() {
         </Card>
       )}
 
-      {todayScans && todayScans.length > 0 && (
+      {!scanning&&!processing&&<QRPatrolMap scans={visibleScans} title="Today's patrol locations" initialSelected={lastScan?.event?.client_scan_id||lastScan?.event?.id} compact/>}
+
+      {visibleScans.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
-              <List className="w-4 h-4" /> Today's Scan Log ({todayScans.length})
+              <List className="w-4 h-4" /> Today's Scan Log ({visibleScans.length})
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y max-h-64 overflow-y-auto">
-              {todayScans.map((scan) => (
+              {visibleScans.map((scan) => (
                 <div key={scan.id} className="flex items-center justify-between px-4 py-2">
                   <div>
                     <p className="text-sm font-medium text-slate-900">{scan.checkpoint_name_snapshot}</p>
                     <p className="text-xs text-slate-500">{scan.location_label_snapshot}</p>
+                    <p className="text-xs text-slate-600">{scanGpsLabel(scan)}{scan.pending_sync?' · pending sync':''}</p>
                   </div>
                   <div className="text-right">
                     <p className="text-xs text-slate-600">{scan.scanned_time}</p>
