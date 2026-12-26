@@ -153,7 +153,7 @@ if(!await verifiedPS(sdk,me,req))return Response.json({error:'Additional email v
   // Admin command staff (including the signed-in Colonel) may select every
   // eligible Corporal-or-higher employee regardless of their application role.
   // Non-admin users remain bounded by the very same scope as the write API.
-  const dutyPeople=kind==='duty'?resolvedUsers.filter((p:any)=>canBeAssignedSupervisor(p)&&canOverseeDuty(me,p)):[];
+  const dutyPeople=kind==='duty'?(users||[]).filter((p:any)=>canBeAssignedSupervisor(p)&&canOverseeDuty(me,p)):[];
   const responsePeople=kind==='duty'?dutyPeople:people;
   const configuredPlatoons=kind==='personnel'?await sdk.asServiceRole.entities.CompanyPlatoon.list('region',1000).catch(()=>[]):[];
   const personPlatoons=resolvedUsers.filter((p:any)=>p.platoon&&p.platoon!=='Command'&&p.division).map((p:any)=>({name:String(p.platoon),region:String(p.division)}));

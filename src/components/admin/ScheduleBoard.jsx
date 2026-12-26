@@ -4,13 +4,13 @@ import { approvedLeaveConflicts } from '@/utils/scheduleLeave';
 import { clearBase44ReadCacheMatching } from '@/api/base44Client';
 import { comparePersonnel } from '@/utils/rankPolicy';
 import { buildOrgTree } from '@/lib/orgStructure';
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Shield, Calendar, Trash2, ChevronLeft, ChevronRight, ChevronDown, Plus, Printer, RefreshCw, Pencil, AlertTriangle, X, Clock, DollarSign, CheckCircle, Users, FileUp, Loader2 } from "lucide-react";
+import { Shield, Calendar, Trash2, ChevronLeft, ChevronRight, ChevronDown, Plus, Printer, RefreshCw, Pencil, AlertTriangle, X, Clock, DollarSign, CheckCircle, Users, FileUp, Loader2, Copy } from "lucide-react";
 import { format, addDays, subDays, startOfWeek, addWeeks, parseISO, differenceInCalendarWeeks } from "date-fns";
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -34,10 +34,25 @@ import { Checkbox } from "@/components/ui/checkbox";
 import LocationHourCard from "@/components/scheduling/LocationHourCard";
 import LinkedShiftSelect from '@/components/scheduling/LinkedShiftSelect';
 import { isOvernightShift, shiftSaveFields, linkedShiftPeers, canLinkShifts, shiftTimeLabel, chronologicalShifts } from '@/lib/scheduleLinks';
+import { scheduleCopyWindow, canCopyOfficer, scheduleCopyIdentity, previousWeekSource, planPreviousWeekCopy } from '@/lib/scheduleCopy';
 import { listDirectoryDivisions, listDirectoryLocations, listDirectoryUsers } from '@/lib/appDirectory';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
 const LOGO_URL = "/black-point-shield.webp";
+async function readScheduleCopyRows(start) {
+  const window=scheduleCopyWindow(start);
+  clearBase44ReadCacheMatching('entity:Schedule:');
+  const rows=[];
+  for(let offset=0;offset<10000;offset+=500){
+    const page=await base44.entities.Schedule.filter({shift_date:{$gte:window.readStart,$lte:window.readEnd},archived:{$ne:true}},'id',500,offset);
+    if(!Array.isArray(page))throw new Error('Could not read the schedule for copying.');
+    rows.push(...page);
+    if(page.length<500)return rows;
+  }
+  throw new Error('Too many shifts in this period to verify a safe copy.');
+}
+const copySignature=plan=>JSON.stringify(plan?.toCreate||[]);
+
 
 export default function ScheduleBoard({ embedded=false, onWeekChange, onSchedulingAction }) {
   const [currentWeekOffset, setCurrentWeekOffset] = useState(() => {
@@ -74,6 +89,11 @@ export default function ScheduleBoard({ embedded=false, onWeekChange, onScheduli
   const [overlapResults, setOverlapResults] = useState(null);
   const [showSelectiveCopyDialog, setShowSelectiveCopyDialog] = useState(false);
   const [selectedOfficersForCopy, setSelectedOfficersForCopy] = useState(new Set());
+  const [copyTargetStart,setCopyTargetStart]=useState('');
+  const [copyIncludeOpen,setCopyIncludeOpen]=useState(false);
+  const [copyError,setCopyError]=useState('');
+  const [copyBusy,setCopyBusy]=useState(false);
+  const copyLock=useRef(false);
   const [applyToWholeWeek, setApplyToWholeWeek] = useState(false);
   const [weekShifts, setWeekShifts] = useState([
     { day: 'Sunday', date: '', start_time: '', end_time: '', location: '' },
@@ -822,6 +842,22 @@ export default function ScheduleBoard({ embedded=false, onWeekChange, onScheduli
     return roles.has('officer') || roles.has('cad_access') || ['officer','unarmed officer','senior officer','corporal','sergeant','first sergeant','lieutenant','captain','major','lt colonel','colonel','supervisor'].includes(rank);
   }), [allUsers]);
 
+  const copyPeople=useMemo(()=>activeOfficers.filter(canCopyOfficer).sort(comparePersonnel),[activeOfficers]);
+  const copyCanonical=useMemo(()=>scheduleCopyIdentity(copyPeople),[copyPeople]);
+  const copyWindow=useMemo(()=>{try{return scheduleCopyWindow(copyTargetStart);}catch{return null;}},[copyTargetStart]);
+  const {data:copyRows, isFetching:copyLoading, error:copyLoadError, refetch:reloadCopyRows}=useQuery({
+    queryKey:['scheduleCopyWindow',copyTargetStart],
+    queryFn:()=>readScheduleCopyRows(copyTargetStart),
+    enabled:showSelectiveCopyDialog&&!!copyWindow,
+    staleTime:0, refetchOnMount:'always',retry:1,
+  });
+  const copyCounts=useMemo(()=>{
+    const counts=new Map();
+    if(copyWindow&&copyRows)for(const row of previousWeekSource(copyRows,copyTargetStart,copyPeople))counts.set(row.officer_email,(counts.get(row.officer_email)||0)+1);
+    return counts;
+  },[copyRows,copyWindow,copyTargetStart,copyPeople]);
+  const copyPlan=useMemo(()=>copyWindow&&copyRows?planPreviousWeekCopy(copyRows,copyTargetStart,[...selectedOfficersForCopy],copyPeople,{includeOpen:copyIncludeOpen}):null,[copyRows,copyWindow,copyTargetStart,selectedOfficersForCopy,copyPeople,copyIncludeOpen]);
+
   const resetPdfImport = () => {
     setSchedulePdf(null);
     setPdfImportRows([]);
@@ -1116,123 +1152,37 @@ Make sure all dates are in YYYY-MM-DD format.` ,
     generatePayrollPeriods();
   }, [payrollPeriods, generatingPeriods, queryClient, weekStart, weekEnd, user?.email]);
 
-  const handleCopyPreviousWeek = () => {
-    if (!schedules) return;
-
-    const runCopy = () => {
-    const prevWeekStart = addDays(weekStart, -7);
-    const prevWeekEnd = addDays(weekEnd, -7);
-    const prevWeekStartStr = format(prevWeekStart, 'yyyy-MM-dd');
-    const prevWeekEndStr = format(prevWeekEnd, 'yyyy-MM-dd');
-
-    const previousWeekSchedules = schedules.filter(s => {
-      const shiftDate = s.shift_date; // This is the START date of the shift
-      const shiftStartDate = parseISO(shiftDate);
-      const shiftEndDate = isOvernightShift(s) ? addDays(shiftStartDate, 1) : shiftStartDate;
-
-      // Include shifts if their start date is within the previous week, OR if they are split shifts
-      // that *end* within the previous week but started *before* the previous week.
-      return (shiftStartDate >= parseISO(prevWeekStartStr) && shiftStartDate <= parseISO(prevWeekEndStr)) ||
-             (isOvernightShift(s) && shiftStartDate < parseISO(prevWeekStartStr) && shiftEndDate >= parseISO(prevWeekStartStr));
-    });
-
-    if (previousWeekSchedules.length === 0) {
-      alert('No shifts found in the previous week to copy.');
-      return;
-    }
-
-    const newShifts = previousWeekSchedules.map(schedule => {
-      const oldDate = parseISO(schedule.shift_date);
-      const newDate = addDays(oldDate, 7); // Copying to the corresponding day in the current week
-      
-      return {
-        officer_email: schedule.officer_email,
-        shift_date: format(newDate, 'yyyy-MM-dd'),
-        start_time: schedule.start_time,
-        end_time: schedule.end_time,
-        location: schedule.location,
-        shift_type: schedule.shift_type || 'normal',
-        is_open: schedule.is_open || false,
-        is_split_shift: isOvernightShift(schedule),
-        linked_shift_id: '',
-        _copy_source_id: schedule.id,
-        _copy_link_source_id: canLinkShifts(schedule, schedules.find(row => row.id === schedule.linked_shift_id)) ? schedule.linked_shift_id : '',
-      };
-    });
-
-    bulkCreateShiftsMutation.mutate(newShifts);
-    };
-
-    setConfirmation({
-      title: 'Copy Previous Week',
-      message: `Copy all shifts from ${format(addDays(weekStart, -7), 'MMM d')} - ${format(addDays(weekEnd, -7), 'MMM d')} into ${format(weekStart, 'MMM d')} - ${format(weekEnd, 'MMM d')}?`,
-      confirmLabel: 'Copy Schedule',
-      tone: 'primary',
-      onConfirm: runCopy,
-    });
+  const openCopyOfficerSchedule=(email=null,all=false)=>{
+    setCopyTargetStart(format(weekStart,'yyyy-MM-dd'));
+    setSelectedOfficersForCopy(new Set(all?copyPeople.map(person=>copyCanonical(person.email)):email?[copyCanonical(email)]:[]));
+    setCopyIncludeOpen(all);
+    setCopyError('');
+    setShowSelectiveCopyDialog(true);
   };
-
-  const handleCopySelectedOfficers = () => {
-    if (selectedOfficersForCopy.size === 0) {
-      alert('Please select at least one officer to copy');
-      return;
-    }
-
-    const prevWeekStart = addDays(weekStart, -7);
-    const prevWeekEnd = addDays(weekEnd, -7);
-    const prevWeekStartStr = format(prevWeekStart, 'yyyy-MM-dd');
-    const prevWeekEndStr = format(prevWeekEnd, 'yyyy-MM-dd');
-
-    const selectedOfficersArray = Array.from(selectedOfficersForCopy);
-
-    const previousWeekSchedules = schedules.filter(s => {
-      const shiftDate = s.shift_date;
-      const shiftStartDate = parseISO(shiftDate);
-      const shiftEndDate = isOvernightShift(s) ? addDays(shiftStartDate, 1) : shiftStartDate;
-
-      const isInPrevWeek = (shiftStartDate >= parseISO(prevWeekStartStr) && shiftStartDate <= parseISO(prevWeekEndStr)) ||
-             (isOvernightShift(s) && shiftStartDate < parseISO(prevWeekStartStr) && shiftEndDate >= parseISO(prevWeekStartStr));
-
-      return isInPrevWeek && selectedOfficersArray.includes(s.officer_email);
-    });
-
-    if (previousWeekSchedules.length === 0) {
-      alert('No shifts found for selected officers in the previous week.');
-      return;
-    }
-
-    const newShifts = previousWeekSchedules.map(schedule => {
-      const oldDate = parseISO(schedule.shift_date);
-      const newDate = addDays(oldDate, 7);
-      
-      return {
-        officer_email: schedule.officer_email,
-        shift_date: format(newDate, 'yyyy-MM-dd'),
-        start_time: schedule.start_time,
-        end_time: schedule.end_time,
-        location: schedule.location,
-        shift_type: schedule.shift_type || 'normal',
-        is_open: schedule.is_open || false,
-        is_split_shift: isOvernightShift(schedule),
-        linked_shift_id: '',
-        _copy_source_id: schedule.id,
-        _copy_link_source_id: canLinkShifts(schedule, schedules.find(row => row.id === schedule.linked_shift_id)) ? schedule.linked_shift_id : '',
-      };
-    });
-
-    bulkCreateShiftsMutation.mutate(newShifts);
-    setShowSelectiveCopyDialog(false);
-    setSelectedOfficersForCopy(new Set());
-  };
-
-  const toggleOfficerSelection = (email) => {
-    const newSet = new Set(selectedOfficersForCopy);
-    if (newSet.has(email)) {
-      newSet.delete(email);
-    } else {
-      newSet.add(email);
-    }
-    setSelectedOfficersForCopy(newSet);
+  const handleCopyPreviousWeek=()=>openCopyOfficerSchedule(null,true);
+  const toggleOfficerSelection=email=>setSelectedOfficersForCopy(current=>{
+    const next=new Set(current);
+    if(next.has(email))next.delete(email);else next.add(email);
+    return next;
+  });
+  const handleCopySelectedOfficers=async()=>{
+    if(copyLock.current||bulkCreateShiftsMutation.isPending||copyLoading||!copyPlan?.toCreate.length)return;
+    copyLock.current=true;setCopyBusy(true);setCopyError('');
+    try{
+      const fresh=await readScheduleCopyRows(copyTargetStart);
+      const verified=planPreviousWeekCopy(fresh,copyTargetStart,[...selectedOfficersForCopy],copyPeople,{includeOpen:copyIncludeOpen});
+      queryClient.setQueryData(['scheduleCopyWindow',copyTargetStart],fresh);
+      if(copySignature(verified)!==copySignature(copyPlan)){
+        setCopyError('The schedule changed. Review the updated preview before copying.');return;
+      }
+      const saved=await bulkCreateShiftsMutation.mutateAsync(verified.toCreate);
+      if(!Array.isArray(saved)||saved.length!==verified.toCreate.length||saved.some(row=>!row?.id))throw new Error('Some copied shifts could not be confirmed. Review the refreshed preview before retrying.');
+      toast.success(`Copied ${saved.length} shift${saved.length===1?'':'s'} · ${verified.duplicates.length} already present · ${verified.conflicts.length} conflicts skipped.`);
+      setShowSelectiveCopyDialog(false);
+    }catch(error){
+      setCopyError(error?.response?.data?.error||error?.message||'Unable to copy schedule.');
+      await reloadCopyRows().catch(()=>{});
+    }finally{copyLock.current=false;setCopyBusy(false);}
   };
 
   const handlePrintOfficerSchedule = () => {
@@ -2582,7 +2532,7 @@ Return ONLY a JSON array of suggestion objects with this structure:
                 {markWeekReadyMutation.isPending?'Updating…':weekStatus?.is_ready?'Published':'Unpublished'}
               </label>
               {weekStatus?.is_ready && weekStatus.delivery_status !== 'complete' && <button type="button" disabled={markWeekReadyMutation.isPending} onClick={()=>markWeekReadyMutation.mutate(true)} className="min-h-9 text-xs font-bold text-amber-300 hover:underline">Retry alerts</button>}
-              {onSchedulingAction&&<><Button type="button" size="sm" variant="outline" onClick={()=>onSchedulingAction('fleet')}>Assign vehicle</Button><Button type="button" size="sm" variant="outline" onClick={()=>onSchedulingAction('duty')}>Duty supervisor</Button><select aria-label="More scheduling actions" value="" onChange={event=>{if(event.target.value)onSchedulingAction(event.target.value);}} className="h-9 max-w-full rounded-lg border border-slate-600 bg-slate-950 px-2 text-xs text-white"><option value="">More actions…</option><option value="planned">Staffing plans</option><option value="bids">Open shifts &amp; bids</option><option value="pto">Time-off approvals</option><option value="requests">Staffing requests</option></select></>}<Button size="sm" onClick={()=>setShowAddDialog(true)} className="bg-cyan-700 hover:bg-cyan-600"><Plus className="mr-1 h-4 w-4"/>Add shift</Button>
+              {onSchedulingAction&&<><Button type="button" size="sm" variant="outline" onClick={()=>onSchedulingAction('fleet')}>Assign vehicle</Button><Button type="button" size="sm" variant="outline" onClick={()=>onSchedulingAction('duty')}>Duty supervisor</Button><select aria-label="More scheduling actions" value="" onChange={event=>{if(event.target.value)onSchedulingAction(event.target.value);}} className="h-9 max-w-full rounded-lg border border-slate-600 bg-slate-950 px-2 text-xs text-white"><option value="">More actions…</option><option value="planned">Staffing plans</option><option value="bids">Open shifts &amp; bids</option><option value="pto">Time-off approvals</option><option value="requests">Staffing requests</option></select></>}<Button type="button" size="sm" variant="outline" onClick={()=>openCopyOfficerSchedule()}><Copy className="mr-1 h-4 w-4"/>Copy officer schedule</Button><Button size="sm" onClick={()=>setShowAddDialog(true)} className="bg-cyan-700 hover:bg-cyan-600"><Plus className="mr-1 h-4 w-4"/>Add shift</Button>
             </div>
           </div>
           <div className="mt-2 border-t border-slate-800 pt-2">
@@ -2711,7 +2661,7 @@ Return ONLY a JSON array of suggestion objects with this structure:
 
             </div>
                 {!embedded&&<p className="text-xs text-slate-400">Vehicle defaults and duty coverage are managed inline in Admin Scheduling.</p>}
-                {isFutureWeek && (selectedPayrollPeriod === 'all' || !selectedPayrollPeriod) && <div className="flex flex-wrap gap-2"><Button size="sm" disabled={bulkCreateShiftsMutation.isPending} onClick={handleCopyPreviousWeek}>Copy previous week</Button><Button size="sm" variant="outline" onClick={()=>setShowSelectiveCopyDialog(true)}>Copy selected officers</Button></div>}
+                {<div className="flex flex-wrap gap-2"><Button size="sm" disabled={bulkCreateShiftsMutation.isPending} onClick={handleCopyPreviousWeek}>Copy previous week</Button><Button size="sm" variant="outline" onClick={()=>openCopyOfficerSchedule()}>Copy selected officers</Button></div>}
               </div>
             </details>
           </div>
@@ -3328,7 +3278,7 @@ Return ONLY a JSON array of suggestion objects with this structure:
                           {linkedPeers.has(String(shift.id)) && <p className="mt-1 text-xs text-violet-300">Linked: {linkedPeers.get(String(shift.id)).map(row => row.shift_date + ' · ' + shiftTimeLabel(row) + ' · ' + row.location.split(':')[0]).join(' / ')}</p>}
                         </div>
                         <div className="flex shrink-0 gap-1">
-                          <Button type="button" size="icon" variant="outline" className="h-9 w-9 border-slate-700 bg-slate-950 text-blue-300 hover:bg-slate-800" onClick={() => handleEditShift(shift)} aria-label="Edit shift"><Pencil className="h-4 w-4" /></Button>
+                          {shift.officer_email!=='OPEN'&&<Button type="button" size="icon" variant="outline" className="h-9 w-9 border-slate-700 bg-slate-950 text-cyan-300" onClick={()=>openCopyOfficerSchedule(shift.officer_email)} aria-label={`Copy last week for ${getOfficerName(shift.officer_email)}`} title="Copy last week (all sites)"><Copy className="h-4 w-4"/></Button>}<Button type="button" size="icon" variant="outline" className="h-9 w-9 border-slate-700 bg-slate-950 text-blue-300 hover:bg-slate-800" onClick={() => handleEditShift(shift)} aria-label="Edit shift"><Pencil className="h-4 w-4" /></Button>
                           <Button type="button" size="icon" variant="outline" className="h-9 w-9 border-slate-700 bg-slate-950 text-red-300 hover:bg-slate-800" onClick={() => handleDeleteShift(shift.id)} aria-label="Delete shift"><Trash2 className="h-4 w-4" /></Button>
                         </div>
                       </div>
@@ -3405,6 +3355,7 @@ Return ONLY a JSON array of suggestion objects with this structure:
                                 <div className="min-w-0">
                                   <div className="truncate text-[10px] font-bold text-white">{getOfficerName(officerEmail)}</div>
                                   {officerRank && <div className="mt-0.5 truncate text-[9px] text-slate-400">{officerRank}</div>}
+                                  {officerEmail!=='OPEN'&&<button type="button" onClick={()=>openCopyOfficerSchedule(officerEmail)} className="mt-1 inline-flex items-center gap-1 rounded px-1 py-1 text-[10px] font-semibold text-cyan-300 hover:bg-slate-800 focus-visible:outline focus-visible:outline-cyan-400" title="Copy last week (all sites)" aria-label={`Copy last week for ${getOfficerName(officerEmail)}`}><Copy className="h-3 w-3"/>Copy last week</button>}
                                 </div>
                               </div>
                             </td>
@@ -4135,99 +4086,30 @@ Return ONLY a JSON array of suggestion objects with this structure:
       </MobileResponsiveDialog>
 
       {/* Edit Shift Dialog */}
-      <Dialog open={showSelectiveCopyDialog} onOpenChange={setShowSelectiveCopyDialog}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Copy Selected Officers from Previous Week</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <p className="text-sm text-slate-600">
-              Select officers to copy their shifts from {format(addDays(weekStart, -7), 'MMM d')} - {format(addDays(weekEnd, -7), 'MMM d')} to {format(weekStart, 'MMM d')} - {format(weekEnd, 'MMM d')}
-            </p>
-            
-            <ScrollArea className="h-96 border rounded-lg p-4">
-              <div className="space-y-2">
-                {activeOfficers
-                  .sort(comparePersonnel)
-                  .map((officer) => {
-                    const prevWeekStartStr = format(addDays(weekStart, -7), 'yyyy-MM-dd');
-                    const prevWeekEndStr = format(addDays(weekEnd, -7), 'yyyy-MM-dd');
-                    const shiftsCount = schedules?.filter(s => 
-                      s.officer_email === officer.email &&
-                      parseISO(s.shift_date) >= parseISO(prevWeekStartStr) &&
-                      parseISO(s.shift_date) <= parseISO(prevWeekEndStr)
-                    ).length || 0;
-
-                    if (shiftsCount === 0) return null;
-
-                    return (
-                      <div
-                        key={officer.email}
-                        onClick={() => toggleOfficerSelection(officer.email)}
-                        className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
-                          selectedOfficersForCopy.has(officer.email)
-                            ? 'bg-blue-50 border-blue-400'
-                            : 'bg-white border-slate-200 hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <input
-                            type="checkbox"
-                            checked={selectedOfficersForCopy.has(officer.email)}
-                            onChange={() => {}}
-                            className="w-4 h-4"
-                          />
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2">
-                              {officer.unit_number && (
-                                <Badge className="bg-blue-600 text-white">#{officer.unit_number}</Badge>
-                              )}
-                              <span className="font-semibold">
-                                {officer.first_name && officer.last_name 
-                                  ? `${officer.first_name} ${officer.last_name}` 
-                                  : officer.full_name || officer.email}
-                              </span>
-                            </div>
-                            <p className="text-xs text-slate-500 mt-1">
-                              {shiftsCount} shift{shiftsCount !== 1 ? 's' : ''} in previous week
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            </ScrollArea>
-
-            <div className="flex items-center justify-between bg-blue-50 p-3 rounded-lg border border-blue-200">
-              <span className="text-sm font-medium text-blue-900">
-                {selectedOfficersForCopy.size} officer{selectedOfficersForCopy.size !== 1 ? 's' : ''} selected
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSelectedOfficersForCopy(new Set())}
-              >
-                Clear Selection
-              </Button>
+      <Dialog open={showSelectiveCopyDialog} onOpenChange={open=>{if(!copyBusy)setShowSelectiveCopyDialog(open);}}>
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-2xl max-h-[90dvh] overflow-y-auto border-slate-700 bg-slate-950 text-slate-100">
+          <DialogHeader><DialogTitle>Copy officer schedule</DialogTitle></DialogHeader>
+          <div className="space-y-3 text-sm">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div><Label htmlFor="copy-week-start">Destination week starts</Label><Input id="copy-week-start" type="date" value={copyTargetStart} disabled={copyBusy} onChange={e=>{setCopyTargetStart(e.target.value);setCopyError('');}} className="mt-1"/></div>
+              {copyWindow&&<div className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2"><p className="text-xs text-slate-400">Copy from</p><p className="font-semibold">{copyWindow.sourceStart} – {copyWindow.sourceEnd}</p><p className="text-xs text-slate-400">To {copyWindow.targetStart} – {copyWindow.targetEnd}</p></div>}
             </div>
-
-            <div className="flex gap-3 justify-end pt-4">
-              <Button variant="outline" onClick={() => {
-                setShowSelectiveCopyDialog(false);
-                setSelectedOfficersForCopy(new Set());
-              }}>
-                Cancel
-              </Button>
-              <Button
-                onClick={handleCopySelectedOfficers}
-                disabled={bulkCreateShiftsMutation.isPending || selectedOfficersForCopy.size === 0}
-                className="bg-amber-600 hover:bg-amber-700"
-              >
-                <RefreshCw className={`w-4 h-4 mr-2 ${bulkCreateShiftsMutation.isPending ? 'animate-spin' : ''}`} />
-                {bulkCreateShiftsMutation.isPending ? 'Copying...' : `Copy ${selectedOfficersForCopy.size} Officer${selectedOfficersForCopy.size !== 1 ? 's' : ''}`}
-              </Button>
+            <div className="flex items-center justify-between gap-2"><Label>Select officers (all their sites)</Label><button type="button" className="text-xs font-semibold text-cyan-300" disabled={copyBusy} onClick={()=>setSelectedOfficersForCopy(new Set())}>Clear selection</button></div>
+            <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-slate-700 p-2">
+              {copyLoading&&!copyRows?<p className="p-2 text-slate-400">Loading previous week…</p>:copyPeople.filter(p=>copyCounts.get(copyCanonical(p.email))||selectedOfficersForCopy.has(copyCanonical(p.email))).map(person=>{
+                const email=copyCanonical(person.email);
+                return <label key={email} className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-slate-800 p-2 hover:bg-slate-900"><input type="checkbox" checked={selectedOfficersForCopy.has(email)} disabled={copyBusy} onChange={()=>toggleOfficerSelection(email)} className="h-4 w-4 shrink-0"/><span className="min-w-0 flex-1 truncate">{[person.rank,person.last_name].filter(Boolean).join(' ')||getOfficerName(person.email)}</span><span className="shrink-0 text-xs text-slate-400">{copyCounts.get(email)||0} shifts</span></label>;
+              })}
+              {!copyLoading&&copyRows&&!copyCounts.size&&<p className="p-2 text-slate-400">No shifts found in the previous week.</p>}
             </div>
+            <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={copyIncludeOpen} disabled={copyBusy} onChange={e=>setCopyIncludeOpen(e.target.checked)}/>Also copy unassigned open shifts ({copyCounts.get('OPEN')||0})</label>
+            {copyPlan&&<div className="rounded-lg border border-slate-700 bg-slate-900 p-3">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold"><span className="text-emerald-300">{copyPlan.toCreate.length} to copy</span><span className="text-slate-300">{copyPlan.duplicates.length} already scheduled</span><span className="text-amber-300">{copyPlan.conflicts.length} overlapping</span></div>
+              {!!copyPlan.toCreate.length&&<div className="mt-2 max-h-32 space-y-1 overflow-y-auto">{copyPlan.toCreate.map(row=><div key={row._copy_source_id} className="flex flex-wrap justify-between gap-1 border-t border-slate-800 pt-1 text-xs"><span>{row.officer_email==='OPEN'?'Open shift':getOfficerName(row.officer_email)} · {String(row.location).split(':')[0]}</span><span className="text-slate-400">{row.shift_date} · {shiftTimeLabel(row)}</span></div>)}</div>}
+              {!!copyPlan.conflicts.length&&<p className="mt-2 text-xs text-amber-200">Overlapping shifts will be skipped. Existing assignments are never replaced.</p>}
+            </div>}
+            {(copyError||copyLoadError)&&<p role="alert" className="rounded-lg border border-red-700 bg-red-950/30 p-2 text-red-200">{copyError||copyLoadError.message}</p>}
+            <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={copyBusy} onClick={()=>setShowSelectiveCopyDialog(false)}>Cancel</Button><Button className="bg-cyan-700 hover:bg-cyan-600" disabled={copyBusy||copyLoading||bulkCreateShiftsMutation.isPending||!copyPlan?.toCreate.length} onClick={handleCopySelectedOfficers}><Copy className="mr-2 h-4 w-4"/>{copyBusy?'Copying…':`Copy ${copyPlan?.toCreate.length||0} shifts`}</Button></div>
           </div>
         </DialogContent>
       </Dialog>
