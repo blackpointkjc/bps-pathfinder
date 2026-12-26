@@ -88,6 +88,7 @@ export const OPERATIONS_MODULES=[
  group('personnel','Personnel & organization','Personnel files, workforce structure, assignments, ranks and promotions.',Users,[
   item('OfficerProfile','My personnel profile',UserCheck),
   item('HRCenter','HR center',Users,'Authorized human resources and employee time tools'),
+  item('PersonnelCenter','Personnel & organization',Users,'Directory, regional assignments, platoons, chain of command, promotions and rank duties'),
   item('HRManageCompanyEmployees','Employee records',Users),
   item('HROverview','Workforce overview',Users),
   item('ManageCompanyEmployees','Company directory',Users),
@@ -159,8 +160,6 @@ export const OPERATIONS_MODULES=[
   item('AccountingInvoices','Invoices & billing',FileText),
   item('AccountingOverview','Financial overview',Wallet),
   item('AccountingProfit','Financial performance',Activity),
-  item('AccountingTaxLiability','Tax liability',FileText),
-  item('AccountingW2Generator','W-2 generation',FileText),
  ]),
  group('client','Client services & coverage','Client accounts, service requests, property coverage, reports and feedback.',Building2,[
   item('ManageClients','Client accounts',Building2),

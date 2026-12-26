@@ -1,3 +1,4 @@
+import { PERSONNEL_PAGES } from './personnelCenter.js';
 import { hasWholeAppAccess, hasIAAccess } from './portalAccess.js';
 import { canAccessDispatchCenter, canAccessCadAdminPages } from './dispatchPermissions.js';
 import { canAccessAccounting } from './accountingAccess.js';
@@ -56,7 +57,7 @@ const ROLE_PAGES={
  hr:'HRCenter HROverview HRManageCompanyEmployees ManageCompanyEmployees ManageTimeEntries AdminDivisions AdminManualPTO AdminPTOLossReport AdminSupportStaffClock DivisionDirectory',
  training:'TrainerCenter TrainerOverview AdminTraining AdminTrainingCompliance AdminCertificationAlerts TrainingComplianceTracker TrainingManageCompanyEmployees TrainingRecords ManageStudents AdminDocuments',
  support:'AdminSupportStaffClock',
- accounting:'AccountingCenter AccountingPayroll AccountingInvoices AccountingExpenses AccountingProfit AccountingTaxLiability AccountingOverview AccountingW2Generator PayrollDates AdminPayroll AdminPayrollConfig AdminExpenseApproval',
+ accounting:'AccountingCenter AccountingPayroll AccountingInvoices AccountingExpenses AccountingProfit AccountingOverview PayrollDates AdminPayroll AdminPayrollConfig AdminExpenseApproval',
  standards:'ProfessionalStandards AdminSupervisorReports AdminComplaints AdminCommendations AdminConfidentialReports AdminPerformanceReviews',
  client:'ClientCenter ClientDashboard ClientAlerts ClientCallHistory ClientSchedule ClientSupervisors ClientLocation ClientTrespass ClientParkingRecords ClientReports ClientQRReports ClientSpecialRequests ClientPayrollReport ClientFeedback',
  student:'StudentPortal',
@@ -64,13 +65,14 @@ const ROLE_PAGES={
 };
 const routes=Object.fromEntries(Object.entries(ROLE_PAGES).map(([key,items])=>[key,new Set(items.split(' '))]));
 const employeeShared=new Set(['Home','SystemStatus','OfficerInbox','OutlookMail','Announcements','OAuthConsent']);
-const permanentlyUnavailable=new Set(['CorporateBrowser','AdminBrowserControl','AdminPostOrders','ClientDocuments']);
+const permanentlyUnavailable=new Set(['CorporateBrowser','AdminBrowserControl','AdminPostOrders','ClientDocuments','AccountingTaxLiability','AccountingW2Generator']);
 export function canAccessPage(user,pageName){
  if(!activeWorkspaceAccount(user)||!pageName||permanentlyUnavailable.has(pageName))return false;
  const centers=allowedCenters(user);
  const identity=exclusiveIdentity(user);
  if(identity)return routes[identity].has(pageName)||pageName==='Home';
  if(!centers.length)return false;
+ if(pageName==='PersonnelCenter')return PERSONNEL_PAGES.some(page=>canAccessPage(user,page));
  if (pageName === 'ProfessionalStandards') return hasIAAccess(user);
  if (pageName === 'HRCenter'||pageName === 'ManageTimeEntries') return canManageEmployeeTime(user);
  if (pageName === 'DispatchCenter' || pageName === 'DispatcherShiftReports') return canAccessDispatchCenter(user);

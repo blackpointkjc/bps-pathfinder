@@ -1,3 +1,4 @@
+import PersonnelCenter from './pages/PersonnelCenter';
 import AdminAssets from './pages/AdminAssets';
 import AdminBrowserControl from './pages/AdminBrowserControl';
 import CorporateBrowser from './pages/CorporateBrowser';
@@ -212,6 +213,7 @@ import __Layout from './Layout.jsx';
 
 
 export const PAGES = {
+    "PersonnelCenter": PersonnelCenter,
     "AccountingCenter": AccountingCenter,
     "AccountingInvoices": AccountingInvoices,
     "AccountingExpenses": AccountingExpenses,

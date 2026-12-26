@@ -1,6 +1,7 @@
 // One authorized launch point per function. Existing pages remain valid deep links.
 // Entries are ordered by the preferred landing page; only granted pages are used.
 import {operationsModules,searchOperations} from './operationsWorkspace.js';
+import {PERSONNEL_PAGES,PERSONNEL_VIEWS} from './personnelCenter.js';
 import {canAccessPage} from './workspaceAccess.js';
 const family=(id,label,pages,aliases={},native=false)=>({id,label,pages,aliases,native});
 export const TOOL_FAMILIES=[
@@ -18,8 +19,7 @@ export const TOOL_FAMILIES=[
  family('schedule','Schedules & coverage',['Schedule','AdminScheduling','DutySupervisorScheduling','OpenShifts','OfficerAvailability','AdminPlannedShifts','AdminAbsenceCoverage','AdminShiftBids','AdminAIScheduling']),
  family('attendance','Employee time & attendance',['ManageTimeEntries','AdminDutyAttendance','SupervisorDutyTimeline','AdminSupportStaffClock'],{HRCenter:'ManageTimeEntries'}),
  family('leave','Leave & time requests',['TimeRequests','AdminPTOApproval','SupervisorCallOuts','AdminPTOReview','AdminManualPTO','AdminPTOLossReport']),
- family('personnel','Personnel & roster',['HRManageCompanyEmployees','ManageCompanyEmployees','OfficerRoster','AdminOfficerRoster','AdminOfficerManagement','Personnel','HROverview']),
- family('structure','Organization & ranks',['RankStructure','RankDuties','DivisionDirectory','AdminDivisions','AdminPlatoonAssignments','AdminPromotions']),
+ family('personnel','Personnel & organization',['PersonnelCenter',...PERSONNEL_PAGES],Object.fromEntries(PERSONNEL_PAGES.map(page=>[page,'PersonnelCenter']))),
  family('performance','Performance & reviews',['OfficerPerformanceReviews','MyPerformanceAnalytics','SupervisorPerformanceReview']),
  family('accountability','Field accountability',['SupervisorInspections','SupervisorWriteUps','SupervisorUseOfForce','SupervisorComplaints']),
  family('training','Training & courses',['OfficerTraining','TrainerOverview','AdminTraining','ManageStudents']),
@@ -28,9 +28,9 @@ export const TOOL_FAMILIES=[
  family('fleet','Fleet & equipment',['FleetVehicleAssignments','AdminEquipment','AdminAssets']),
  family('messages','Messages',['OfficerInbox','OfficerChat','SupervisorChat','AdminMessages'],{TeamChat:'OfficerChat'}),
  family('announcements','Announcements',['Announcements','AdminAnnouncements']),
- family('payroll','Payroll & pay dates',['AccountingPayroll','AdminPayroll','PayrollDates','OfficerPayrollDates','AdminPayrollConfig','AccountingW2Generator'],{OfficerPayrollDates:'PayrollDates'}),
+ family('payroll','Payroll & pay dates',['AccountingPayroll','AdminPayroll','PayrollDates','OfficerPayrollDates','AdminPayrollConfig'],{OfficerPayrollDates:'PayrollDates'}),
  family('expenses','Expenses',['ExpenseReports','AccountingExpenses','AdminExpenseApproval']),
- family('finance','Financial reporting',['AccountingOverview','AccountingProfit','AccountingTaxLiability']),
+ family('finance','Financial reporting',['AccountingOverview','AccountingProfit']),
  family('property-calls','Property calls & alerts',['ClientAlerts','ClientCallHistory']),
  family('property-reports','Property & patrol reports',['ClientReports','ClientQRReports']),
  family('service-requests','Service requests',['ClientSpecialRequests','AdminSpecialRequests']),
@@ -54,19 +54,13 @@ export function consolidatedOperationsModules(user){
   // Keep BOLO available as its own tool to dispatch-only staff. CAD already contains its own navigation.
   if(f.native&&!all.has('CADCenter'))continue;
   const aliases={...f.aliases};
-  // The same employee editor already supports HR-scoped and general directory data.
-  // Prefer HR scope for HR staff; general authorized directory for administrators.
-  if(f.id==='personnel'&&all.has('HRManageCompanyEmployees')&&all.has('ManageCompanyEmployees')){
-   if(user?.role==='admin')aliases.HRManageCompanyEmployees='ManageCompanyEmployees';
-   else aliases.ManageCompanyEmployees='HRManageCompanyEmployees';
-  }
   const memberPages=[...new Set([...f.pages,...Object.keys(aliases)])].filter(p=>all.has(p));
   if(f.native&&canAccessPage(user,'CadResponseAnalytics'))memberPages.push('CadResponseAnalytics');
   const tabs=f.pages.filter(p=>all.has(p)&&!(aliases[p]&&all.has(aliases[p]))).map(p=>({...all.get(p),tabLabel:tabLabels[p]||all.get(p).label}));
   if(!tabs.length)continue;
   const primary=tabs[0];
   // Existing CAD page handles its own tabs; alternative legacy routes remain accessible.
-  const entry={...primary,label:tabs.length>1||f.id==='messages'?f.label:primary.label,detail:tabs.map(t=>t.label).join(' · '),familyId:f.id,memberPages,sections:tabs,native:f.native,aliases};
+  const entry={...primary,label:tabs.length>1||f.id==='messages'?f.label:primary.label,detail:f.id==='personnel'?primary.detail:tabs.map(t=>t.label).join(' · '),familyId:f.id,memberPages,sections:tabs,native:f.native,aliases};
   groups.set(f.id,entry);
   for(const page of memberPages)claimed.set(page,f.id);
  }
@@ -85,6 +79,7 @@ export function familyToolIndex(tools){
  return new Map(tools.flatMap(t=>familyPages(t).map(page=>[page,t])));
 }
 function memberDestination(tool,page){
+ if(tool.familyId==='personnel'&&PERSONNEL_VIEWS[page])return {...tool,targetPage:'PersonnelCenter',query:'view='+PERSONNEL_VIEWS[page]};
  if(tool.native&&page==='CadResponseAnalytics')return {...tool,targetPage:'CADCenter',query:'section=analysis&tool=response'};
  const destination=tool.sections?.find(t=>t.page===page)||tool.sections?.find(t=>t.page===tool.aliases?.[page]);
  if(tool.native&&page==='BOLOAlerts')return {...tool,targetPage:'CADCenter',query:'section=alerts&tool=bolo'};

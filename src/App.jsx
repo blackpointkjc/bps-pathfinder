@@ -1,3 +1,4 @@
+import { personnelAliasUrl } from './lib/personnelCenter';
 import HelpMe from '@/pages/HelpMe';
 import { allowedCenters, exclusiveIdentity } from '@/lib/workspaceAccess';
 import { legacyHrTimeDestination } from '@/lib/hrWorkspaceNavigation';
@@ -356,6 +357,8 @@ const AuthenticatedApp = () => {
           element={
             ({AdminComplaints:'complaints',AdminCommendations:'commendations',AdminConfidentialReports:'confidential',AdminPerformanceReviews:'reviews',AdminSupervisorReports:'approvals',})[path]
               ? <Navigate replace to={'/ProfessionalStandards?section='+({AdminComplaints:'complaints',AdminCommendations:'commendations',AdminConfidentialReports:'confidential',AdminPerformanceReviews:'reviews',AdminSupervisorReports:'approvals',})[path]} />
+              : personnelAliasUrl(path,location.search) ? <LayoutWrapper currentPageName={path}><Navigate replace to={personnelAliasUrl(path,location.search)} /></LayoutWrapper>
+              : ['AccountingTaxLiability','AccountingW2Generator'].includes(path) ? <Navigate replace to='/AccountingPayroll' />
               : <LayoutWrapper currentPageName={path}><Page /></LayoutWrapper>
           }
         />
