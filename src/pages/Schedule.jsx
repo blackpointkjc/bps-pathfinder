@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import PullToRefresh from "../components/PullToRefresh";
 import { getCurrentDirectoryUser, listOfficerDirectory } from '@/lib/appDirectory';
 import { isOperationalOfficer } from '@/lib/directoryUtils';
+import { canBeAssignedSupervisor } from '@/lib/supervisorAssignmentPolicy';
 import { getOfficerPreviewRequest } from '@/utils/officerPreview';
 import { isOvernightShift, linkedShiftPeers, shiftTimeLabel, chronologicalShifts, publishedOfficerShifts } from '@/lib/scheduleLinks';
 
@@ -111,6 +112,7 @@ export default function Schedule() {
     const matches = dutySupervisorAssignments
       .filter(row => {
         if (String(row.status || '').toLowerCase() === 'cancelled') return false;
+        if(!companyUsers.some(person=>String(person.email||'').toLowerCase()===String(row.supervisor_email||'').toLowerCase()&&canBeAssignedSupervisor(person)))return false;
         const coverage = String(row.location || 'ALL');
         const locationMatches = coverage === 'ALL' || normalizeSite(coverage) === normalizeSite(shift.location);
         if (!locationMatches) return false;
@@ -147,6 +149,7 @@ export default function Schedule() {
     const email = (location?.assigned_supervisors || [])[0];
     if (!email) return null;
     const person = companyUsers.find(row => String(row.email || '').toLowerCase() === String(email).toLowerCase());
+    if (!person || !canBeAssignedSupervisor(person)) return null;
     return { email, name: person ? `${person.rank || 'Supervisor'} ${person.last_name || person.first_name || ''}`.trim() : email, location: location?.site_name || shift.location };
   };
 

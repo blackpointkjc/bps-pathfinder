@@ -1,6 +1,7 @@
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 import { tomtomGeocode } from './tomtomGeocode.ts';
+import { canBeAssignedSupervisor, supervisoryRankIndex } from './supervisorAssignmentPolicy.ts';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
 async function __portalLoginIsCurrent(request,sdk,user){
  try{
@@ -77,21 +78,14 @@ async function geocodeWithPhoton(address: string) {
 // Tie-breaking is seeded by site ID/name for repeatable fair distribution;
 // site assignments made manually are never overwritten by the auto-balancer.
 const cleanOrg = (value:any) => String(value || '').trim().toLowerCase();
-const siteSupervisorRanks = ['corporal','sergeant','first sergeant','lieutenant','captain','major','lt colonel','colonel'];
-const officerRank = (value:any) => {
-  const rank = cleanOrg(value).replace(/[.]/g, '').replace(/\s+/g, ' ');
-  return rank === 'lieutenant colonel' ? 'lt colonel' : rank;
-};
+
 function stableSiteHash(value:string) {
   let hash=2166136261;
   for (const char of String(value)) hash=Math.imul(hash ^ char.charCodeAt(0),16777619);
   return hash >>> 0;
 }
 function eligibleSiteSupervisor(person:any, site:any) {
-  const rank=officerRank(person?.rank);
-  const roles = new Set((person?.additional_roles || []).map(cleanOrg));
-  if (!person?.email || person.termination_date || cleanOrg(person.employment_status)==='terminated' || roles.has('client') || roles.has('student') || roles.has('pending')) return false;
-  if (!siteSupervisorRanks.includes(rank)) return false;
+  if (!canBeAssignedSupervisor(person)) return false;
   // Match the actual division / operating area, never another district.
   return !!cleanOrg(site.division) && !!cleanOrg(site.subdivision)
     && cleanOrg(person.division) === cleanOrg(site.division)
@@ -100,39 +94,39 @@ function eligibleSiteSupervisor(person:any, site:any) {
 function assignSiteSupervisor(site:any, people:any[], loads:Map<string,number>) {
   const eligible=people.filter(person => eligibleSiteSupervisor(person,site));
   if (!eligible.length) return null;
-  const local=site.substation
-    ? eligible.filter(person => cleanOrg(person.substation) === cleanOrg(site.substation)) : [];
-  // Prefer a qualified substation supervisor, then one in the same Division.
-  const pool=local.length ? local : eligible;
-  // Start at Corporal; distribute across qualified field supervisors before
-  // escalating a site's permanent owner to senior company command.
-  const fieldPool = pool.filter(person => siteSupervisorRanks.indexOf(officerRank(person.rank)) <= 2);
-  const rankPool = fieldPool.length ? fieldPool : pool;
+  // Start at Corporal and work upward. Within the lowest qualified rank,
+  // prefer local substation and balance the number of sites.
+  const affinity=person=>site.substation&&cleanOrg(person.substation)===cleanOrg(site.substation)?0:1;
   const seed=stableSiteHash(String(site.id || site.site_name || 'site'));
-  rankPool.sort((a,b)=>(loads.get(cleanOrg(a.email))||0)-(loads.get(cleanOrg(b.email))||0)
-    || siteSupervisorRanks.indexOf(officerRank(a.rank))-siteSupervisorRanks.indexOf(officerRank(b.rank))
+  eligible.sort((a,b)=>supervisoryRankIndex(a.rank)-supervisoryRankIndex(b.rank)
+    || affinity(a)-affinity(b) || (loads.get(cleanOrg(a.email))||0)-(loads.get(cleanOrg(b.email))||0)
     || (stableSiteHash(String(a.id||a.email)+'|'+seed)-stableSiteHash(String(b.id||b.email)+'|'+seed)));
-  const selected=rankPool[0];
+  const selected=eligible[0];
   loads.set(cleanOrg(selected.email),(loads.get(cleanOrg(selected.email))||0)+1);
   return selected;
 }
 async function balancedSiteAssignments(base44:any, locations:any[], { updateExisting=false }={}) {
   const people=await base44.asServiceRole.entities.User.list('-last_name',1000);
   const loads=new Map<string,number>();
-  const isManual=(site:any)=>Array.isArray(site.assigned_supervisors) && site.assigned_supervisors.length
-    && site.site_supervisor_auto_assigned !== true;
+  const hasQualifiedOwner=(site:any)=>Array.isArray(site.assigned_supervisors) && site.assigned_supervisors.length===1 &&
+    people.some(person=>cleanOrg(person.email)===cleanOrg(site.assigned_supervisors[0])&&canBeAssignedSupervisor(person));
+  const isManual=(site:any)=>hasQualifiedOwner(site) && site.site_supervisor_auto_assigned !== true;
   for (const site of locations) {
     if(site.active===false || site.is_special_event===true || !isManual(site)) continue;
     for(const email of site.assigned_supervisors) loads.set(cleanOrg(email),(loads.get(cleanOrg(email))||0)+1);
   }
   const candidates=locations.filter(site=>site.active!==false && site.is_special_event!==true
-    && (!Array.isArray(site.assigned_supervisors) || site.assigned_supervisors.length===0 || (updateExisting && site.site_supervisor_auto_assigned===true)))
+    && (!hasQualifiedOwner(site) || (updateExisting && site.site_supervisor_auto_assigned===true)))
     .sort((a,b)=>stableSiteHash(String(a.id||a.site_name))-stableSiteHash(String(b.id||b.site_name)));
   let assigned=0, unchanged=0, unavailable=0;
   for (const site of candidates) {
     const person=assignSiteSupervisor(site,people,loads);
-    if (!person) { unavailable++; continue; }
     const previous=Array.isArray(site.assigned_supervisors)?site.assigned_supervisors:[];
+    if (!person) {
+      unavailable++;
+      if(previous.length&&!hasQualifiedOwner(site))await base44.asServiceRole.entities.Location.update(site.id,{assigned_supervisors:[],site_supervisor_auto_assigned:true});
+      continue;
+    }
     if(previous.length===1 && cleanOrg(previous[0])===cleanOrg(person.email)) {unchanged++;continue;}
     await base44.asServiceRole.entities.Location.update(site.id,{assigned_supervisors:[person.email],site_supervisor_auto_assigned:true});
     assigned++;
@@ -235,6 +229,10 @@ Deno.serve(async (req) => {
         return Response.json({ error: 'Address is required for a fixed location' }, { status: 400 });
       }
       const suppliedSupervisors = Array.isArray(createData.assigned_supervisors) ? createData.assigned_supervisors.filter(Boolean) : [];
+      if(suppliedSupervisors.length) {
+        const roster=await base44.asServiceRole.entities.User.list('-updated_date',1000);
+        if(suppliedSupervisors.length!==1||!roster.some(p=>cleanOrg(p.email)===cleanOrg(suppliedSupervisors[0])&&canBeAssignedSupervisor(p)))return Response.json({error:'Select one qualified site supervisor: Corporal or higher.'},{status:400});
+      }
       createData.site_supervisor_auto_assigned = suppliedSupervisors.length === 0;
       const location = await base44.asServiceRole.entities.Location.create(createData);
       if (suppliedSupervisors.length === 0 && createData.division && createData.subdivision) {
@@ -267,6 +265,10 @@ Deno.serve(async (req) => {
         const nextSupervisors=updateData.assigned_supervisors.filter(Boolean).map(cleanOrg);
         const previousSupervisors=Array.isArray(before?.assigned_supervisors) ? before.assigned_supervisors.filter(Boolean).map(cleanOrg) : [];
         const changed=JSON.stringify(nextSupervisors)!==JSON.stringify(previousSupervisors);
+        if(nextSupervisors.length) {
+          const roster=await base44.asServiceRole.entities.User.list('-updated_date',1000);
+          if(nextSupervisors.length!==1||!roster.some(p=>cleanOrg(p.email)===nextSupervisors[0]&&canBeAssignedSupervisor(p)))return Response.json({error:'Select one qualified site supervisor: Corporal or higher.'},{status:400});
+        }
         updateData.site_supervisor_auto_assigned = nextSupervisors.length === 0 || (!changed && before?.site_supervisor_auto_assigned === true);
       }
       const activatingLive = updateData.auto_dispatch_enabled === true

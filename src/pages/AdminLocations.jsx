@@ -1,4 +1,4 @@
-import { hasSupervisorAccess } from '@/lib/supervisorAccess';
+import { canBeAssignedSupervisor, compareSupervisorRank } from '@/lib/supervisorAssignmentPolicy';
 import { normalizeRank, rankLevel } from '@/utils/rankPolicy';
 import { confirmInApp } from '@/lib/inAppDialog';
 import { useState, useEffect, useRef } from "react";
@@ -227,13 +227,7 @@ export default function AdminLocations({ embedded = false }) {
   const clientUsers = directoryUsers.filter(isClientAccount);
   // Site supervision is rank-qualified starting at Corporal, even when an
   // officer's separate role flags have not been synchronized yet.
-  const supervisorUsers = directoryUsers.filter(person => {
-    const rank = rankLevel(normalizeRank(person.rank));
-    const qualified = rank >= rankLevel('Colonel') && rank <= rankLevel('Corporal');
-    const inactive = person.disabled === true || !!person.termination_date ||
-      ['terminated', 'inactive', 'archived'].includes(String(person.employment_status || '').toLowerCase());
-    return !inactive && !isClientAccount(person) && !!person.email && (qualified || hasSupervisorAccess(person));
-  }).sort((a, b) => rankLevel(a.rank) - rankLevel(b.rank) || String(a.last_name || '').localeCompare(String(b.last_name || '')));
+  const supervisorUsers = directoryUsers.filter(canBeAssignedSupervisor).sort(compareSupervisorRank);
   // Display everyone qualified. Missing/legacy region data must not remove
   // corporals and sergeants from the manual assignment list.
   const visibleSupervisorUsers = supervisorUsers.filter(person => {

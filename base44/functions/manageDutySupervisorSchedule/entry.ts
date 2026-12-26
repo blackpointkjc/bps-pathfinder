@@ -1,6 +1,7 @@
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { validateBatch } from './batchPolicy.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk';
+import { canBeAssignedSupervisor } from './supervisorAssignmentPolicy.ts';
 import {sendCreditFreeEmail} from './creditFreeEmail.ts';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
 async function __portalLoginIsCurrent(request,sdk,user){
@@ -118,9 +119,7 @@ Deno.serve(async (req) => {
     const users = await base44.asServiceRole.entities.User.list('-updated_date', 1000);
     const supervisor = (users || []).find((user: any) => lower(user.email) === lower(row.supervisor_email));
     if (!supervisor) return Response.json({ error: 'Selected duty supervisor was not found.' }, { status: 400 });
-    const supervisorRoles = new Set((supervisor.additional_roles || []).map(lower));
-    const supervisorEligible = supervisor.role === 'admin' || supervisor.is_supervisor === true || supervisorRoles.has('supervisor') || supervisorRoles.has('full_access') || supervisorRanks.includes(lower(supervisor.rank).replace(/[.]/g, '').replace(/\s+/g, ' '));
-    if (!supervisorEligible) return Response.json({ error: 'Selected employee is not eligible to serve as duty supervisor.' }, { status: 400 });
+    if (!canBeAssignedSupervisor(supervisor)) return Response.json({ error: 'Duty supervisor must hold an active rank of Corporal or higher.' }, { status: 400 });
     if(!canOversee(me,supervisor))return Response.json({error:'Duty supervisor is outside your platoon and operating area'},{status:403});
 
     if(!['save',''].includes(action))return Response.json({error:'Invalid action'},{status:400});

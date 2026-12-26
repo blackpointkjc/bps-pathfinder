@@ -2,15 +2,15 @@
 import { absenceWindows } from './absencePolicy.ts';
 import { easternInstant } from './leaveWindow.ts';
 import { intersects } from './fleetPolicy.ts';
+import { canBeAssignedSupervisor } from './supervisorAssignmentPolicy.ts';
 const clean=v=>String(v||'').trim().toLowerCase();
 const nextDay=d=>new Date(Date.parse(d+'T12:00:00Z')+86400000).toISOString().slice(0,10);
-const rank=p=>clean(p.rank).replace(/\./g,'');
-const eligible=p=>!p.termination_date&&(p.role==='admin'||p.is_supervisor||(p.additional_roles||[]).some(r=>['supervisor','full_access'].includes(r))||['colonel','lt colonel','lt col','lieutenant colonel','major','captain','lieutenant','first sergeant','sergeant','corporal'].includes(rank(p)));
+
 export function validateBatch(rows,users,existing){
  const planned=[],errors=[];let skipped=0;
  for(const row of rows){
   const person=users.find(p=>clean(p.email)===clean(row.supervisor_email));
-  if(!person||!eligible(person)){errors.push('An active eligible supervisor is required.');continue;}
+  if(!person||!canBeAssignedSupervisor(person)){errors.push('Duty supervisor must hold an active rank of Corporal or higher.');continue;}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(row.assignment_date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.start_time)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.end_time)){errors.push('Valid dates, start and end times are required.');continue;}
   const from=Date.parse(easternInstant(row.assignment_date,row.start_time)),to=Date.parse(easternInstant(row.end_time<=row.start_time?nextDay(row.assignment_date):row.assignment_date,row.end_time));
   if(absenceWindows(person).some(w=>from<Date.parse(w.end)&&to>Date.parse(w.start))){errors.push([person.rank,person.last_name].filter(Boolean).join(' ')+' is out of office during '+row.assignment_date);continue;}
