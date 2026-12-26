@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {derivePrivateRecordGrants} from '../base44/shared/businessRolePolicy.ts';
 import {transformSync} from 'esbuild';
 const compile=(s,deps={})=>new Function(...Object.keys(deps),transformSync(s.replace(/^import .*;\n/gm,'').replaceAll('export ',''),{loader:'ts',target:'es2022'}).code)(...Object.values(deps));
 const policy=fs.readFileSync('src/lib/portalAccess.js','utf8').replaceAll('export ','');
@@ -24,7 +25,7 @@ const db=new Proxy({}, {get(_,name){return {
 };}});
 const sdk={auth:{me:async()=>actor},asServiceRole:{entities:db}};
 compile(fs.readFileSync('base44/functions/updateUser/entry.ts','utf8'),{
- Deno:{serve:fn=>handler=fn},createClientFromRequest:()=>sdk,
+ Deno:{serve:fn=>handler=fn},createClientFromRequest:()=>sdk,derivePrivateRecordGrants,
  notifyPlatoonChange:async()=>{},synchronizeOfficerIdentity:async()=>[],normalizeRank:v=>v,PAY_RANGES:{},RANK_SERIES:{},nextUnitNumber:()=>1,reconcileAbsences:async()=>null,isClientIdentity:()=>false,clientOperationalPatch:()=>({}),autoReportingSelection:()=>({}),reportingFields:()=>({})
 });
 async function update(userId,updates){sdk.auth.me=async()=>actor;const r=await handler(new Request('https://test.invalid',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer test-current-session'},body:JSON.stringify({userId,updates})}));return {status:r.status,...await r.json()};}

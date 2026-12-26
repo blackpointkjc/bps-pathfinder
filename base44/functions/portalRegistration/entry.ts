@@ -1,3 +1,4 @@
+import {derivePrivateRecordGrants} from '../../shared/businessRolePolicy.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import {createClientFromRequest} from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
@@ -37,7 +38,7 @@ export default async function(req){
   if(!target||target.role==='admin'||(target.additional_roles||[]).length||['reviewer','investigator'].includes(target.ps_role))return Response.json({error:'This action is limited to pending account requests.'},{status:409});
   const denied=body.decision==='deny';
   await db.PSAudit.create({actor_id:me.id,actor_name:me.email,action:denied?'account_request_denied':'account_request_restored',details:target.id});
-  await db.User.update(target.id,{account_status:denied?'denied':'pending',portal_approved:false,rank:denied?'Account Request Declined':target.requested_account_type==='student'?'Student Registration Pending':target.requested_account_type==='visitor'?'Visitor Pending':'Pending Assignment'});
+  await db.User.update(target.id,{pathfinder_staff_access:false,pathfinder_command_access:false,account_status:denied?'denied':'pending',portal_approved:false,rank:denied?'Account Request Declined':target.requested_account_type==='student'?'Student Registration Pending':target.requested_account_type==='visitor'?'Visitor Pending':'Pending Assignment'});
   return Response.json({success:true});
  }
  if(body.action==='profile'&&me.account_status==='denied')return Response.json({success:true,pending:true,profile:{...me,portal_approved:false},access_denied:true});
@@ -52,7 +53,7 @@ export default async function(req){
   return Response.json({success:true});
  }
  const assigned=me.role==='admin'||(me.additional_roles||[]).length>0||['investigator','reviewer'].includes(me.ps_role);
- if (me.portal_approved !== assigned) await db.User.update(me.id,{portal_approved:assigned});
+ if (me.portal_approved !== assigned) await db.User.update(me.id,{portal_approved:assigned,...derivePrivateRecordGrants({...me,portal_approved:assigned})});
  if(body.action==='profile'){
   const existing=await db.PortalRegistration.filter({user_id:me.id},'-created_date',1);
   const invites=await db.PortalInvitation.filter({email:String(me.email).toLowerCase()},'-created_date',1);

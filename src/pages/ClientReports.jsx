@@ -68,34 +68,8 @@ export default function ClientReports() {
     queryFn: async () => {
       if (!clientLocations.length) return null;
 
-      const [allShift, allDAR, allIncident] = await Promise.all([
-        base44.entities.ShiftReport.list('-created_date', 1000),
-        base44.entities.DailyActivityReport.list('-created_date', 1000),
-        base44.entities.IncidentReport.list('-created_date', 1000),
-      ]);
-      const [allTrespass, allParking, allCriminal] = await Promise.all([
-        base44.entities.TrespassingNotice.list('-created_date', 1000),
-        base44.entities.ParkingViolation.list('-created_date', 1000),
-        base44.entities.CriminalComplaint.list('-created_date', 1000),
-      ]);
-      const allSummons = await base44.entities.Summons.list('-created_date', 1000);
-
-      const filterByDate = (reportList, dateField) => {
-        return reportList.filter(report => {
-          const reportDate = report[dateField] ? (report[dateField].split('T')[0] || report[dateField]) : null;
-          return reportDate && reportDate >= startDate && reportDate <= endDate && report.status === 'approved' && isClientSite(report.location);
-        });
-      };
-
-      return {
-        shift: filterByDate(allShift, 'shift_date'),
-        daily_activity: filterByDate(allDAR, 'report_date'),
-        incident: filterByDate(allIncident, 'incident_date'),
-        trespass: filterByDate(allTrespass, 'notice_date'),
-        parking: filterByDate(allParking, 'violation_date'),
-        criminal: filterByDate(allCriminal, 'offense_date'),
-        summons: filterByDate(allSummons, 'offense_date'),
-      };
+      const result=await base44.functions.invoke('getClientOfficerDirectory',{action:'reports',start_date:startDate,end_date:endDate});
+      const data=result.data||result;if(data.error)throw new Error(data.error);return data.reports;
     },
     enabled: clientLocations.length > 0,
   });

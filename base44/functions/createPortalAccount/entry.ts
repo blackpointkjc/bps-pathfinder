@@ -107,7 +107,7 @@ async function entry_default(req) {
         if (sent?.error || sent?.success === false) throw new Error("Native invitation rejected.");
         providerSent = true;
         if (!person) person = (await db.User.filter({ email }, "-created_date", 1))[0];
-        if (person && person.role !== "admin") await db.User.update(person.id, { ...profile, additional_roles: [], ps_role: "none", requested_account_type: type, portal_approved: false, account_status: "pending", rank: type === "student" ? "Student Registration Pending" : type === "visitor" ? "Visitor Pending" : "Pending Assignment" });
+        if (person && person.role !== "admin") await db.User.update(person.id, { ...profile, additional_roles: [], ps_role: "none", requested_account_type: type, portal_approved: false, pathfinder_staff_access:false, pathfinder_command_access:false, account_status: "pending", rank: type === "student" ? "Student Registration Pending" : type === "visitor" ? "Visitor Pending" : "Pending Assignment" });
       } catch (error) {
         providerError = "Account invitation provider: " + String(error?.data?.detail || error?.response?.data?.detail || error?.message || "delivery rejected").slice(0, 240);
       }

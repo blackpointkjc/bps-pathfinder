@@ -53,7 +53,7 @@ export default function ClientQRReports() {
     queryKey: ["clientQRScanEvents", user?.id, clientLocations.join(","), filterDate],
     queryFn: async () => {
       if (!clientLocations.length) return [];
-      return readQRReportScans(base44,{scanned_date:filterDate,property_site:{$in:clientLocations}});
+      const response=await base44.functions.invoke('getClientOfficerDirectory',{action:'qr_scans',date:filterDate});const data=response.data||response;if(data.error)throw new Error(data.error);return data.scans||[];
     },
     enabled: !!filterDate && clientLocations.length > 0,
     refetchInterval: 2 * 60 * 1000,
@@ -83,7 +83,7 @@ export default function ClientQRReports() {
   useEffect(() => {
     if (!clientLocations.length) return;
     const key = ["clientQRScanEvents", user?.id,clientLocations.join(","),filterDate];
-    const unsub=base44.entities.QRScanEvent.subscribe(event=>queryClient.setQueryData(key,old=>applyQRScanReportEvent(old,event,scan=>scan.scanned_date===filterDate&&clientLocations.includes(scan.property_site))));
+    const unsub=base44.entities.QRScanEvent.subscribe(event=>{if(event.data?.scanned_date===filterDate&&clientLocations.includes(event.data?.property_site))queryClient.invalidateQueries({queryKey:key});});
     return unsub;
   }, [user?.id,filterDate, clientLocations.join(","), queryClient]);
 
@@ -97,7 +97,7 @@ export default function ClientQRReports() {
       groupMap[key] = {
         key,
         officer_email: scan.officer_email,
-        officer_name: scan.officer_name || scan.officer_email.split("@")[0],
+        officer_name: scan.officer_name || String(scan.officer_email||"Officer").split("@")[0],
         property_site: scan.property_site,
         scans: [],
       };

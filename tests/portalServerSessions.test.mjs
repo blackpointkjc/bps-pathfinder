@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {derivePrivateRecordGrants} from '../base44/shared/businessRolePolicy.ts';
 import {transformSync} from 'esbuild';
 let storeUnavailable=false,accountLocked=false,identityUnavailable=false;
 let actor={id:'staff',role:'user',additional_roles:['officer']},failLogin=false,clock=Date.now();
 const NativeDate=Date;globalThis.Date=class extends NativeDate{constructor(...args){super(...(args.length?args:[clock]));}static now(){return clock;}};
 const records=[];
-const db={AccountLock:{filter:async()=>accountLocked?[{locked:true}]:[]},User:{get:async id=>({...actor,id})},PortalAuthSession:{
+const db={AccountLock:{filter:async()=>accountLocked?[{locked:true}]:[]},User:{get:async id=>({...actor,id}),update:async(id,patch)=>Object.assign(actor,patch)},PortalAuthSession:{
  filter:async q=>{if(storeUnavailable)throw Object.assign(Error("Rate limit exceeded"),{status:429});return records.filter(r=>Object.entries(q).every(([k,v])=>r[k]===v));},
  create:async r=>{const row={...r,id:'session-'+records.length};records.push(row);return row;},
  update:async(id,p)=>{const row=records.find(r=>r.id===id);Object.assign(row,p);return row;}
@@ -16,7 +17,7 @@ let source=fs.readFileSync('base44/functions/portalSession/entry.ts','utf8').rep
 source=transformSync(source,{loader:'ts',target:'es2022'}).code;
 const guard=transformSync(fs.readFileSync('base44/shared/portalLoginGuard.ts','utf8').replaceAll('export ','') ,{loader:'ts'}).code;
 const portalSessionState=new Function(guard+';return portalSessionState;')();
-const handler=new Function('createClientFromRequest','createClient','portalSessionState',source+';return handler;')(()=>sdk,()=>client,portalSessionState);
+const handler=new Function('createClientFromRequest','createClient','portalSessionState','derivePrivateRecordGrants',source+';return handler;')(()=>sdk,()=>client,portalSessionState,derivePrivateRecordGrants);
 async function call(action,extra={},token='mock-native-token'){
  const response=await handler(new Request('https://test.invalid',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({action,...extra})}));
  return {status:response.status,...await response.json()};

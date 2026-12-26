@@ -43,6 +43,23 @@ Deno.serve(async (req) => {
       const orders=await db.PostOrder.list('-updated_date',1000);
       return Response.json({orders:orders.filter(o=>sites.has(siteKey(o.site_name)))});
     }
+    if(input.action==='qr_scans'){
+      const date=String(input.date||'');
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return Response.json({error:'Valid scan date required'},{status:400});
+      const scans=await db.QRScanEvent.filter({scanned_date:date},'-scanned_at',5000);
+      return Response.json({scans:scans.filter(s=>sites.has(siteKey(s.property_site))).map(({attached_officer_emails,...s})=>s)});
+    }
+    if(input.action==='reports'){
+      const start=String(input.start_date||''),end=String(input.end_date||'');
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||start>end)return Response.json({error:'Valid report dates required'},{status:400});
+      const types={shift:['ShiftReport','shift_date'],daily_activity:['DailyActivityReport','report_date'],incident:['IncidentReport','incident_date'],trespass:['TrespassingNotice','notice_date'],parking:['ParkingViolation','violation_date'],criminal:['CriminalComplaint','offense_date'],summons:['Summons','offense_date']};
+      const result={};
+      for(const [key,[entity,dateField]] of Object.entries(types)){
+        const rows=await db[entity].filter({status:'approved'},'-created_date',1000);
+        result[key]=rows.filter(r=>sites.has(siteKey(r.location))&&String(r[dateField]||'').slice(0,10)>=start&&String(r[dateField]||'').slice(0,10)<=end).map(({officer_ip_address,attached_officer_emails,defendant_dob,defendant_address,defendant_zip,mailing_address_po_box,mailing_zip,route_street,...r})=>r);
+      }
+      return Response.json({reports:result});
+    }
     const week=String(input.week_start_date||'');
     const allSchedules=await db.Schedule.list('-shift_date',2000);
     const schedules=allSchedules.filter(s=>s.archived!==true&&sites.has(siteKey(s.location)));
@@ -55,7 +72,7 @@ Deno.serve(async (req) => {
       const held=new Set((status?.unpublished_officer_emails||[]).map(e=>String(e).toLowerCase()));
       return Response.json({schedules:status?.is_ready?rows.filter(s=>!held.has(String(s.officer_email||'').toLowerCase())):[],weekStatus:status?{week_start_date:week,is_ready:status.is_ready,unpublished_officer_emails:[]}:null});
     }
-    const requested = new Set((Array.isArray(input.officerEmails)?input.officerEmails:[]).filter(Boolean).map(v=>String(v).trim().toLowerCase()).filter(v=>permittedEmails.has(v)));
+    const requested = new Set((Array.isArray(input.officerEmails)&&input.officerEmails.length?input.officerEmails:[...permittedEmails]).filter(Boolean).map(v=>String(v).trim().toLowerCase()).filter(v=>permittedEmails.has(v)));
     if(!requested.size)return Response.json({officers:[]});
     const users = await base44.asServiceRole.entities.User.list(undefined, 1000);
     const officers = (users || [])
