@@ -1,5 +1,5 @@
 import QRPatrolMap from '@/components/qr/QRPatrolMap';
-import { scanGpsLabel,scanPin } from '@/lib/qrScanLocation';
+import { scanGpsLabel } from '@/lib/qrScanLocation';
 import { readQRReportScans,applyQRScanReportEvent } from '@/lib/qrReportScans';
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
@@ -74,7 +74,7 @@ export default function AdminQRReports() {
   if (user?.role !== 'admin') return <div className="p-8 text-center text-slate-500">Admin access required.</div>;
 
   const dataUpdatedAt=scanQuery.dataUpdatedAt;
-  const allScans=(scanQuery.data||[]).filter(s=>s.scanned_date===filterDate);
+  const allScans=(scanQuery.data||[]).filter(s=>s.scanned_date===filterDate).sort((a,b)=>String(b.scanned_at).localeCompare(String(a.scanned_at)));
   // Group scans by officer + site for the selected date
   const groupMap = {};
   for (const scan of allScans) {

@@ -17,6 +17,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { captureQrFix, scanGpsLabel, snapshotQrFix } from '@/lib/qrScanLocation';
 import { stageQRScan, readPendingQRScans, mergeQRScanRows, syncQueuedQRScans } from '@/lib/qrScanOutbox';
 import QRPatrolMap from '@/components/qr/QRPatrolMap';
+import { readQRReportScans } from '@/lib/qrReportScans';
 import { offlineGet, offlinePut } from '@/lib/offlineWork';
 
 // Build rule-driven round slots from shift start.
@@ -270,11 +271,7 @@ export default function QRPatrolScan() {
     queryKey: ['todayQRScans', user?.email, today],
     queryFn: async () => {
       if (!user?.email) return [];
-      return await base44.entities.QRScanEvent.filter(
-        { officer_email: user.email, scanned_date: today },
-        '-scanned_at',
-        200
-      );
+      return readQRReportScans(base44,{officer_email:user.email,scanned_date:today});
     },
     enabled: !!user?.email,
     refetchInterval: 60000,
@@ -316,7 +313,11 @@ export default function QRPatrolScan() {
     const unsubscribe=subscribeLiveLocation(setGps);
     return ()=>{unsubscribe();release();};
   },[]);
-  const visibleScans=mergeQRScanRows(todayScans,pendingScans.filter(s=>s.scanned_date===today&&s.officer_email===user?.email));
+  const ownDay=scan=>scan.scanned_date===today&&scan.officer_email===user?.email;
+  const confirmedScans=todayScans.filter(ownDay);
+  const visibleScans=mergeQRScanRows(confirmedScans,pendingScans.filter(ownDay));
+  const lastScanEvent=visibleScans.find(s=>s.id===(lastScan?.event?.client_scan_id||lastScan?.event?.id))||lastScan?.event;
+  const lastScanStatus=lastScanEvent?.scan_status||lastScan?.status;
   const syncPending=useCallback(async()=>{
     if(!owner||!navigator.onLine)return [];
     try{
@@ -372,7 +373,7 @@ export default function QRPatrolScan() {
     // Freeze the timestamp and initiate the GPS observation before awaiting the
     // camera, network, checkpoint lookup, or offline synchronization.
     const scannedAt=Date.now(),when=new Date(scannedAt);
-    const positionPromise=captureQrFix(scannedAt,getLiveLocation(10000),()=>requestFreshLiveLocation({timeoutMs:5000}));
+    const positionPromise=captureQrFix(scannedAt,getLiveLocation(5000),()=>requestFreshLiveLocation({timeoutMs:5000}));
     try{
       await stopCamera();
       let checkpoint=null;
@@ -386,8 +387,8 @@ export default function QRPatrolScan() {
       }
       let status='success';
       if(checkpoint.is_active===false)status='inactive_checkpoint';
-      else if(!activeEntry||!activeSiteName||checkpoint.property_site?.trim()!==activeSiteName?.trim())status='outside_property';
-      else if(cooldownRef.current[checkpoint.id]&&scannedAt-cooldownRef.current[checkpoint.id]<10*60*1000)status='duplicate';
+      else if(!activeEntry||String(activeEntry.officer_email||'').toLowerCase()!==String(user.email).toLowerCase()||!activeSiteName||checkpoint.property_site?.trim()!==activeSiteName?.trim())status='outside_property';
+      else if((cooldownRef.current[checkpoint.id]&&scannedAt-cooldownRef.current[checkpoint.id]<10*60*1000)||visibleScans.some(s=>s.checkpoint_id===checkpoint.id&&s.scan_status==='success'&&scannedAt-Date.parse(s.scanned_at)>=0&&scannedAt-Date.parse(s.scanned_at)<10*60*1000))status='duplicate';
       const captured=await positionPromise;
       const payload={
         client_scan_id:crypto.randomUUID(),shift_id:activeEntry?.id||'',officer_email:user.email,
@@ -425,7 +426,7 @@ export default function QRPatrolScan() {
       if(captured.gps_capture_status==='unavailable')toast.warning('GPS unavailable — this scan has no verified location pin.');
     }catch(error){toast.error(error?.message||'Scan could not be saved. Please try again.');}
     finally{processingRef.current=false;setProcessing(false);}
-  },[activeEntry,activeSiteName,siteCheckpoints,user,owner,preview,officerNote,stopCamera,syncPending,queryClient]);
+  },[activeEntry,activeSiteName,siteCheckpoints,user,owner,preview,officerNote,stopCamera,syncPending,queryClient,visibleScans]);
 
   handlerRef.current = handleScanResult;
 
@@ -435,7 +436,7 @@ export default function QRPatrolScan() {
     processingRef.current = false;
 
     if(!user?.email||!owner||preview){setCameraError('Sign in as the officer completing the patrol before scanning.');return;}
-    if(!navigator.onLine&&(!activeEntry||!siteCheckpoints.length)){setCameraError('Reconnect and load your active shift and property checkpoints before scanning offline.');return;}
+    if(!navigator.onLine&&(!activeEntry||!siteCheckpoints.length||activeEntry.officer_email!==user.email)){setCameraError('Reconnect and load your active shift and property checkpoints before scanning offline.');return;}
     setScanning(true);
   }, [user,owner,preview,activeEntry,siteCheckpoints]);
 
@@ -475,7 +476,7 @@ export default function QRPatrolScan() {
     };
   }, []);
 
-  const successScans = todayScans?.filter(s => s.scan_status === 'success') || [];
+  const successScans = confirmedScans.filter(s=>s.scan_status==='success');
   const totalScans = visibleScans.length;
 
   const statusColor = (status) => {
@@ -586,23 +587,23 @@ export default function QRPatrolScan() {
       )}
 
       {lastScan && !scanning && !processing && (
-        <Card className={`border-2 ${statusColor(lastScan.status)}`}>
+        <Card className={`border-2 ${statusColor(lastScanStatus)}`}>
           <CardContent className="p-4">
             <div className="flex items-start gap-3">
-              {statusIcon(lastScan.status)}
+              {statusIcon(lastScanStatus)}
               <div className="flex-1">
                 <p className="font-bold text-slate-900 text-lg">{lastScan.checkpoint.checkpoint_name}</p>
                 <p className="text-sm text-slate-600 flex items-center gap-1">
                   <MapPin className="w-3 h-3" /> {lastScan.checkpoint.location_label}
                 </p>
                 <p className="text-sm text-slate-600">{lastScan.checkpoint.property_site}</p>
-                <p className="mt-1 text-xs font-semibold text-slate-700">{scanGpsLabel(lastScan.event)}</p>
+                <p className="mt-1 text-xs font-semibold text-slate-700">{scanGpsLabel(lastScanEvent)}</p>
                 <p className="text-xs text-slate-500 flex items-center gap-1 mt-1">
                   <Clock className="w-3 h-3" /> {format(lastScan.time, 'h:mm:ss a')}
                 </p>
                 <div className="flex items-center justify-between mt-3">
-                  <Badge className={`${lastScan.status === 'success' ? 'bg-green-100 text-green-800 border-green-300' : lastScan.status === 'outside_property' ? 'bg-red-100 text-red-800 border-red-300' : 'bg-amber-100 text-amber-800 border-amber-300'}`}>
-                    {lastScan.event?.pending_sync ? 'Saved on device · pending sync' : lastScan.status === 'success' ? 'Logged successfully' : lastScan.status.replace(/_/g, ' ')}
+                  <Badge className={`${lastScanStatus === 'success' ? 'bg-green-100 text-green-800 border-green-300' : lastScanStatus === 'outside_property' ? 'bg-red-100 text-red-800 border-red-300' : 'bg-amber-100 text-amber-800 border-amber-300'}`}>
+                    {lastScanEvent?.pending_sync ? 'Saved on device · pending sync' : lastScanStatus === 'success' ? 'Logged successfully' : lastScanStatus.replace(/_/g, ' ')}
                   </Badge>
                   <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={startCamera}>
                     <Camera className="w-4 h-4 mr-1" /> Scan Next
@@ -614,7 +615,7 @@ export default function QRPatrolScan() {
         </Card>
       )}
 
-      {!scanning&&!processing&&<QRPatrolMap scans={visibleScans} title="Today's patrol locations" initialSelected={lastScan?.event?.client_scan_id||lastScan?.event?.id} compact/>}
+      {!scanning&&!processing&&<QRPatrolMap scans={lastScanEvent&&!visibleScans.some(s=>s.id===(lastScanEvent.client_scan_id||lastScanEvent.id))?mergeQRScanRows(visibleScans,[lastScanEvent]):visibleScans} title="Today's patrol locations" initialSelected={lastScan?.event?.client_scan_id||lastScan?.event?.id} compact/>}
 
       {visibleScans.length > 0 && (
         <Card>

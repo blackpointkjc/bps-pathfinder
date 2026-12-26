@@ -19,7 +19,8 @@ export function mergeQRScanRows(saved,pending){
 const siteName=value=>String(value||'').split(': ')[0].split(' - ')[0].trim().toLowerCase();
 export async function verifyQueuedQRShift(api,data){
  if(!['success','duplicate'].includes(data.scan_status))return data;
- const shift=data.shift_id?await api.entities.TimeEntry.get(data.shift_id):null;
+ let shift=null;
+ if(data.shift_id){try{shift=await api.entities.TimeEntry.get(data.shift_id);}catch(error){if(Number(error?.status||error?.response?.status)!==404)throw error;}}
  const scanned=Date.parse(data.scanned_at),start=Date.parse(shift?.clock_in),end=shift?.clock_out?Date.parse(shift.clock_out):Infinity;
  if(!shift||String(shift.officer_email||'').toLowerCase()!==String(data.officer_email||'').toLowerCase()||!(scanned>=start&&scanned<=end)||siteName(shift.location)!==siteName(data.property_site))return {...data,scan_status:'outside_property',duplicate_flag:false};
  return data;

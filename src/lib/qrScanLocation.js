@@ -1,6 +1,6 @@
 // A patrol scan captures evidence, not a live tracking position. Never substitute
 // a property centre, checkpoint address, or later synchronization position.
-export const QR_FIX_MAX_AGE_MS=10000;
+export const QR_FIX_MAX_AGE_MS=5000;
 export const QR_FIX_WAIT_MS=5000;
 export const QR_PRECISE_METERS=100;
 const numeric=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value));

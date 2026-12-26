@@ -1,5 +1,5 @@
 import QRPatrolMap from '@/components/qr/QRPatrolMap';
-import { scanGpsLabel,scanPin } from '@/lib/qrScanLocation';
+import { scanGpsLabel } from '@/lib/qrScanLocation';
 import { readQRReportScans,applyQRScanReportEvent } from '@/lib/qrReportScans';
 import { getClientPortalUser } from '@/utils/clientPreview';
 import { useState, useEffect, useMemo } from "react";
@@ -88,7 +88,7 @@ export default function ClientQRReports() {
   }, [user?.id,filterDate, clientLocations.join(","), queryClient]);
 
   const dataUpdatedAt=scanQuery.dataUpdatedAt;
-  const allScans=(scanQuery.data||[]).filter(s=>s.scanned_date===filterDate&&clientLocations.includes(s.property_site));
+  const allScans=(scanQuery.data||[]).filter(s=>s.scanned_date===filterDate&&clientLocations.includes(s.property_site)).sort((a,b)=>String(b.scanned_at).localeCompare(String(a.scanned_at)));
   // Group scans by officer + site
   const groupMap = {};
   for (const scan of allScans) {

@@ -23,6 +23,7 @@ export default function OfflineAutoSync({ user }) {
         // discard them or recompute their position at reconnect time.
         const qr = await syncQueuedQRScans(base44, owner).catch(()=>null);
         if(qr?.synced){
+          for(const row of qr.records||[]){const key=['todayQRScans',row.officer_email,row.scanned_date];queryClientInstance.setQueryData(key,old=>[row,...(old||[]).filter(s=>s.id!==row.id&&s.client_scan_id!==row.client_scan_id)]);}
           for(const name of ['todayQRScans','teamQRScans','adminLiveQRScans','clientQRScanEvents'])queryClientInstance.invalidateQueries({queryKey:[name]});
           toast({title:'Patrol scans synced',description:`${qr.synced} patrol scan(s) saved with their original location and time.`});
         }
