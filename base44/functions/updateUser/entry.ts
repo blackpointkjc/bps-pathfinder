@@ -297,13 +297,14 @@ Deno.serve(async (req) => {
         if(auditFailures)console.error(`${auditFailures} personnel audit events require reconciliation for account ${userId}`);
         // Confirm edits to identity/contact/onboarding fields reached persistent User.
         // A successful SDK call alone is not proof that every field was retained.
+        const verifiedFields = ['role','ps_role','additional_roles','dispatch_role',...auditFields.filter(field=>!['role','ps_role','additional_roles','dispatch_role'].includes(field))].filter(field=>Object.prototype.hasOwnProperty.call(writePayload,field));
         let verifiedUser = await base44.asServiceRole.entities.User.get(userId);
-        let missingWrites = auditFields.filter(field => !equalField(field,verifiedUser?.[field],writePayload[field]));
+        let missingWrites = verifiedFields.filter(field => !equalField(field,verifiedUser?.[field],writePayload[field]));
         // The user service may briefly return the previous record after writes.
         for(let attempt=0;missingWrites.length&&attempt<2;attempt++){
           await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
           verifiedUser=await base44.asServiceRole.entities.User.get(userId);
-          missingWrites=auditFields.filter(field=>!equalField(field,verifiedUser?.[field],writePayload[field]));
+          missingWrites=verifiedFields.filter(field=>!equalField(field,verifiedUser?.[field],writePayload[field]));
         }
         if (missingWrites.length) return Response.json({ error: 'Account data was not confirmed saved: ' + missingWrites.join(', '), unsaved_fields: missingWrites }, { status: 503 });
         const warnings:string[]=[];
