@@ -69,8 +69,11 @@ export function applyDepartmentNoticeChange(rows,ids,{deleted=false,acknowledged
 
 // Deleting an inbox item must not bypass an active acknowledgment workflow.
 export const requiresNoticeAcknowledgment=notice=>notice?.requires_acknowledgment===true&&!notice.acknowledged_at;
+// Deleting a routine automatic dispatch message explicitly acknowledges its
+// receipt, but never changes the underlying assignment or incident status.
+export const automaticDispatchReceipt=notice=>requiresNoticeAcknowledgment(notice)&&notice?.source_name==='Automatic Property Dispatch'&&['system_issue','call_assignment','call_unassignment'].includes(notice.type);
 export function deletableDepartmentNotice(notice,email,now=Date.now()){
- if(!notice?.id||requiresNoticeAcknowledgment(notice))return false;
+ if(!notice?.id||(requiresNoticeAcknowledgment(notice)&&!automaticDispatchReceipt(notice)))return false;
  if(notice.created_date&&Date.parse(notice.created_date)>now)return false;
  return visibleDepartmentNotices([notice],email,now).length===1;
 }
@@ -79,7 +82,7 @@ export function deletableDepartmentNotice(notice,email,now=Date.now()){
 // Preserve event keys and related records so recurring workflows do not
 // recreate the same notification after it is removed from the inbox.
 export const excludeConfirmedDismissals=(rows,confirmed)=>Array.isArray(rows)?rows.filter(row=>!confirmed?.has(String(row.id))):rows;
-const dismissalPatch=now=>({is_dismissed:true,dismissed_at:new Date(now).toISOString(),is_read:true});
+const dismissalPatch=(now,receipt=false)=>({is_dismissed:true,dismissed_at:new Date(now).toISOString(),is_read:true,...(receipt?{acknowledged_at:new Date(now).toISOString(),requires_acknowledgment:false}:{})});
 const scopedIds=(email,ids)=>({recipient_email:email,id:ids.length===1?ids[0]:{$in:ids}});
 const savedDismissals=async(entity,email,ids)=>{
  const rows=await entity.filter(scopedIds(email,ids),'-created_date',ids.length);
@@ -98,7 +101,7 @@ export async function deleteDepartmentNotice(entity,email,notice,{now=Date.now()
  if(!current)throw Error('This notification could not be verified.');
  if(current.is_dismissed===true&&current.dismissed_at&&current.is_read===true)return [id];
  if(!deletableDepartmentNotice(current,email,now))throw Error('Acknowledge this notification before deleting it.');
- await entity.update(id,dismissalPatch(now));
+ await entity.update(id,dismissalPatch(now,automaticDispatchReceipt(current)));
  invalidateReads();
  const confirmed=await savedDismissals(entity,email,[id]);
  if(!confirmed.includes(id))throw Error('Notification deletion was not saved. Please retry.');
@@ -124,17 +127,21 @@ export async function deleteAllDepartmentNotices(entity,email,{now=Date.now(),on
  }while(true);
  const due=visibleDepartmentNotices([...all.values()],email,now);
  const candidates=due.filter(row=>deletableDepartmentNotice(row,email,now));
- const protectedCount=due.filter(requiresNoticeAcknowledgment).length;
+ const protectedCount=due.filter(row=>requiresNoticeAcknowledgment(row)&&!automaticDispatchReceipt(row)).length;
  const confirmed=[];
- for(let offset=0;offset<candidates.length;offset+=100){
-  const batch=candidates.slice(offset,offset+100),ids=batch.map(row=>String(row.id));
+ const batches=[];
+ for(const [group,receipt] of [[candidates.filter(row=>!automaticDispatchReceipt(row)),false],[candidates.filter(automaticDispatchReceipt),true]]){
+  for(let offset=0;offset<group.length;offset+=100)batches.push({batch:group.slice(offset,offset+100),receipt});
+ }
+ for(const {batch,receipt} of batches){
+  const ids=batch.map(row=>String(row.id));
   onProgress({completed:confirmed.length,total:candidates.length});
   // Existing RLS remains in force; explicitly constrain every bulk write to
   // the signed-in recipient and the finite set of verified candidate IDs.
-  const conditions={...scopedIds(email,ids),is_dismissed:{$ne:true},created_date:{$lte:cutoff},$or:[{requires_acknowledgment:{$ne:true}},{acknowledged_at:{$exists:true,$nin:[null,'']}}]};
+  const conditions={...scopedIds(email,ids),is_dismissed:{$ne:true},created_date:{$lte:cutoff},...(receipt?{source_name:'Automatic Property Dispatch',type:{$in:['system_issue','call_assignment','call_unassignment']}}:{$or:[{requires_acknowledgment:{$ne:true}},{acknowledged_at:{$exists:true,$nin:[null,'']}}]})};
   let remaining=batch;
   try{
-   const result=await entity.updateMany(conditions,{$set:dismissalPatch(now)});
+   const result=await entity.updateMany(conditions,{$set:dismissalPatch(now,receipt)});
    if(result?.success!==true)throw Error('Notification dismissal was not confirmed.');
    invalidateReads();
    const saved=await savedDismissals(entity,email,ids);

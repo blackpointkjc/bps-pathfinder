@@ -49,6 +49,8 @@ const fakeNotificationEntity=(initial,{bulkBehavior}={})=>{
   if(query.is_dismissed?.$ne===true&&row.is_dismissed===true)return false;
   if(query.created_date?.$lte&&row.created_date>query.created_date.$lte)return false;
   if(query.$or&&row.requires_acknowledgment===true&&!row.acknowledged_at)return false;
+  if(query.source_name&&query.source_name!==row.source_name)return false;
+  if(query.type?.$in&&!query.type.$in.includes(row.type))return false;
   return true;
  };
  const filter=async(query,options,limit)=>{
@@ -148,4 +150,12 @@ test('endpoint failure falls back to recipient-scoped persistence and confirmed 
  const blocked=fakeNotificationEntity([notice('blocked')]);
  await assert.rejects(dismissOneWithFallback(async()=>{throw Object.assign(Error('Sign in'),{status:401});},blocked.entity,user.email,notice('blocked'),{now}));
  assert.equal(blocked.writes.length,0);
+});
+
+test('fallback bulk deletes automatic-dispatch receipts, leaving schedule or welfare receipts intact',async()=>{
+ const {entity,rows}=fakeNotificationEntity([notice('no-unit',{type:'system_issue',source_name:'Automatic Property Dispatch',requires_acknowledgment:true}),notice('assigned',{type:'call_assignment',source_name:'Automatic Property Dispatch',requires_acknowledgment:true}),notice('schedule',{type:'schedule_changed',requires_acknowledgment:true}),notice('welfare',{type:'call_assignment',source_name:'CAD Welfare Monitor',requires_acknowledgment:true})]);
+ const result=await deleteAllDepartmentNotices(entity,user.email,{now});
+ assert.equal(result.deleted,2);assert.equal(result.protectedCount,2);
+ assert.ok(rows.slice(0,2).every(n=>n.is_dismissed&&n.acknowledged_at&&!n.requires_acknowledgment));
+ assert.ok(rows.slice(2).every(n=>!n.is_dismissed&&!n.acknowledged_at));
 });

@@ -67,3 +67,13 @@ test('a full page of protected notices cannot block older deletable notices',asy
  assert.equal(result.remaining,false);
  assert.equal(rows.filter(row=>row.is_dismissed).length,1);
 });
+
+test('automatic property dispatch receipts can be acknowledged by explicit delete, but other required receipts cannot',async()=>{
+ const {entity,rows}=db([notice('no-unit',{type:'system_issue',source_name:'Automatic Property Dispatch',requires_acknowledgment:true}),notice('assigned',{type:'call_assignment',source_name:'Automatic Property Dispatch',requires_acknowledgment:true}),notice('welfare',{type:'call_assignment',source_name:'CAD Welfare Monitor',requires_acknowledgment:true}),notice('schedule',{type:'shift_posted',requires_acknowledgment:true})]);
+ const single=await dismissInboxBatch(entity,email,{action:'dismiss_one',notification_id:'no-unit'},now);
+ assert.deepEqual(single.confirmed,['no-unit']);
+ const bulk=await dismissDepartmentInbox(payload=>dismissInboxBatch(entity,email,payload,now),{clock:()=>now});
+ assert.deepEqual(bulk.confirmed,['assigned']);
+ for(const id of ['no-unit','assigned']){const row=rows.find(r=>r.id===id);assert.ok(row.is_dismissed&&row.acknowledged_at);assert.equal(row.requires_acknowledgment,false);}
+ for(const id of ['welfare','schedule']){const row=rows.find(r=>r.id===id);assert.ok(!row.is_dismissed&&!row.acknowledged_at);}
+});

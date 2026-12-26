@@ -1,7 +1,10 @@
 const lower=value=>String(value||'').trim().toLowerCase();
 const BATCH=200;
 const PAGE=BATCH+1;
-const eligible=(row,email,now,cutoff)=>row?.id&&lower(row.recipient_email)===email&&row.is_dismissed!==true&&!row.dismissed_at&&Number.isFinite(Date.parse(row.created_date))&&Date.parse(row.created_date)<=cutoff&&(!row.scheduled_send_date||(Number.isFinite(Date.parse(row.scheduled_send_date))&&Date.parse(row.scheduled_send_date)<=now))&&!(row.requires_acknowledgment===true&&!row.acknowledged_at);
+// Automatic Property Dispatch notices are receipts of a message, not actions
+// on the dispatch call. An explicit deletion may acknowledge that receipt.
+const autoReceipt=row=>row?.source_name==='Automatic Property Dispatch'&&['system_issue','call_assignment','call_unassignment'].includes(row.type)&&row.requires_acknowledgment===true&&!row.acknowledged_at;
+const eligible=(row,email,now,cutoff)=>row?.id&&lower(row.recipient_email)===email&&row.is_dismissed!==true&&!row.dismissed_at&&Number.isFinite(Date.parse(row.created_date))&&Date.parse(row.created_date)<=cutoff&&(!row.scheduled_send_date||(Number.isFinite(Date.parse(row.scheduled_send_date))&&Date.parse(row.scheduled_send_date)<=now))&&(!(row.requires_acknowledgment===true&&!row.acknowledged_at)||autoReceipt(row));
 const isSaved=(row,email)=>lower(row.recipient_email)===email&&row.is_dismissed===true&&!!row.dismissed_at&&row.is_read===true;
 const statusOf=e=>Number(e?.response?.status||e?.status||0);
 const fatal=e=>[401,403,429,500,502,503,504].includes(statusOf(e))||/network|offline|failed to fetch/i.test(String(e?.message||''));
@@ -33,7 +36,7 @@ export async function dismissInboxBatch(entity,email,input,now=Date.now()){
   const [row]=await readExact(entity,email,[id]);
   if(row&&isSaved(row,email))return {success:true,confirmed:[id],hasMore:false,snapshot};
   if(!eligible(row,email,now,cutoff))return {success:false,error:'This notice is unavailable or requires acknowledgment.',status:409};
-  await entity.update(id,patch);
+  await entity.update(id,autoReceipt(row)?{...patch,acknowledged_at:patch.dismissed_at,requires_acknowledgment:false}:patch);
   const confirmed=await savedIds(entity,email,[id]);
   if(!confirmed.length)return {success:false,error:'Notification deletion was not saved.',status:409};
   return {success:true,confirmed,hasMore:false,snapshot};
@@ -58,16 +61,21 @@ export async function dismissInboxBatch(entity,email,input,now=Date.now()){
  let stop=false;
  // Do not nest boolean operators in the platform query. IDs come only from
  // owned, eligible records above; retain a direct receipt guard at write.
- const selection={...idScope(email,ids),is_dismissed:{$ne:true},created_date:scope.created_date,$or:[{requires_acknowledgment:{$ne:true}},{acknowledged_at:{$exists:true,$nin:[null,'']}}]};
- try{const result=await entity.updateMany(selection,{$set:patch});if(result?.success!==true)throw Error('Bulk update not confirmed');}
- catch(e){if(fatal(e))stop=true;}
+ const ordinary=selected.filter(row=>!autoReceipt(row)).map(row=>String(row.id));
+ const automatic=selected.filter(autoReceipt).map(row=>String(row.id));
+ for(const [group,receipt] of [[ordinary,false],[automatic,true]]){
+  if(!group.length||stop)continue;
+  const selection={...idScope(email,group),is_dismissed:{$ne:true},created_date:scope.created_date,...(receipt?{source_name:'Automatic Property Dispatch',type:{$in:['system_issue','call_assignment','call_unassignment']}}:{$or:[{requires_acknowledgment:{$ne:true}},{acknowledged_at:{$exists:true,$nin:[null,'']}}]})};
+  try{const result=await entity.updateMany(selection,{$set:receipt?{...patch,acknowledged_at:patch.dismissed_at,requires_acknowledgment:false}:patch});if(result?.success!==true)throw Error('Bulk update not confirmed');}
+  catch(e){if(fatal(e))stop=true;}
+ }
  const saved=new Set(await savedIds(entity,email,ids));
  const remaining=ids.filter(id=>!saved.has(id));
  if(!stop&&remaining.length){
   const fresh=await readExact(entity,email,remaining.slice(0,20));
   for(let i=0;i<fresh.length;i+=5){
    const valid=fresh.slice(i,i+5).filter(row=>eligible(row,email,now,cutoff));
-   const writes=await Promise.allSettled(valid.map(row=>entity.update(row.id,patch)));
+   const writes=await Promise.allSettled(valid.map(row=>entity.update(row.id,autoReceipt(row)?{...patch,acknowledged_at:patch.dismissed_at,requires_acknowledgment:false}:patch)));
    if(writes.some(r=>r.status==='rejected')){stop=true;break;}
   }
   for(const id of await savedIds(entity,email,ids))saved.add(id);
