@@ -55,27 +55,8 @@ export default function ClientDashboard() {
     queryFn: async () => {
       if (!clientLocations.length) return { shift: [], incident: [], trespass: [], parking: [], maintenance: [], opendoor: [], criminal: [] };
       
-      const [shift, incident, trespass] = await Promise.all([
-        base44.entities.ShiftReport.list('-created_date'),
-        base44.entities.IncidentReport.list('-created_date'),
-        base44.entities.TrespassingNotice.list('-created_date'),
-      ]);
-      const [parking, maintenance, opendoor] = await Promise.all([
-        base44.entities.ParkingViolation.list('-created_date'),
-        base44.entities.MaintenanceReport.list('-created_date'),
-        base44.entities.OpenDoorReport.list('-created_date'),
-      ]);
-      const criminal = await base44.entities.CriminalComplaint.list('-created_date');
-
-      return {
-        shift: shift.filter(r => assignedKeys.has(siteKey(r.location)) && r.status === 'approved'),
-        incident: incident.filter(r => assignedKeys.has(siteKey(r.location)) && r.status === 'approved'),
-        trespass: trespass.filter(r => assignedKeys.has(siteKey(r.location)) && r.status === 'approved'),
-        parking: parking.filter(r => assignedKeys.has(siteKey(r.location)) && r.status === 'approved'),
-        maintenance: maintenance.filter(r => assignedKeys.has(siteKey(r.location))),
-        opendoor: opendoor.filter(r => assignedKeys.has(siteKey(r.location))),
-        criminal: criminal.filter(r => assignedKeys.has(siteKey(r.location)) && r.status === 'approved'),
-      };
+      const response=await base44.functions.invoke('getClientOfficerDirectory',{action:'dashboard',client_id:getClientPreviewId()||undefined});
+      const data=response.data||response;if(data.error)throw new Error(data.error);return data.reports||{};
     },
     enabled: clientLocations.length > 0,
     staleTime: 0,

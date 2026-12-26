@@ -384,7 +384,7 @@ Deno.serve(async (req) => {
                 if(changed>0){
                   const info=(String(call.incident||'Call for service')+' · '+String(call.location||'')).slice(0,500);
                   const state={status:display,current_call_id:call.id,current_call_info:info,status_since:at,last_updated:now};
-                  await db.User.update(user.id,state);
+                  await db.User.update(user.id,state).catch(e=>console.warn('Assignment saved; officer board sync delayed',String(e?.message||e)));
                   await db.ActiveOfficer.update(activeOfficer.id,{status:display,current_call_id:call.id,current_call_info:info,last_update:now}).catch(()=>null);
                   const units=await db.Unit.filter({user_id:user.id},'-last_update_at',20).catch(()=>[]);
                   await Promise.all(units.map(unit=>db.Unit.update(unit.id,{status:display,last_update_at:now,assigned_call_ids:[...new Set([...(unit.assigned_call_ids||[]),call.id])]}).catch(()=>null)));
@@ -392,6 +392,9 @@ Deno.serve(async (req) => {
                   const cadNumber=String(call.agency_cad_number||call.bps_reference||call.call_id||call.id);
                   const stages=[...(!fresh.accepted_at?['Acknowledged']:[]),...(fix.approaching&&!fresh.enroute_at?['Enroute']:[]),...(fix.status==='on_scene'?['On Scene']:[])];
                   for(const stage of stages)await db.CallStatusLog.create({call_id:call.id,incident_type:call.incident||'',location:call.location||'',old_status:call.status||'',new_status:stage,unit_id:user.id,unit_name:officerName,notes:'GPS verified '+stage+' at '+at+'; distance '+Math.round(fix.distance)+'m.',latitude,longitude,event_key:'call:'+call.id+':unit:'+user.id+':gps:'+stage+':'+fresh.assigned_at,event_type:stage==='Acknowledged'?'unit_acknowledged':stage==='Enroute'?'unit_enroute':'unit_on_scene',announcement_text:officerName+' '+stage+'. CAD number '+cadNumber+'.',announcement_priority:'normal',cad_number:cadNumber,triggering_action:'logLocation.verifiedResponseProgress',audio_enabled:stage===display,sensitive:false}).catch(()=>null);
+                  // Seeing/responding to the assigned incident consumes its notification receipt,
+                  // but does not close welfare requests or another officer's alert.
+                  await db.Notification.updateMany({recipient_email:String(officerEmail).toLowerCase(),related_id:call.id,type:'call_assignment',source_name:'Automatic Property Dispatch',is_read:{$ne:true}},{$set:{is_read:true}}).catch(()=>null);
                   autoResponseProgress.push({call_id:String(call.id),status:display});
                   if(fix.status==='on_scene')autoSceneTransitions.push({call_id:String(call.id),distance_meters:Math.round(fix.distance)});
                 }

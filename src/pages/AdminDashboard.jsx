@@ -1,3 +1,4 @@
+import AdminContactInquiries from '@/components/AdminContactInquiries';
 import { useEffect } from 'react';
 import { buildDirectoryIndex, operationalName } from '@/lib/operationalDisplay';
 import { base44 } from "@/api/base44Client";
@@ -265,6 +266,7 @@ export default function AdminDashboard() {
         </div>
 
         <AdminOperationsBriefing />
+      <AdminContactInquiries user={user}/>
         {workforceError && <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">Workforce counts could not refresh: {workforceError.message}. Existing command data remains available below.</div>}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 lg:gap-6">

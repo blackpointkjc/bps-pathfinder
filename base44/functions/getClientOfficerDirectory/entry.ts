@@ -49,14 +49,15 @@ Deno.serve(async (req) => {
       const scans=[];for(let skip=0;skip<20000;skip+=500){const page=await db.QRScanEvent.filter({scanned_date:date},'-scanned_at',500,skip);scans.push(...page);if(page.length<500)break;}
       return Response.json({scans:scans.filter(s=>sites.has(siteKey(s.property_site))).map(({attached_officer_emails,...s})=>s)});
     }
-    if(input.action==='reports'){
+    if(input.action==='reports'||input.action==='dashboard'){
       const start=String(input.start_date||''),end=String(input.end_date||'');
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||start>end)return Response.json({error:'Valid report dates required'},{status:400});
+      if(input.action!=='dashboard'&&(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||start>end))return Response.json({error:'Valid report dates required'},{status:400});
       const types={shift:['ShiftReport','shift_date'],daily_activity:['DailyActivityReport','report_date'],incident:['IncidentReport','incident_date'],trespass:['TrespassingNotice','notice_date'],parking:['ParkingViolation','violation_date'],criminal:['CriminalComplaint','offense_date'],summons:['Summons','offense_date']};
+      if(input.action==='dashboard'){delete types.daily_activity;delete types.summons;types.maintenance=['MaintenanceReport','created_date'];types.opendoor=['OpenDoorReport','created_date'];}
       const result={};
       for(const [key,[entity,dateField]] of Object.entries(types)){
-        const rows=await db[entity].filter({status:'approved'},'-created_date',1000);
-        result[key]=rows.filter(r=>sites.has(siteKey(r.location))&&String(r[dateField]||'').slice(0,10)>=start&&String(r[dateField]||'').slice(0,10)<=end).map(({officer_ip_address,attached_officer_emails,defendant_dob,defendant_address,defendant_zip,mailing_address_po_box,mailing_zip,route_street,...r})=>r);
+        const rows=['maintenance','opendoor'].includes(key)?await db[entity].list('-created_date',1000):await db[entity].filter({status:'approved'},'-created_date',1000);
+        result[key]=rows.filter(r=>sites.has(siteKey(r.location))&&(input.action==='dashboard'||(String(r[dateField]||'').slice(0,10)>=start&&String(r[dateField]||'').slice(0,10)<=end))).map(({officer_ip_address,attached_officer_emails,defendant_dob,defendant_address,defendant_zip,mailing_address_po_box,mailing_zip,route_street,...r})=>r);
       }
       return Response.json({reports:result});
     }

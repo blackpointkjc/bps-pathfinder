@@ -16,11 +16,11 @@ Deno.serve(async(req) => {
       return Response.json({error:'Event dates must be valid YYYY-MM-DD dates'},{status:400});
     const ip = clean(req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for')?.split(',')[0],100);
     const source_hash = ip ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ip)))).map(n=>n.toString(16).padStart(2,'0')).join('') : '';
-    const recent=await sdk.asServiceRole.entities.ContactInquiry.filter({email},'-created_date',6).catch(()=>[]);
+    const recent=await sdk.asServiceRole.entities.ContactInquiry.filter({email},'-created_date',6);
     if(recent.filter((row:any)=>Date.now()-new Date(row.created_date||0).getTime()<10*60*1000).length>=3)
       return Response.json({error:'Please wait before submitting another inquiry'},{status:429});
     if(source_hash){
-      const recentSource=await sdk.asServiceRole.entities.ContactInquiry.filter({source_hash},'-created_date',8).catch(()=>[]);
+      const recentSource=await sdk.asServiceRole.entities.ContactInquiry.filter({source_hash},'-created_date',8);
       if(recentSource.filter((row:any)=>Date.now()-new Date(row.created_date||0).getTime()<10*60*1000).length>=5)
         return Response.json({error:'Too many requests. Please try again later.'},{status:429});
     }

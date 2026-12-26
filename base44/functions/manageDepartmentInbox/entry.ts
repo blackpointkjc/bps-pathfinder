@@ -21,7 +21,7 @@ Deno.serve(async req=>{
    const ids=[...new Set((Array.isArray(input.call_ids)?input.call_ids:[]).filter(v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{8,100}$/.test(v)))].slice(0,50);
    if(!ids.length)return Response.json({success:true,ids:[]});
    const rows=await base44.asServiceRole.entities.Notification.filter({recipient_email:lower(user.email),related_id:{$in:ids},is_read:{$ne:true}},'-created_date',200);
-   const own=rows.filter(n=>['call_assignment','call_unassignment'].includes(n.type)&&n.source_name!=='CAD Welfare'&&(!n.requires_acknowledgment||n.source_name==='Automatic Property Dispatch'));
+   const own=rows.filter(n=>(['call_assignment','call_unassignment'].includes(n.type)||(n.type==='system_issue'&&n.source_name==='Automatic Property Dispatch'))&&n.source_name!=='CAD Welfare'&&(!n.requires_acknowledgment||n.source_name==='Automatic Property Dispatch'));
    const updated=[];
    for(const n of own){await base44.asServiceRole.entities.Notification.update(n.id,{is_read:true});updated.push(n.id);}
    return Response.json({success:true,ids:updated});
