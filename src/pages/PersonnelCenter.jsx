@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Users, Network, Building2, Shield, ArrowUpRight, Award, ClipboardList, BookOpen, UserCog } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { canAccessPage } from '@/lib/workspaceAccess';
+import { workspacePreviewProfile, workspacePreviewHref, workspacePreviewHomeHref } from '@/lib/workspaceRolePreview';
 import { personnelViewUrl } from '@/lib/personnelCenter';
 import './personnel-center.css';
 
@@ -19,14 +20,14 @@ const views=[
  {id:'account-controls',label:'Account & duty controls',icon:UserCog,pages:['Personnel'],components:[lazy(()=>import('./Personnel'))],secondary:true},
 ];
 export default function PersonnelCenter(){
- const {user}=useAuth();const [params]=useSearchParams();
+ const {user:actor}=useAuth();const [params]=useSearchParams();const previewRole=params.get('preview_role')||'';const previewModule=params.get('preview_module')||'';const preview=workspacePreviewProfile(actor,previewRole);const user=preview||actor;
  const available=views.flatMap(view=>{const index=view.id==='people'&&user?.role==='admin'&&canAccessPage(user,'ManageCompanyEmployees')?1:view.pages.findIndex(page=>canAccessPage(user,page));return index<0?[]:[{...view,Component:view.components[index]}]});
  const current=available.find(view=>view.id===params.get('view'))||available.find(view=>!view.secondary)||available[0];
  if(!current)return <div className="p-4">Personnel access is not available.</div>;
  const Component=current.Component;
- const navLink=view=><Link key={view.id} to={personnelViewUrl(view.id)} aria-current={current.id===view.id?'page':undefined}><view.icon size={16}/><span>{view.label}</span>{view.secondary&&<ArrowUpRight size={13}/>}</Link>;
+ const navLink=view=><Link key={view.id} to={workspacePreviewHref(personnelViewUrl(view.id),preview?previewRole:'',previewModule)} aria-current={current.id===view.id?'page':undefined}><view.icon size={16}/><span>{view.label}</span>{view.secondary&&<ArrowUpRight size={13}/>}</Link>;
  return <main className="personnel-center">
-  <header className="personnel-heading"><div className="personnel-mark"><Users size={24}/></div><div><h1>Personnel &amp; organization</h1><p>Employee records, structure and reporting assignments.</p></div><Link className="personnel-back" to="/Home">Workspace <ArrowUpRight size={14}/></Link></header>
+  <header className="personnel-heading"><div className="personnel-mark"><Users size={24}/></div><div><h1>Personnel &amp; organization</h1><p>Employee records, structure and reporting assignments.</p></div><Link className="personnel-back" to={workspacePreviewHomeHref(preview?previewRole:'',previewModule)}>Workspace <ArrowUpRight size={14}/></Link></header>
   <nav className="personnel-primary" aria-label="Personnel center">{available.filter(view=>!view.secondary).map(navLink)}</nav>
   {available.some(view=>view.secondary)&&<div className="personnel-utilities" aria-label="Related operations">{available.filter(view=>view.secondary).map(navLink)}</div>}
   <div className="personnel-center-panel"><Suspense fallback={<div className="personnel-loading">Loading {current.label.toLowerCase()}…</div>}><Component key={current.id} embedded={current.id==='account-controls'}/></Suspense></div>

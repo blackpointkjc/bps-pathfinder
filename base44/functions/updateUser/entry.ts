@@ -123,6 +123,16 @@ Deno.serve(async (req) => {
         // field ranks may receive a direct substation posting.
         const seniorRanks = ['colonel','lt colonel','lieutenant colonel','major','captain','lieutenant'];
         const targetRank = String(updatePayload.rank || target.rank || '').trim().toLowerCase();
+        const regionChanged = updatePayload.division !== undefined && String(updatePayload.division||'').trim().toLowerCase() !== String(target.division||'').trim().toLowerCase();
+        // A regional move is an atomic posting change. A legacy employee editor
+        // that submits only a region must never retain the previous region's
+        // Platoon or substation. The explicit assignment editor supplies each.
+        if (regionChanged) {
+          if (updatePayload.subdivision === undefined) updatePayload.subdivision = '';
+          if (updatePayload.substation === undefined) updatePayload.substation = '';
+          if (updatePayload.platoon === undefined) updatePayload.platoon = '';
+        }
+        if (updatePayload.subdivision !== undefined && String(updatePayload.subdivision||'') !== String(target.subdivision||'') && updatePayload.substation === undefined) updatePayload.substation = '';
         if (seniorRanks.includes(targetRank)) updatePayload.substation = '';
         if (updatePayload.division === '' || updatePayload.subdivision === '') updatePayload.substation = '';
         if (updatePayload.division === '') updatePayload.subdivision = '';
@@ -215,7 +225,7 @@ Deno.serve(async (req) => {
         // candidates share that rank, prefer local coverage, then balance
         // existing reports and use badge number for a stable tie-breaker.
         const reportingChanges=['rank','platoon','division','subdivision','substation','supervisor_id','supervisor_email','supervisor_name','next_level_supervisor_id'];
-        if (isSystemManager && reportingChanges.some(field=>updates[field]!==undefined)) {
+        if ((isSystemManager||roles.has('hr')) && reportingChanges.some(field=>updates[field]!==undefined)) {
           const merged={...target,...updatePayload};
           if (!companyRanks.includes(String(merged.rank||'').trim().toLowerCase())) {
             Object.assign(updatePayload,reportingFields(autoReportingSelection(merged,targetUsers)));
@@ -286,7 +296,7 @@ Deno.serve(async (req) => {
         // hierarchy, so skip expensive officer/dispatch sync reads entirely.
         const identityChanged = ['rank','unit_number','badge_number','email','first_name','last_name','profile_photo_url','additional_roles'].some(field=>updatePayload[field]!==undefined);
         const warnings = identityChanged ? await synchronizeOfficerIdentity(base44.asServiceRole.entities, { ...target, ...updatePayload, id:userId }, target) : [];
-        if (isSystemManager && [...reportingChanges,'employment_status','termination_date','additional_roles'].some(field=>updates[field]!==undefined)){
+        if ((isSystemManager||roles.has('hr')) && [...reportingChanges,'employment_status','termination_date','additional_roles'].some(field=>updates[field]!==undefined)){
           try{await syncPersonnelReporting(base44.asServiceRole.entities,target,verifiedUser);}
           catch(error){warnings.push('Reporting synchronization needs review: '+String(error?.message||error));}
         }

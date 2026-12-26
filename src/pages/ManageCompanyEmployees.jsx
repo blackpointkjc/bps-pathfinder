@@ -1,3 +1,4 @@
+import OrgAssignmentFields from '@/components/admin/OrgAssignmentFields';
 import { compactProfilePhoto } from '@/lib/compactProfilePhoto';
 import AdditionalRolesEditor from '@/components/admin/AdditionalRolesEditor';
 import EmployeeDirectory from '@/components/admin/EmployeeDirectory';
@@ -283,6 +284,7 @@ export default function ManageCompanyEmployees({ portalContext = 'shared' }) {
       termination_date: userData.termination_date || "",
       division: userData.division || "",
       subdivision: userData.subdivision || "",
+      substation: userData.substation || "",
       dcjs_number: userData.dcjs_number || "",
       dcjs_expiration: userData.dcjs_expiration || "",
       firearm_expiration: userData.firearm_expiration || "",
@@ -426,7 +428,7 @@ export default function ManageCompanyEmployees({ portalContext = 'shared' }) {
         // Always include role arrays and home-address fields, even when empty,
         // so admins can both set and clear the officer's navigation address.
         if (key === 'additional_roles') return true;
-        if (['address', 'city', 'state', 'zip','termination_date'].includes(key)) return true;
+        if (['address', 'city', 'state', 'zip','termination_date','division','subdivision','substation'].includes(key)) return true;
         if (value === null || value === undefined || value === '') return false;
         if (Array.isArray(value) && value.length === 0) return false;
         return true;
@@ -591,7 +593,7 @@ export default function ManageCompanyEmployees({ portalContext = 'shared' }) {
   };
 
   return (
-    <div className="bps-command-page min-h-screen bg-[#080d16] p-4 text-white md:p-8">
+    <div className="min-w-0 bg-[#101826] p-3 text-white md:p-4">
       <Dialog open={!!fullPhoto} onOpenChange={open => !open && setFullPhoto(null)}><DialogContent className="max-w-3xl"><DialogHeader><DialogTitle>{fullPhoto?.name || 'Officer photo'}</DialogTitle></DialogHeader>{fullPhoto?.url && <img src={fullPhoto.url} onError={event => { const fallback = fullPhoto?.fallback; if (fallback && event.currentTarget.src !== fallback) event.currentTarget.src = fallback; }} alt={fullPhoto.name || 'Full officer photo'} className="max-h-[75vh] w-full object-contain" />}</DialogContent></Dialog>
       <ProfilePhotoCropper
         open={!!photoToCrop}
@@ -600,9 +602,9 @@ export default function ManageCompanyEmployees({ portalContext = 'shared' }) {
         onClose={() => setPhotoToCrop(null)}
         onSave={saveCroppedEmployeePhoto}
       />
-      <header className="mb-4 rounded-2xl border border-slate-700 bg-gradient-to-r from-slate-900 to-[#0b1a2a] p-5">
-       <div className="flex flex-wrap items-center justify-between gap-3"><div><span className="text-xs font-bold uppercase tracking-wider text-cyan-300">Company personnel</span><h1 className="mt-1 text-2xl font-bold">Manage Company Employees</h1><p className="mt-2 text-sm text-slate-400">Employee records, certifications and employment history. Client accounts stay in Client Accounts.</p></div><div className="flex gap-4 text-center text-sm">{[['Active',activeEmployees.length],['Onboarding',pendingOnboarding.length],['Former',terminatedEmployees.length]].map(([label,count])=><div key={label}><strong className="block text-2xl text-white">{count}</strong><span className="text-xs text-slate-400">{label}</span></div>)}</div></div>
-       <div className="mt-5 grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_220px]"><label className="text-xs text-slate-400">Find an employee<Input placeholder="Name, rank, unit, division or email" value={searchQuery} onChange={event=>setSearchQuery(event.target.value)} className="mt-1 border-slate-600 bg-slate-950 text-white"/></label><label className="text-xs text-slate-400">Platoon<select value={platoonFilter} onChange={event=>setPlatoonFilter(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-white"><option value="all">All platoons</option>{[...new Set(activeEmployees.map(person=>person.platoon||'unassigned'))].sort().map(name=><option key={name} value={name}>{name==='unassigned'?'Unassigned':name==='Command'?'Company Command':name.startsWith('Platoon ')?name:`Platoon ${name}`}</option>)}</select></label><label className="text-xs text-slate-400">View<select value={employeeView} onChange={event=>setEmployeeView(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-white"><option value="directory">Employee directory</option><option value="structure">Permanent reporting structure</option></select></label></div>
+      <header className="mb-3 rounded-lg border border-slate-700 bg-slate-900 p-3">
+       <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-lg font-bold">Employee directory</h1><p className="mt-2 text-sm text-slate-400">Employee records, certifications and employment history. Client accounts stay in Client Accounts.</p></div><div className="flex gap-4 text-center text-sm">{[['Active',activeEmployees.length],['Onboarding',pendingOnboarding.length],['Former',terminatedEmployees.length]].map(([label,count])=><div key={label}><strong className="block text-2xl text-white">{count}</strong><span className="text-xs text-slate-400">{label}</span></div>)}</div></div>
+       <div className="mt-3 grid gap-2 md:grid-cols-[minmax(0,1fr)_180px_200px]"><label className="text-xs text-slate-400">Find an employee<Input placeholder="Name, rank, unit, division or email" value={searchQuery} onChange={event=>setSearchQuery(event.target.value)} className="mt-1 border-slate-600 bg-slate-950 text-white"/></label><label className="text-xs text-slate-400">Platoon<select value={platoonFilter} onChange={event=>setPlatoonFilter(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-white"><option value="all">All platoons</option>{[...new Set(activeEmployees.map(person=>person.platoon||'unassigned'))].sort().map(name=><option key={name} value={name}>{name==='unassigned'?'Unassigned':name==='Command'?'Company Command':name.startsWith('Platoon ')?name:`Platoon ${name}`}</option>)}</select></label><label className="text-xs text-slate-400">View<select value={employeeView} onChange={event=>setEmployeeView(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-white"><option value="directory">Employee directory</option><option value="structure">Permanent reporting structure</option></select></label></div>
       </header>
 
       {isLoading ? (
@@ -723,17 +725,7 @@ export default function ManageCompanyEmployees({ portalContext = 'shared' }) {
                     </Select>
                   </div>
                   <div><Label className="text-xs text-slate-500">Unit Number</Label><Input value={editFormData.unit_number || ""} readOnly /><p className="mt-1 text-xs text-slate-500">Automatically assigned from the selected rank series when saved.</p></div>
-                  <div>
-                    <Label className="text-xs text-slate-500">Division</Label>
-                    <select
-                      value={editFormData.division || ''}
-                      onChange={(e) => setEditFormData(prev => ({...prev, division: e.target.value, subdivision: ''}))}
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm outline-none focus:ring-1 focus:ring-ring"
-                    >
-                      <option value="">None</option>
-                      {divisions?.filter(d => !d.is_subdivision && d.active !== false).map(d => <option key={d.id} value={d.division_name}>{d.division_name}</option>)}
-                    </select>
-                  </div>
+                  <div className="md:col-span-2"><OrgAssignmentFields divisions={divisions||[]} value={editFormData} onChange={setEditFormData} includeSubstation={true}/><p className="mt-1 text-xs text-slate-500">Platoon assignments are managed in Personnel &amp; organization → Assignments.</p></div>
                   <div><Label className="text-xs text-slate-500">Hire Date</Label><Input type="date" value={editFormData.hire_date || ""} onChange={(e) => setEditFormData({...editFormData, hire_date: e.target.value})} /></div>
                   <div>
                     <Label className="text-xs text-slate-500">Hourly Rate ($)</Label>
