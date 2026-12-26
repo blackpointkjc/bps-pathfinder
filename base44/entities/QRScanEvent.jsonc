@@ -122,6 +122,32 @@
     "team_window_end": {
       "type": "string",
       "format": "date-time"
+    },
+    "gps_accuracy_m": {
+      "type": "number",
+      "description": "Accuracy radius in metres of the device position captured at scan time"
+    },
+    "gps_captured_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp of the scan GPS observation; never synchronization time"
+    },
+    "gps_source": {
+      "type": "string",
+      "description": "Device location source captured when scanning"
+    },
+    "gps_capture_status": {
+      "type": "string",
+      "enum": [
+        "captured",
+        "low_accuracy",
+        "unavailable"
+      ],
+      "description": "Whether a usable scan-time position was obtained"
+    },
+    "client_scan_id": {
+      "type": "string",
+      "description": "Immutable device-created identifier for safe offline synchronization"
     }
   },
   "required": [
