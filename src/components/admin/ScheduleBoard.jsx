@@ -32,6 +32,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import LocationHourCard from "@/components/scheduling/LocationHourCard";
+import LinkedShiftSelect from '@/components/scheduling/LinkedShiftSelect';
+import { isOvernightShift, shiftSaveFields, linkedShiftPeers, canLinkShifts, shiftTimeLabel, chronologicalShifts } from '@/lib/scheduleLinks';
 import { listDirectoryDivisions, listDirectoryLocations, listDirectoryUsers } from '@/lib/appDirectory';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
@@ -147,6 +149,8 @@ export default function ScheduleBoard({ embedded=false, onWeekChange, onScheduli
     staleTime: 30000,
     refetchOnWindowFocus: false,
   });
+
+  const linkedPeers = useMemo(() => linkedShiftPeers(schedules), [schedules]);
 
   const { data: payrollPeriods } = useQuery({
     queryKey: ['payrollPeriods'],
@@ -305,7 +309,18 @@ export default function ScheduleBoard({ embedded=false, onWeekChange, onScheduli
     onError: error => { const message=error?.response?.data?.error || error?.message || 'Unable to assign shifts';setScheduleSaveError(message);toast.error(message); },
     mutationFn: async (shiftsArray) => {
       await checkApprovedLeave(shiftsArray);
-      const created = await base44.entities.Schedule.bulkCreate(shiftsArray);
+      const cleanRows = shiftsArray.map(({ _copy_source_id, _copy_link_source_id, ...row }) => row);
+      const created = await base44.entities.Schedule.bulkCreate(cleanRows);
+      if (Array.isArray(created) && created.length === shiftsArray.length && shiftsArray.some(row => row._copy_source_id)) {
+        const copies = new Map(shiftsArray.map((row, index) => [row._copy_source_id, created[index]]));
+        for (let index = 0; index < shiftsArray.length; index++) {
+          const source = shiftsArray[index], copied = created[index], target = copies.get(source._copy_link_source_id);
+          if (copied?.id && target?.id && canLinkShifts(copied, target)) {
+            try { created[index] = await base44.entities.Schedule.update(copied.id, { linked_shift_id: target.id }); }
+            catch (error) { toast.warning('Copied shifts were saved, but a split link needs to be added again.'); }
+          }
+        }
+      }
       await syncOfficerVehicles(queryClient,true).catch(()=>toast.warning('Shift saved; automatic vehicle scheduling needs retry.'));
       const createdRows = Array.isArray(created) ? created : [];
       await Promise.all(createdRows.filter(row => row?.officer_email && row.officer_email !== 'OPEN').map(row =>
@@ -470,23 +485,14 @@ export default function ScheduleBoard({ embedded=false, onWeekChange, onScheduli
       return s.shift_date === dateStr &&
              s.officer_email === officerEmail &&
              scheduleLocationName === locationSiteName.trim();
-    }).sort((a, b) => {
-      // Regular shifts come first, split shifts come last
-      if (!a.is_split_shift && b.is_split_shift) return -1;
-      if (a.is_split_shift && !b.is_split_shift) return 1;
-      
-      // If both are split shifts or both are regular, sort by time
-      const timeA = a.start_time.replace(':', '');
-      const timeB = b.start_time.replace(':', '');
-      return timeA.localeCompare(timeB);
-    });
+    }).sort(chronologicalShifts);
   }, [schedules]);
 
   const getOfficerScheduleForDateRange = useCallback((officerEmail, startDate, endDate) => {
     const rangeSchedules = schedules?.filter(s => {
       const shiftDate = s.shift_date; // This is the START date of the shift
       const shiftStartDate = parseISO(shiftDate);
-      const shiftEndDate = s.is_split_shift ? addDays(shiftStartDate, 1) : shiftStartDate;
+      const shiftEndDate = isOvernightShift(s) ? addDays(shiftStartDate, 1) : shiftStartDate;
 
       // Check if the shift's start OR end falls within the print range
       return s.officer_email === officerEmail &&
@@ -511,12 +517,12 @@ export default function ScheduleBoard({ embedded=false, onWeekChange, onScheduli
       
       const weekSchedules = rangeSchedules.filter(s => {
         const sShiftDate = parseISO(s.shift_date);
-        const sEndShiftDate = s.is_split_shift ? addDays(sShiftDate, 1) : sShiftDate;
+        const sEndShiftDate = isOvernightShift(s) ? addDays(sShiftDate, 1) : sShiftDate;
         
         // A shift counts for this week if its start date is in the week, OR
         // if it's a split shift that ends in this week but started before the week.
         return (sShiftDate >= parseISO(weekStartStr) && sShiftDate <= parseISO(weekEndStr)) ||
-               (s.is_split_shift && sShiftDate < parseISO(weekStartStr) && sEndShiftDate >= parseISO(weekStartStr));
+               (isOvernightShift(s) && sShiftDate < parseISO(weekStartStr) && sEndShiftDate >= parseISO(weekStartStr));
       });
       
       const weekHours = weekSchedules.reduce((sum, s) => {
@@ -1121,12 +1127,12 @@ Make sure all dates are in YYYY-MM-DD format.` ,
     const previousWeekSchedules = schedules.filter(s => {
       const shiftDate = s.shift_date; // This is the START date of the shift
       const shiftStartDate = parseISO(shiftDate);
-      const shiftEndDate = s.is_split_shift ? addDays(shiftStartDate, 1) : shiftStartDate;
+      const shiftEndDate = isOvernightShift(s) ? addDays(shiftStartDate, 1) : shiftStartDate;
 
       // Include shifts if their start date is within the previous week, OR if they are split shifts
       // that *end* within the previous week but started *before* the previous week.
       return (shiftStartDate >= parseISO(prevWeekStartStr) && shiftStartDate <= parseISO(prevWeekEndStr)) ||
-             (s.is_split_shift && shiftStartDate < parseISO(prevWeekStartStr) && shiftEndDate >= parseISO(prevWeekStartStr));
+             (isOvernightShift(s) && shiftStartDate < parseISO(prevWeekStartStr) && shiftEndDate >= parseISO(prevWeekStartStr));
     });
 
     if (previousWeekSchedules.length === 0) {
@@ -1146,8 +1152,10 @@ Make sure all dates are in YYYY-MM-DD format.` ,
         location: schedule.location,
         shift_type: schedule.shift_type || 'normal',
         is_open: schedule.is_open || false,
-        is_split_shift: schedule.is_split_shift || false,
-        linked_shift_id: schedule.linked_shift_id || null, // Include linked_shift_id when copying
+        is_split_shift: isOvernightShift(schedule),
+        linked_shift_id: '',
+        _copy_source_id: schedule.id,
+        _copy_link_source_id: canLinkShifts(schedule, schedules.find(row => row.id === schedule.linked_shift_id)) ? schedule.linked_shift_id : '',
       };
     });
 
@@ -1179,10 +1187,10 @@ Make sure all dates are in YYYY-MM-DD format.` ,
     const previousWeekSchedules = schedules.filter(s => {
       const shiftDate = s.shift_date;
       const shiftStartDate = parseISO(shiftDate);
-      const shiftEndDate = s.is_split_shift ? addDays(shiftStartDate, 1) : shiftStartDate;
+      const shiftEndDate = isOvernightShift(s) ? addDays(shiftStartDate, 1) : shiftStartDate;
 
       const isInPrevWeek = (shiftStartDate >= parseISO(prevWeekStartStr) && shiftStartDate <= parseISO(prevWeekEndStr)) ||
-             (s.is_split_shift && shiftStartDate < parseISO(prevWeekStartStr) && shiftEndDate >= parseISO(prevWeekStartStr));
+             (isOvernightShift(s) && shiftStartDate < parseISO(prevWeekStartStr) && shiftEndDate >= parseISO(prevWeekStartStr));
 
       return isInPrevWeek && selectedOfficersArray.includes(s.officer_email);
     });
@@ -1204,8 +1212,10 @@ Make sure all dates are in YYYY-MM-DD format.` ,
         location: schedule.location,
         shift_type: schedule.shift_type || 'normal',
         is_open: schedule.is_open || false,
-        is_split_shift: schedule.is_split_shift || false,
-        linked_shift_id: schedule.linked_shift_id || null,
+        is_split_shift: isOvernightShift(schedule),
+        linked_shift_id: '',
+        _copy_source_id: schedule.id,
+        _copy_link_source_id: canLinkShifts(schedule, schedules.find(row => row.id === schedule.linked_shift_id)) ? schedule.linked_shift_id : '',
       };
     });
 
@@ -1245,9 +1255,9 @@ Make sure all dates are in YYYY-MM-DD format.` ,
     ) || [];
     
     const sortedSchedules = officerSchedules.sort((a, b) => {
-      // Calculate display date - split shifts show on their END date (shift_date + 1)
-      const displayDateA = a.is_split_shift ? format(addDays(parseISO(a.shift_date), 1), 'yyyy-MM-dd') : a.shift_date;
-      const displayDateB = b.is_split_shift ? format(addDays(parseISO(b.shift_date), 1), 'yyyy-MM-dd') : b.shift_date;
+      // Display the saved start date.
+      const displayDateA = a.shift_date;
+      const displayDateB = b.shift_date;
       
       const dateCompare = displayDateA.localeCompare(displayDateB);
       if (dateCompare !== 0) return dateCompare;
@@ -1298,9 +1308,9 @@ Make sure all dates are in YYYY-MM-DD format.` ,
     });
 
     const scheduleHTML = sortedSchedules.map(schedule => {
-      const isSplitShift = schedule.is_split_shift === true;
-      // For display, split shifts show on their END date
-      const displayDate = isSplitShift ? addDays(parseISO(schedule.shift_date), 1) : parseISO(schedule.shift_date);
+      const isSplitShift = isOvernightShift(schedule);
+      // Display the saved start date.
+      const displayDate = parseISO(schedule.shift_date);
       const hours = calculateShiftHours(schedule.start_time, schedule.end_time);
       
       return `
@@ -1920,9 +1930,9 @@ Make sure all dates are in YYYY-MM-DD format.` ,
           const officerShifts = payrollWeekSchedules
             .filter(s => s.officer_email === email)
             .sort((a, b) => {
-              // Display date: split shifts show on END date (shift_date + 1)
-              const displayDateA = a.is_split_shift ? format(addDays(parseISO(a.shift_date), 1), 'yyyy-MM-dd') : a.shift_date;
-              const displayDateB = b.is_split_shift ? format(addDays(parseISO(b.shift_date), 1), 'yyyy-MM-dd') : b.shift_date;
+              // Display the saved start date.
+              const displayDateA = a.shift_date;
+              const displayDateB = b.shift_date;
               
               const dateCompare = displayDateA.localeCompare(displayDateB);
               if (dateCompare !== 0) return dateCompare;
@@ -1937,8 +1947,8 @@ Make sure all dates are in YYYY-MM-DD format.` ,
           
           const shiftsHTML = officerShifts.map(s => {
             const shiftHours = calculateShiftHours(s.start_time, s.end_time);
-            // Display date: split shifts show on their END date
-            const displayDate = s.is_split_shift ? addDays(parseISO(s.shift_date), 1) : parseISO(s.shift_date);
+            // Display the saved start date.
+            const displayDate = parseISO(s.shift_date);
             return '<div style="margin:8px 0; padding:8px; background:#fafafa; border:1px solid #ddd; border-radius:6px; ' + (s.is_split_shift ? 'background:#f3e8ff; border-color:#a855f7; border-width:2px;' : '') + '">' +
               '<div style="font-weight:bold; color:#1e40af; font-size:10pt; margin-bottom:4px;">' + format(displayDate, 'MMM d, yyyy (EEEE)') + '</div>' +
               '<div style="font-size:9pt;">' + s.start_time + ' - ' + s.end_time + ' at ' + s.location.split(':')[0] + ' (' + shiftHours.toFixed(2) + 'h)' + (s.is_split_shift ? ' <span style="color:#7c3aed; font-weight:bold; margin-left:8px;">(Overnight Shift)</span>' : '') + '</div>' +
@@ -2015,38 +2025,28 @@ Make sure all dates are in YYYY-MM-DD format.` ,
       return;
     }
 
-    // Determine the actual `shift_date` to store in the database (always the START date)
-    let actualShiftDate = editingShift.shift_date; // This is the date from the form
-
-    // If it's a split shift, we interpret editingShift.shift_date as the "end day" in the form for user convenience
-    if (editingShift.is_split_shift) {
-        if (editingShift.linked_shift_id) {
-            // If linked, use the start date of the linked shift (which must be on the previous day)
-            const linkedShift = schedules?.find(s => s.id === editingShift.linked_shift_id);
-            if (linkedShift) {
-                actualShiftDate = linkedShift.shift_date; // Use the start date of the linked shift
-            } else {
-                // Fallback in case linkedShift not found, assume form date is end day and calculate start
-                actualShiftDate = format(subDays(parseISO(editingShift.shift_date), 1), 'yyyy-MM-dd');
-            }
-        } else {
-            // If not linked, but it's a split shift, the actual start date is the day before the form date
-            actualShiftDate = format(subDays(parseISO(editingShift.shift_date), 1), 'yyyy-MM-dd');
-        }
+    // Keep the actual start date chosen in the form; a link never shifts it.
+    const before = schedules.find(row => row.id === editingShift.id);
+    const existingTarget = schedules.find(row => row.id === before?.linked_shift_id);
+    const preserveExternalLink = !!before?.linked_shift_id && before.linked_shift_id === editingShift.linked_shift_id
+      && !canLinkShifts(before, existingTarget);
+    let saveFields;
+    try {
+      saveFields = shiftSaveFields(editingShift, schedules, { preserveExternalLink });
+    } catch (error) {
+      toast.error(error.message);
+      return;
     }
-    // If not a split shift, actualShiftDate remains editingShift.shift_date (which should be the start date)
 
     updateScheduleMutation.mutate({
       id: editingShift.id,
       data: {
         officer_email: editingShift.is_open ? "OPEN" : editingShift.officer_email,
-        shift_date: actualShiftDate, // Use actualShiftDate logic
+        ...saveFields,
         start_time: editingShift.start_time,
         end_time: editingShift.end_time,
         location: `${locationObj.site_name}: ${locationObj.address}`, // Reconstruct full string
         is_open: editingShift.is_open,
-        is_split_shift: editingShift.is_split_shift,
-        linked_shift_id: editingShift.linked_shift_id || null,
       }
     });
     
@@ -2104,32 +2104,17 @@ Make sure all dates are in YYYY-MM-DD format.` ,
       const targetLocationObj = locations?.find(loc => loc.site_name === destLocationSiteName);
       const fullLocationString = targetLocationObj ? `${targetLocationObj.site_name}: ${targetLocationObj.address}` : destLocationSiteName;
 
-      let newShiftDate = destDateStr; // Default to the display date
-
-      // If dragging a split shift to a new day/officer, it's safer to clear the linked ID
-      // as the target shift it was linked to might not exist or be appropriate anymore.
-      // This logic will be handled by the backend's validation on update.
-      let updatedLinkedShiftId = schedule.linked_shift_id;
-      if (schedule.is_split_shift && (destOfficer !== schedule.officer_email || destDateStr !== format(parseISO(schedule.shift_date), 'yyyy-MM-dd'))) {
-        updatedLinkedShiftId = null;
-      }
-      
-      // If the original shift is a split shift and starts on the day BEFORE the destination date,
-      // it means we're dropping it into a column that represents the *end* day of a split shift.
-      // In this case, the actual `shift_date` (start date) should be one day prior to `destDateStr`.
-      // This is complex and might lead to incorrect state if not carefully handled.
-      // For now, let's assume `destDateStr` always refers to the shift's *start* date for simplicity
-      // in drag-and-drop, and users will re-adjust if it's a split shift needing a specific start date.
-      // Given the change for `newShift.shift_date` always being the start date, `destDateStr` will be the start date.
-
+      const targetShift = { ...schedule, shift_date: destDateStr, officer_email: destOfficer, location: fullLocationString, is_open: destOfficer === 'OPEN' };
+      const linked = schedules.find(row => row.id === schedule.linked_shift_id);
+      const updatedLinkedShiftId = schedule.linked_shift_id && canLinkShifts(schedule, linked) && !canLinkShifts(targetShift, linked) ? '' : schedule.linked_shift_id;
       updateScheduleMutation.mutate({
         id: schedule.id,
         data: {
-          shift_date: newShiftDate, // This will be the START date of the shift
+          shift_date: destDateStr,
           officer_email: destOfficer,
           location: fullLocationString,
           is_open: destOfficer === "OPEN",
-          is_split_shift: schedule.is_split_shift, // Preserve this
+          is_split_shift: isOvernightShift(schedule),
           linked_shift_id: updatedLinkedShiftId // Apply the updated linked_shift_id logic
         }
       });
@@ -2161,7 +2146,7 @@ Make sure all dates are in YYYY-MM-DD format.` ,
               end_time: dayShift.end_time,
               location: `${locationObj.site_name}: ${locationObj.address}`,
               is_open: newShift.is_open,
-              is_split_shift: false,
+              is_split_shift: isOvernightShift(dayShift),
               linked_shift_id: '',
             });
           }
@@ -2213,38 +2198,22 @@ Make sure all dates are in YYYY-MM-DD format.` ,
       return;
     }
 
-    let actualShiftDate = newShift.shift_date;
-
-    if (newShift.is_split_shift) {
-        if (newShift.linked_shift_id) {
-            const linkedShift = schedules?.find(s => s.id === newShift.linked_shift_id);
-            if (linkedShift) {
-                actualShiftDate = linkedShift.shift_date;
-            } else {
-                actualShiftDate = format(subDays(parseISO(newShift.shift_date), 1), 'yyyy-MM-dd');
-            }
-        } else {
-            actualShiftDate = format(subDays(parseISO(newShift.shift_date), 1), 'yyyy-MM-dd');
-        }
-    }
-    
+    const saveFields = shiftSaveFields({ ...newShift, officer_email: officerEmailToStore, linked_shift_id: newShift.is_open ? '' : newShift.linked_shift_id }, schedules);
     const primaryShift = {
        officer_email: officerEmailToStore,
        partner_officer_email: newShift.partner_officer_email || '',
-       shift_date: actualShiftDate,
+       ...saveFields,
        start_time: newShift.start_time,
        end_time: newShift.end_time,
        location: `${locationObj.site_name}: ${locationObj.address}`,
        shift_type: newShift.shift_type || "normal",
        is_open: newShift.is_open,
-       is_split_shift: newShift.is_split_shift,
-       linked_shift_id: newShift.linked_shift_id || '',
      };
 
     if (!newShift.is_open && newShift.partner_officer_email && newShift.partner_officer_email !== officerEmailToStore) {
       await bulkCreateShiftsMutation.mutateAsync([
         primaryShift,
-        { ...primaryShift, officer_email: newShift.partner_officer_email, partner_officer_email: officerEmailToStore }
+        { ...primaryShift, officer_email: newShift.partner_officer_email, partner_officer_email: officerEmailToStore, linked_shift_id: '' }
       ]);
       toast.success('Both officer shifts saved to the schedule.');
       setShowAddDialog(false);
@@ -2983,7 +2952,7 @@ Return ONLY a JSON array of suggestion objects with this structure:
                       const daySchedules = printOfficerData.schedules
                         .filter(s => {
                           const shiftStartDate = parseISO(s.shift_date);
-                          const shiftEndDate = s.is_split_shift ? addDays(shiftStartDate, 1) : shiftStartDate;
+                          const shiftEndDate = isOvernightShift(s) ? addDays(shiftStartDate, 1) : shiftStartDate;
                           return format(shiftStartDate, 'yyyy-MM-dd') === dateStr || 
                                  (s.is_split_shift && format(shiftEndDate, 'yyyy-MM-dd') === dateStr);
                         })
@@ -3350,10 +3319,12 @@ Return ONLY a JSON array of suggestion objects with this structure:
                           {shift.partner_officer_email && <p className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-blue-300"><Users className="h-3.5 w-3.5"/>Partner: {getOfficerName(shift.partner_officer_email)}</p>}
                           <div className="mt-2 flex flex-wrap gap-2 text-xs">
                             <Badge className="border border-blue-700/50 bg-blue-950/40 text-blue-200">{shift.start_time}–{shift.end_time}</Badge>
-                            {shift.is_split_shift && <Badge className="border border-purple-700/50 bg-purple-950/40 text-purple-200">Overnight</Badge>}
+                            {isOvernightShift(shift) && <Badge className="border border-purple-700/50 bg-purple-950/40 text-purple-200">Overnight</Badge>}
+                            {linkedPeers.has(String(shift.id)) && <Badge className="border border-violet-700/50 bg-violet-950/40 text-violet-200">Linked split shift</Badge>}
                             {shift.is_open && <Badge className="border border-cyan-700/50 bg-cyan-950/40 text-cyan-200">Open</Badge>}
                             {shift.attendance_status && shift.attendance_status !== 'scheduled' && <Badge className="border border-red-700/50 bg-red-950/40 text-red-200">{shift.attendance_status.replaceAll('_', ' ').toUpperCase()}</Badge>}
                           </div>
+                          {linkedPeers.has(String(shift.id)) && <p className="mt-1 text-xs text-violet-300">Linked: {linkedPeers.get(String(shift.id)).map(row => row.shift_date + ' · ' + shiftTimeLabel(row) + ' · ' + row.location.split(':')[0]).join(' / ')}</p>}
                         </div>
                         <div className="flex shrink-0 gap-1">
                           <Button type="button" size="icon" variant="outline" className="h-9 w-9 border-slate-700 bg-slate-950 text-blue-300 hover:bg-slate-800" onClick={() => handleEditShift(shift)} aria-label="Edit shift"><Pencil className="h-4 w-4" /></Button>
@@ -3463,10 +3434,11 @@ Return ONLY a JSON array of suggestion objects with this structure:
                                                 {...provided.draggableProps}
                                                 className={`mb-1 cursor-move rounded border px-1.5 py-1.5 text-left text-[9px] font-semibold leading-tight transition-colors ${
                                                   snapshot.isDragging ? 'border-blue-400 bg-blue-900/70 shadow-lg' : 'border-blue-800/60 bg-blue-950/35 hover:border-blue-600 hover:bg-blue-950/55'
-                                                } ${schedule.is_split_shift ? 'border-purple-700/60 bg-purple-950/35 hover:bg-purple-950/55' : ''}`}
+                                                } ${(isOvernightShift(schedule) || linkedPeers.has(String(schedule.id))) ? 'border-purple-700/60 bg-purple-950/35 hover:bg-purple-950/55' : ''}`}
                                               >
                                                 <div className="min-w-0">
                                                   <span className="block whitespace-nowrap text-center text-[9px] font-bold tabular-nums text-white" title={`${schedule.start_time}-${schedule.end_time}`}>{schedule.start_time}-{schedule.end_time}</span>
+                                                  {linkedPeers.has(String(schedule.id)) && <span className="block text-center text-[8px] font-bold text-violet-300" title={linkedPeers.get(String(schedule.id)).map(row => row.shift_date + ' ' + shiftTimeLabel(row)).join(' / ')}>Linked split</span>}
                                                   <div className="mt-1 flex items-center justify-end gap-1 border-t border-blue-800/40 pt-1">
                                                     <button
                                                       onClick={(e) => {
@@ -3917,24 +3889,12 @@ Return ONLY a JSON array of suggestion objects with this structure:
               </Label>
             </div>
 
-            <div className="flex items-center gap-2 p-3 bg-purple-50 rounded-lg border border-purple-200">
-              <input
-                type="checkbox"
-                id="is_split_shift"
-                checked={newShift.is_split_shift}
-                onChange={(e) => setNewShift({ ...newShift, is_split_shift: e.target.checked, linked_shift_id: e.target.checked ? newShift.linked_shift_id : "" })}
-                className="w-4 h-4"
-              />
-              <Label htmlFor="is_split_shift" className="text-sm font-medium text-purple-900 cursor-pointer">
-                Split Shift (will appear purple - optionally link to another shift on the same day)
-              </Label>
-            </div>
 
             {!newShift.is_open && (
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="officer">Primary Officer *</Label>
-                  <Select value={newShift.officer_email} onValueChange={(value) => setNewShift({ ...newShift, officer_email: value, partner_officer_email: newShift.partner_officer_email === value ? '' : newShift.partner_officer_email })} disabled={usersLoading || !!usersError}>
+                  <Select value={newShift.officer_email} onValueChange={(value) => setNewShift({ ...newShift, officer_email: value, linked_shift_id: '', partner_officer_email: newShift.partner_officer_email === value ? '' : newShift.partner_officer_email })} disabled={usersLoading || !!usersError}>
                     <SelectTrigger id="officer"><SelectValue placeholder={usersLoading ? "Loading officers..." : usersError ? "Officer directory unavailable" : activeOfficers.length ? "Select primary officer..." : "No active officers found"} /></SelectTrigger>
                     <SelectContent>
                       {activeOfficers.map((officer) => (
@@ -3999,12 +3959,12 @@ Return ONLY a JSON array of suggestion objects with this structure:
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="shift_date">Date *</Label>
+                  <Label htmlFor="shift_date">Shift start date *</Label>
                   <Input
                     id="shift_date"
                     type="date"
                     value={newShift.shift_date}
-                    onChange={(e) => setNewShift({ ...newShift, shift_date: e.target.value })}
+                    onChange={(e) => setNewShift({ ...newShift, shift_date: e.target.value, linked_shift_id: '' })}
                   />
                 </div>
 
@@ -4151,55 +4111,10 @@ Return ONLY a JSON array of suggestion objects with this structure:
               </div>
             )}
 
-            {newShift.is_split_shift && newShift.officer_email && newShift.shift_date && !applyToWholeWeek && (
-              <div className="space-y-2">
-                <Label htmlFor="linked_shift">Link to Shift from {format(subDays(parseISO(newShift.shift_date), 1), 'MMM d, yyyy')} (Optional)</Label>
-                <Select
-                  value={newShift.linked_shift_id}
-                  onValueChange={(value) => setNewShift({ ...newShift, linked_shift_id: value })}
-                >
-                  <SelectTrigger id="linked_shift">
-                    <SelectValue placeholder="Optional - link to a previous shift..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {schedules
-                      ?.filter(s => {
-                        const dayBefore = format(subDays(parseISO(newShift.shift_date), 1), 'yyyy-MM-dd');
-                        return s.shift_date === dayBefore && 
-                          s.officer_email === newShift.officer_email &&
-                          !s.is_split_shift;
-                      })
-                      .sort((a, b) => a.start_time.localeCompare(b.start_time))
-                      .map((shift) => (
-                        <SelectItem key={shift.id} value={shift.id}>
-                          {shift.start_time} - {shift.end_time} at {shift.location.split(':')[0]}
-                        </SelectItem>
-                      ))}
-                    {schedules?.filter(s => {
-                      const dayBefore = format(subDays(parseISO(newShift.shift_date), 1), 'yyyy-MM-dd');
-                      return s.shift_date === dayBefore && 
-                        s.officer_email === newShift.officer_email &&
-                        !s.is_split_shift;
-                    }).length === 0 && (
-                      <SelectItem value="none" disabled>
-                        No shifts found for this officer on the previous day
-                      </SelectItem>
-                    )}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-purple-600">
-                  If linked, this shift will be placed on the same day as the linked shift
-                </p>
-              </div>
+            {!newShift.is_open && newShift.officer_email && newShift.shift_date && newShift.start_time && newShift.end_time && !applyToWholeWeek && (
+              <LinkedShiftSelect id="linked_shift" shift={newShift} schedules={schedules} onChange={value => setNewShift({ ...newShift, linked_shift_id: value })} />
             )}
-
-            {newShift.is_split_shift && newShift.start_time && newShift.end_time && newShift.shift_date && (
-              <div className="p-3 bg-purple-50 rounded-lg border border-purple-200">
-                <p className="text-xs text-purple-900">
-                  <strong>Split Shift Preview:</strong> This shift ({newShift.start_time} - {newShift.end_time}) will appear in purple. {newShift.linked_shift_id ? `It will be placed on ${format(subDays(parseISO(newShift.shift_date), 1), 'MMM d')} with the linked shift.` : `It will appear on ${format(parseISO(newShift.shift_date), 'MMM d, yyyy')}.`}
-                </p>
-              </div>
-            )}
+            {newShift.is_open && isOvernightShift(newShift) && <p className="text-xs font-semibold text-violet-300">Overnight: ends the following day automatically.</p>}
 
             <div className="flex gap-3 justify-end pt-4 border-t border-slate-200 bg-white sticky bottom-0 -mb-4 pb-4">
               <Button variant="outline" disabled={createShiftMutation.isPending || bulkCreateShiftsMutation.isPending} onClick={() => setShowAddDialog(false)}>
@@ -4334,25 +4249,13 @@ Return ONLY a JSON array of suggestion objects with this structure:
               </Label>
             </div>
 
-            <div className="flex items-center gap-2 p-3 bg-purple-50 rounded-lg border border-purple-200">
-              <input
-                type="checkbox"
-                id="edit_is_split_shift"
-                checked={editingShift?.is_split_shift || false}
-                onChange={(e) => setEditingShift({ ...editingShift, is_split_shift: e.target.checked, linked_shift_id: e.target.checked ? (editingShift?.linked_shift_id || "") : "" })}
-                className="w-4 h-4"
-              />
-              <Label htmlFor="edit_is_split_shift" className="text-sm font-medium text-purple-900 cursor-pointer">
-                Split Shift (e.g., overnight shifts)
-              </Label>
-            </div>
 
             {!(editingShift?.is_open || editingShift?.officer_email === "OPEN") && (
               <div className="space-y-2">
                 <Label htmlFor="edit_officer">Officer *</Label>
                 <Select
                   value={editingShift?.officer_email || ""}
-                  onValueChange={(value) => setEditingShift({ ...editingShift, officer_email: value })}
+                  onValueChange={(value) => setEditingShift({ ...editingShift, officer_email: value, linked_shift_id: '' })}
                   disabled={editingShift?.is_open || editingShift?.officer_email === "OPEN"}
                 >
                   <SelectTrigger id="edit_officer">
@@ -4398,7 +4301,7 @@ Return ONLY a JSON array of suggestion objects with this structure:
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="edit_shift_date">Date *</Label>
+              <Label htmlFor="edit_shift_date">Shift start date *</Label>
               <Input
                 id="edit_shift_date"
                 type="date"
@@ -4428,46 +4331,10 @@ Return ONLY a JSON array of suggestion objects with this structure:
               </div>
             </div>
 
-            {editingShift?.is_split_shift && editingShift?.officer_email && editingShift?.shift_date && (
-              <div className="space-y-2">
-                <Label htmlFor="edit_linked_shift">Link to Shift from {format(subDays(parseISO(editingShift.shift_date), 1), 'MMM d, yyyy')} (Optional)</Label>
-                <Select
-                  value={editingShift.linked_shift_id || ""}
-                  onValueChange={(value) => setEditingShift({ ...editingShift, linked_shift_id: value === '__none__' ? null : value })}
-                >
-                  <SelectTrigger id="edit_linked_shift">
-                    <SelectValue placeholder="Optional - link to a previous shift..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">No Link</SelectItem>
-                    {schedules
-                      ?.filter(s => {
-                        const dayBefore = format(subDays(parseISO(editingShift.shift_date), 1), 'yyyy-MM-dd');
-                        return s.shift_date === dayBefore && 
-                          s.officer_email === editingShift.officer_email &&
-                          !s.is_split_shift;
-                      })
-                      .sort((a, b) => a.start_time.localeCompare(b.start_time))
-                      .map((shift) => (
-                        <SelectItem key={shift.id} value={shift.id}>
-                          {shift.start_time} - {shift.end_time} at {shift.location.split(':')[0]}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-purple-600">
-                  If linked, this shift will be placed on the same day as the linked shift
-                </p>
-              </div>
+            {editingShift && !editingShift.is_open && editingShift.officer_email && editingShift.shift_date && editingShift.start_time && editingShift.end_time && (
+              <LinkedShiftSelect id="edit_linked_shift" shift={editingShift} schedules={schedules} onChange={value => setEditingShift({ ...editingShift, linked_shift_id: value })} />
             )}
-
-            {(editingShift?.is_split_shift && editingShift?.start_time && editingShift?.end_time && editingShift?.shift_date) && (
-              <div className="p-3 bg-purple-50 rounded-lg border border-purple-200">
-                <p className="text-xs text-purple-900">
-                  <strong>Split Shift Preview:</strong> This shift ({editingShift.start_time} - {editingShift.end_time}) will appear in purple. {editingShift.linked_shift_id ? `It will be placed on ${format(subDays(parseISO(editingShift.shift_date), 1), 'MMM d')} with the linked shift.` : `It will appear on ${format(parseISO(editingShift.shift_date), 'MMM d, yyyy')}.`}
-                </p>
-              </div>
-            )}
+            {editingShift?.is_open && isOvernightShift(editingShift) && <p className="text-xs font-semibold text-violet-300">Overnight: ends the following day automatically.</p>}
 
             <div className="flex gap-3 justify-end pt-4">
               <Button variant="outline" onClick={() => { setShowEditDialog(false); setEditingShift(null); }}>
