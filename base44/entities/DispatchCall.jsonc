@@ -80,7 +80,11 @@
       ],
       "description": "Method used to geocode the location"
     },
-    "geo_last_attempt_at": {"type":"string","format":"date-time","description":"Last attempted missing-coordinate repair, used to rotate retries"},
+    "geo_last_attempt_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last attempted missing-coordinate repair, used to rotate retries"
+    },
     "geo_approximate": {
       "type": "boolean",
       "default": false,
@@ -90,7 +94,10 @@
       "type": "string",
       "description": "Detailed description"
     },
-    "disposition": {"type":"string","description":"Recorded final call clearance disposition"},
+    "disposition": {
+      "type": "string",
+      "description": "Recorded final call clearance disposition"
+    },
     "ai_summary": {
       "type": "string",
       "description": "AI-generated summary of call"
@@ -226,29 +233,67 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
         }
       ]
     },
     "read": {
-      "$or": [
+      "$and": [
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            }
+          ]
         },
         {
-          "user_condition": {
-            "portal_approved": true
-          }
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.portal_approved": true
+              }
+            }
+          ]
         }
       ]
     },
@@ -263,15 +308,34 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
         }
       ]
     },
@@ -286,15 +350,34 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
         }
       ]
     }

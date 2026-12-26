@@ -1,3 +1,4 @@
+import { hasAccountAdministration } from '../../shared/businessRolePolicy.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
@@ -11,23 +12,22 @@ async function __portalLoginIsCurrent(request,sdk,user){
   return !!session&&session.user_id===user.id&&!session.revoked&&Date.parse(session.started_at)>=Date.parse(__portalReauthAfter)&&Date.now()-Date.parse(session.last_activity_at)<13*60*60*1000;
  }catch{return false;}
 }
-const __limitFullAccess = (user:any) => user && String(user.id)!=='6ae7d733d4b1a647cd3e6f38' ? {...user,additional_roles:(user.additional_roles||[]).filter((role:any)=>String(role).toLowerCase()!=='full_access')} : user;
 Deno.serve(async req => {
  try {
   const api = createClientFromRequest(req);
     // Pending account identities cannot call operational service-role endpoints.
-    const __portalCaller = await api.auth.me().then(__portalAppIdentity).then(__limitFullAccess).catch(()=>null);
+    const __portalCaller = await api.auth.me().then(__portalAppIdentity).catch(()=>null);
     if(__portalCaller&&!__portalCaller.is_service&&!await __portalLoginIsCurrent(req,api,__portalCaller))return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
     let __portalService=false;
     if(!__portalCaller && req.headers.get('Authorization')){try{await api.entities.SystemScanRun.list('-created_date',1);__portalService=true;}catch{}}
     if ((!__portalCaller && !__portalService) || (__portalCaller && ((__portalCaller.additional_roles||[]).includes('visitor') || __portalCaller.disabled || __portalCaller.termination_date || String(__portalCaller.employment_status||'').toLowerCase()==='terminated' || (!__portalCaller.is_service && __portalCaller.role!=='admin' && !(__portalCaller.additional_roles||[]).length && !['investigator','reviewer'].includes(__portalCaller.ps_role))))) return Response.json({error:'Approved portal access required'},{status:403});
     api.auth.me = async () => __portalCaller;
 
-  const actor = await api.auth.me().then(__portalAppIdentity).then(__limitFullAccess);
+  const actor = await api.auth.me().then(__portalAppIdentity);
   const permissions = (actor?.additional_roles || []).map((r:unknown) => String(r).toLowerCase());
   if (!actor || (actor.role !== 'admin' && !permissions.includes('trainer') && !permissions.includes('full_access')))
    return Response.json({error:'Trainer access required'},{status:403});
-  if(actor.id!=='6ae7d733d4b1a647cd3e6f38')return Response.json({error:'Only Colonel Hiers may grant Pathfinder account roles.'},{status:403});
+  if(!hasAccountAdministration(actor))return Response.json({error:'Account administration permission is required.'},{status:403});
   const {userId} = await req.json();
   if (!userId) return Response.json({error:'User ID required'},{status:400});
   const target = await api.asServiceRole.entities.User.get(String(userId));

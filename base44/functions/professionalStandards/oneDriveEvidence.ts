@@ -7,7 +7,7 @@ const enc = (value:string) => encodeURIComponent(value);
 
 function config() {
   return {
-    tenant: Deno.env.get('IA_GRAPH_TENANT_ID') || '07f32330-fc73-4d73-a835-e9c47ba798c7',
+    tenant: '07f32330-fc73-4d73-a835-e9c47ba798c7',
     client: Deno.env.get('IA_GRAPH_CLIENT_ID') || '',
     secret: Deno.env.get('IA_GRAPH_CLIENT_SECRET') || '',
     site: Deno.env.get('IA_GRAPH_SITE_ID') || '',

@@ -1,3 +1,4 @@
+import { hasAccountingAccess } from '../../shared/businessRolePolicy.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
@@ -11,7 +12,7 @@ async function __portalLoginIsCurrent(request,sdk,user){
   return !!session&&session.user_id===user.id&&!session.revoked&&Date.parse(session.started_at)>=Date.parse(__portalReauthAfter)&&Date.now()-Date.parse(session.last_activity_at)<13*60*60*1000;
  }catch{return false;}
 }
-const __limitFullAccess = (user:any) => user && String(user.id)!=='6ae7d733d4b1a647cd3e6f38' ? {...user,additional_roles:(user.additional_roles||[]).filter((role:any)=>String(role).toLowerCase()!=='full_access')} : user;
+const __limitFullAccess = (user:any) => user && !hasAccountingAccess(user) ? {...user,additional_roles:(user.additional_roles||[]).filter((role:any)=>String(role).toLowerCase()!=='full_access')} : user;
 
 const normalized = (value: unknown) => String(value || '').trim().toLowerCase();
 const rolesOf = (user: any) => new Set([user?.role, ...(Array.isArray(user?.additional_roles) ? user.additional_roles : [])].map(normalized));
@@ -20,8 +21,7 @@ const canManageHrTime = (user: any) => {
       [user.account_status,user.employment_status].some(value=>['denied','suspended','terminated','disabled','inactive','pending'].includes(normalized(value)))) return false;
   const roles=rolesOf(user);
   if (['client','student','visitor'].some(identity=>roles.has(identity)||normalized(user.user_type)===identity||normalized(user.rank)===identity)) return false;
-  return normalized(user.role)==='admin' || roles.has('hr') || normalized(user.rank)==='human resources' ||
-    (String(user.id)==='6ae7d733d4b1a647cd3e6f38' && roles.has('full_access'));
+  return normalized(user.role)==='admin' || roles.has('hr') || normalized(user.rank)==='human resources';
 };
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -306,11 +306,12 @@ Deno.serve(async (req) => {
     // identity bypass authorization. The existing portal session check remains.
     const user = __portalCaller;
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    if (!canManageHrTime(user)) return Response.json({ error: 'HR or administrator time-entry access required' }, { status: 403 });
-    const hasPayrollAuthority = String(user.id)==='6ae7d733d4b1a647cd3e6f38';
+    
+    const hasPayrollAuthority = hasAccountingAccess(user);
 
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     const action = body.action || 'list';
+    if(!canManageHrTime(user)&&!(hasPayrollAuthority&&action==='payroll_decision'))return Response.json({error:'HR or accounting authorization required'},{status:403});
 
     if (action === 'list') {
       // Time entries are the required HR dataset. Load them first with retries;
@@ -329,7 +330,7 @@ Deno.serve(async (req) => {
 
     if (action === 'payroll_decision') {
       if (!hasPayrollAuthority) {
-        return Response.json({ error: 'Colonel Hiers accounting access is required for payroll decisions' }, { status: 403 });
+        return Response.json({ error: 'Accounting role is required for payroll decisions' }, { status: 403 });
       }
       if (!body.id) return Response.json({ error: 'Time entry ID is required' }, { status: 400 });
 

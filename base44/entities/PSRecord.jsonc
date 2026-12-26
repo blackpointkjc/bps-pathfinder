@@ -82,9 +82,17 @@
     }
   },
   "rls": {
-    "create": false,
+    "create": {
+      "user_condition": {
+        "role": "__service_only__"
+      }
+    },
     "read": false,
-    "update": false,
+    "update": {
+      "user_condition": {
+        "role": "__service_only__"
+      }
+    },
     "delete": false
   }
 }

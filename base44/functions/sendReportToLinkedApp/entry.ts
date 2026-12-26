@@ -1,3 +1,4 @@
+import {hasLinkedRecordsAccess,hasLinkedRecordsManagement} from '../../shared/businessRolePolicy.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 
@@ -6,13 +7,19 @@ const BRIDGE_URL = 'https://bpsc.base44.app/api/functions/linkedAppBridge';
 Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
-        const user = await base44.auth.me().then(__portalAppIdentity);
+        const user = await base44.auth.me().then(__portalAppIdentity).catch(()=>null);
         if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+        if (!hasLinkedRecordsAccess(user)) return Response.json({error:'CAD records authorization required'},{status:403});
 
         const apiKey = Deno.env.has('LINKED_APP_API_KEY') ? Deno.env.get('LINKED_APP_API_KEY') : null;
         if (!apiKey) return Response.json({ error: 'LINKED_APP_API_KEY is not configured' }, { status: 503 });
 
-        const reportData = await req.json();
+        const reportData = await req.json().catch(()=>({}));
+        if(!reportData||typeof reportData!=='object'||typeof reportData.incident_type!=='string'||!reportData.incident_type.trim()||typeof reportData.location!=='string'||!reportData.location.trim())return Response.json({error:'Incident type and location required'},{status:400});
+        if(JSON.stringify(reportData).length>100000)return Response.json({error:'Report is too large'},{status:400});
+        for(const field of ['victims','witnesses','suspects','suspect_vehicles'])if(reportData[field]!==undefined&&(!Array.isArray(reportData[field])||reportData[field].length>30||reportData[field].some(p=>!p||typeof p!=='object')))return Response.json({error:'Invalid report participants'},{status:400});
+        const permitted=['report_number','call_number','incident_date','incident_time','location','incident_type','description','severity','action_taken','police_notified','ems_notified','fire_notified','subject_trespassed','linked_call'];
+        const details=Object.fromEntries(permitted.filter(key=>Object.hasOwn(reportData,key)).map(key=>[key,reportData[key]]));
 
         // Format array data as strings for linked app
         const formatPersonArray = (people) => {
@@ -40,7 +47,10 @@ Deno.serve(async (req) => {
         };
 
         const formattedData = {
-            ...reportData,
+            ...details,
+            reporting_officer: [user.rank,user.first_name,user.last_name].filter(Boolean).join(" ")||user.email,
+            badge_number: String(user.badge_number||""),
+            submitted_by: user.email, status:"Pending Review",report_type:"IncidentReport",
             victims: formatPersonArray(reportData.victims || []),
             witnesses: formatPersonArray(reportData.witnesses || []),
             suspects: formatPersonArray(reportData.suspects || []),
@@ -49,7 +59,7 @@ Deno.serve(async (req) => {
 
         // Send complete report to linked app
         const res = await fetch(BRIDGE_URL, {
-            method: 'POST',
+            method: 'POST',signal:AbortSignal.timeout(10000),redirect:'error',
             headers: { 
                 'Content-Type': 'application/json',
                 'x-api-key': apiKey

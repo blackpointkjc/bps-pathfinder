@@ -1,3 +1,4 @@
+import { hasAccountingAccess } from '../../shared/businessRolePolicy.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
@@ -27,7 +28,7 @@ Deno.serve(async req=>{
     const actor=await base44.auth.me().then(__portalAppIdentity).catch(()=>null);
     if(!actor)return Response.json({error:'Sign in required'},{status:401});
     const roles=new Set((actor.additional_roles||[]).map(lower));
-    if (String(actor.id) !== '6ae7d733d4b1a647cd3e6f38') return Response.json({error:'Accounting permission required'},{status:403});
+    if (!hasAccountingAccess(actor)) return Response.json({error:'Accounting permission required'},{status:403});
     const body=await req.json().catch(()=>({}));
     const action=lower(body.action);
     if(!['approve','paid'].includes(action))return Response.json({error:'Select Approve Check or Mark Paid'},{status:400});

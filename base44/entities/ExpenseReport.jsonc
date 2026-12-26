@@ -86,16 +86,37 @@
         "reimbursed"
       ],
       "default": "pending",
-      "description": "Approval status"
+      "description": "Approval status",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "__service_only__"
+          }
+        }
+      }
     },
     "reviewed_by": {
       "type": "string",
-      "description": "Email of reviewer (supervisor/HR)"
+      "description": "Email of reviewer (supervisor/HR)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "__service_only__"
+          }
+        }
+      }
     },
     "reviewed_date": {
       "type": "string",
       "format": "date-time",
-      "description": "When reviewed"
+      "description": "When reviewed",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "__service_only__"
+          }
+        }
+      }
     },
     "reviewer_notes": {
       "type": "string",
@@ -104,7 +125,14 @@
     "reimbursed_date": {
       "type": "string",
       "format": "date",
-      "description": "Date reimbursed"
+      "description": "Date reimbursed",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "__service_only__"
+          }
+        }
+      }
     },
     "payroll_period_id": {
       "type": "string",
@@ -161,6 +189,35 @@
     "description"
   ],
   "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "user",
+                "data.portal_approved": true
+              }
+            },
+            {
+              "$or": [
+                {
+                  "created_by_id": "{{user.id}}"
+                },
+                {
+                  "data.officer_email": "{{user.email}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "create": {
       "$and": [
         {
@@ -172,55 +229,17 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user",
+                "data.portal_approved": true
               }
             }
           ]
         },
         {
-          "$or": [
-            {
-              "created_by_id": "{{user.id}}"
-            },
-            {
-              "user_condition": {
-                "id": "6a72bbee2842d6338cbae513"
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "read": {
-      "$and": [
-        {
-          "$or": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "user_condition": {
-                "portal_approved": true
-              }
-            }
-          ]
+          "created_by_id": "{{user.id}}"
         },
         {
-          "$or": [
-            {
-              "data.officer_email": "{{user.email}}"
-            },
-            {
-              "created_by_id": "{{user.id}}"
-            },
-            {
-              "user_condition": {
-                "id": "6a72bbee2842d6338cbae513"
-              }
-            }
-          ]
+          "data.officer_email": "{{user.email}}"
         }
       ]
     },
@@ -235,25 +254,28 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user",
+                "data.portal_approved": true
               }
             }
           ]
         },
         {
-          "$or": [
-            {
-              "created_by_id": "{{user.id}}"
-            },
-            {
-              "data.officer_email": "{{user.email}}"
-            },
-            {
-              "user_condition": {
-                "id": "6a72bbee2842d6338cbae513"
-              }
-            }
-          ]
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.officer_email": "{{user.email}}"
+        },
+        {
+          "data.status": {
+            "$in": [
+              "draft",
+              "pending",
+              "submitted",
+              "pending_review",
+              "rejected"
+            ]
+          }
         }
       ]
     },
@@ -268,22 +290,22 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user",
+                "data.portal_approved": true
               }
             }
           ]
         },
         {
-          "$or": [
-            {
-              "created_by_id": "{{user.id}}"
-            },
-            {
-              "user_condition": {
-                "id": "6a72bbee2842d6338cbae513"
-              }
-            }
-          ]
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.status": {
+            "$in": [
+              "draft",
+              "rejected"
+            ]
+          }
         }
       ]
     }

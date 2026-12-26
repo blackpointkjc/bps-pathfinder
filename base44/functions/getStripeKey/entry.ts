@@ -1,14 +1,6 @@
-Deno.serve(async (req) => {
-  try {
-    const stripeKey = (Deno.env.get('VITE_STRIPE_PUBLISHABLE_KEY') || '').trim();
-    console.log('Stripe key from env:', stripeKey.substring(0, 20));
-    
-    if (!stripeKey) {
-      return Response.json({ error: 'Stripe key not configured' }, { status: 500 });
-    }
-
-    return Response.json({ stripeKey });
-  } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
-  }
-});
+// Retired integration: no active UI or workflow references this legacy API.
+// A replacement must have configured credentials, a trusted catalog and verified
+// provider payment events (or allowlisted storage for media). Fail closed.
+export default async function(req:Request):Promise<Response>{
+ return Response.json({error:'This legacy integration is disabled.',code:'LEGACY_INTEGRATION_DISABLED'},{status:410,headers:{'Cache-Control':'no-store'}});
+}

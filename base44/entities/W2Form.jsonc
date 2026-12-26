@@ -90,104 +90,25 @@
     "tax_year"
   ],
   "rls": {
+    "read": {
+      "user_condition": {
+        "role": "__service_only__"
+      }
+    },
     "create": {
-      "$and": [
-        {
-          "$or": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "user_condition": {
-                "portal_approved": true
-              }
-            }
-          ]
-        },
-        {
-          "user_condition": {
-            "id": "6a72bbee2842d6338cbae513"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "__service_only__"
+      }
     },
     "update": {
-      "$and": [
-        {
-          "$or": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "user_condition": {
-                "portal_approved": true
-              }
-            }
-          ]
-        },
-        {
-          "user_condition": {
-            "id": "6a72bbee2842d6338cbae513"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "__service_only__"
+      }
     },
     "delete": {
-      "$and": [
-        {
-          "$or": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "user_condition": {
-                "portal_approved": true
-              }
-            }
-          ]
-        },
-        {
-          "user_condition": {
-            "id": "6a72bbee2842d6338cbae513"
-          }
-        }
-      ]
-    },
-    "read": {
-      "$and": [
-        {
-          "$or": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "user_condition": {
-                "portal_approved": true
-              }
-            }
-          ]
-        },
-        {
-          "$or": [
-            {
-              "data.officer_email": "{{user.email}}"
-            },
-            {
-              "user_condition": {
-                "id": "6a72bbee2842d6338cbae513"
-              }
-            }
-          ]
-        }
-      ]
+      "user_condition": {
+        "role": "__service_only__"
+      }
     }
   }
 }

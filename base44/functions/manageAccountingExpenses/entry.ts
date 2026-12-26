@@ -1,3 +1,4 @@
+import { hasAccountingAccess } from '../../shared/businessRolePolicy.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import {postRecurringBills} from './recurring.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk';
@@ -34,7 +35,7 @@ Deno.serve(async (req) => {
     const me = await base44.auth.me().then(__portalAppIdentity);
     if (!me) return Response.json({ error: 'Unauthorized' }, { status: 401 });
     const roles = new Set((me.additional_roles || []).map((r: string) => String(r).toLowerCase()));
-    if (String(me.id) !== '6ae7d733d4b1a647cd3e6f38') return Response.json({ error: 'Accounting access required' }, { status: 403 });
+    if (!hasAccountingAccess(me)) return Response.json({ error: 'Accounting access required' }, { status: 403 });
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || '');
 

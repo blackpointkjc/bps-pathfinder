@@ -1,3 +1,4 @@
+import { hasAccountAdministration } from '../../shared/businessRolePolicy.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
@@ -11,11 +12,10 @@ async function __portalLoginIsCurrent(request,sdk,user){
   return !!session&&session.user_id===user.id&&!session.revoked&&Date.parse(session.started_at)>=Date.parse(__portalReauthAfter)&&Date.now()-Date.parse(session.last_activity_at)<13*60*60*1000;
  }catch{return false;}
 }
-const __limitFullAccess = (user:any) => user && String(user.id)!=='6ae7d733d4b1a647cd3e6f38' ? {...user,additional_roles:(user.additional_roles||[]).filter((role:any)=>String(role).toLowerCase()!=='full_access')} : user;
 Deno.serve(async req=>{
  try{
-  const base44=createClientFromRequest(req),actor=await base44.auth.me().then(__portalAppIdentity).then(__limitFullAccess).catch(()=>null);
- const __portalCaller=await base44.auth.me().then(__portalAppIdentity).then(__limitFullAccess).catch(()=>null);
+  const base44=createClientFromRequest(req),actor=await base44.auth.me().then(__portalAppIdentity).catch(()=>null);
+ const __portalCaller=await base44.auth.me().then(__portalAppIdentity).catch(()=>null);
     if(__portalCaller&&!__portalCaller.is_service&&!await __portalLoginIsCurrent(req,base44,__portalCaller))return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
  let __portalService=false;if(!__portalCaller&&req.headers.get('Authorization')){try{await base44.entities.SystemScanRun.list('-created_date',1);__portalService=true;}catch{}}
  if((!__portalCaller&&!__portalService)||(__portalCaller&&((__portalCaller.additional_roles||[]).includes('visitor')||__portalCaller.disabled||(__portalCaller.termination_date&&Date.parse(__portalCaller.termination_date)<=Date.now())||String(__portalCaller.employment_status||'').toLowerCase()==='terminated'||(!__portalCaller.is_service&&__portalCaller.role!=='admin'&&!(__portalCaller.additional_roles||[]).length&&!['investigator','reviewer'].includes(__portalCaller.ps_role)))))return Response.json({error:'Approved portal access required'},{status:403});
@@ -23,16 +23,14 @@ Deno.serve(async req=>{
 
   const roles=new Set((actor?.additional_roles||[]).map((v:any)=>String(v).toLowerCase()));
   if(!actor || (actor.role!=='admin'&&!roles.has('full_access')))return Response.json({error:'Administrator authorization required'},{status:403});
-  if(actor.id!=='6ae7d733d4b1a647cd3e6f38')return Response.json({error:'Only Colonel Hiers may change account roles or move an account to Pending.'},{status:403});
+  if(!hasAccountAdministration(actor))return Response.json({error:'Account administration permission is required.'},{status:403});
   const body=await req.json().catch(()=>({}));
   if(!['restore','rehire','convert_client','move_pending','clear_termination'].includes(body.action)||!body.user_id)return Response.json({error:'Select an employee and valid account action'},{status:400});
   const target=await base44.asServiceRole.entities.User.get(String(body.user_id)).catch(()=>null);
   if(!target)return Response.json({error:'Historical personnel account not found. Deleted accounts must be recovered from an authoritative backup.'},{status:404});
-  const ownerId='6ae7d733d4b1a647cd3e6f38';
-  const legacyHiersId='6a72bbee2842d6338cbae513';
-  if(target.id===ownerId)return Response.json({error:'The primary Colonel Hiers account cannot be downgraded or moved to Pending.'},{status:403});
+  if(hasAccountAdministration(target)||target.id===actor.id)return Response.json({error:'An account administrator cannot be downgraded through employee restoration.'},{status:403});
   const privilegedTarget=target.role==='admin';
-  if(privilegedTarget&&(actor.id!==ownerId||target.id!==legacyHiersId))return Response.json({error:'A privileged administrator account requires separate authorized access review.'},{status:403});
+  if(privilegedTarget)return Response.json({error:'A privileged administrator account requires separate authorized access review.'},{status:403});
   if(['restore','rehire','convert_client'].includes(body.action)&&!target.termination_date&&String(target.employment_status||'').toLowerCase()!=='terminated'&&String(target.account_status||'').toLowerCase()!=='terminated')return Response.json({error:'This action is only for former employees.'},{status:409});
   if(body.action==='clear_termination'&&!target.termination_date)return Response.json({error:'There is no termination date to clear.'},{status:409});
   const previous={termination_date:target.termination_date,employment_status:target.employment_status,account_status:target.account_status,role:target.role,additional_roles:target.additional_roles,rank:target.rank};

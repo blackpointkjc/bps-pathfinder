@@ -3,15 +3,113 @@
   "type": "object",
   "description": "Private, per-account device summary of workspace tool usage. Contains only route IDs, visit counts and latest visit times.",
   "properties": {
-    "owner_user_id": {"type":"string"},
-    "device_id": {"type":"string"},
-    "usage_json": {"type":"string","description":"Bounded JSON map of route IDs to count and lastAt."}
+    "owner_user_id": {
+      "type": "string"
+    },
+    "device_id": {
+      "type": "string"
+    },
+    "usage_json": {
+      "type": "string",
+      "description": "Bounded JSON map of route IDs to count and lastAt."
+    }
   },
-  "required": ["owner_user_id","device_id","usage_json"],
+  "required": [
+    "owner_user_id",
+    "device_id",
+    "usage_json"
+  ],
   "rls": {
-    "create": {"$and":[{"created_by_id":"{{user.id}}"},{"data.owner_user_id":"{{user.id}}"}]},
-    "read": {"created_by_id":"{{user.id}}"},
-    "update": {"created_by_id":"{{user.id}}"},
-    "delete": {"created_by_id":"{{user.id}}"}
+    "create": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "data.owner_user_id": "{{user.id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            }
+          ]
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        }
+      ]
+    },
+    "update": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            }
+          ]
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        }
+      ]
+    },
+    "delete": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            }
+          ]
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        }
+      ]
+    }
   }
 }

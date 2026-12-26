@@ -21,7 +21,14 @@
         "B",
         ""
       ],
-      "description": "Major platoon oversight, separate from Command assignment"
+      "description": "Major platoon oversight, separate from Command assignment",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "first_name": {
       "type": "string"
@@ -135,13 +142,63 @@
     "rank": {
       "type": "string",
       "rls": {
-        "write": false
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     },
-    "dispatch_duty_active": {"type":"boolean","default":false,"description":"Authoritative dispatch-only duty; excludes field response.","rls":{"write":false}},
-    "dispatch_duty_locked": {"type":"boolean","default":false,"description":"Supervisor-assigned dispatch duty cannot be released by the officer.","rls":{"write":false}},
-    "dispatch_duty_assigned_by": {"type":"string","rls":{"write":false}},
-    "dispatch_duty_at": {"type":"string","format":"date-time","rls":{"write":false}},
+    "dispatch_duty_active": {
+      "type": "boolean",
+      "default": false,
+      "description": "Authoritative dispatch-only duty; excludes field response.",
+      "rls": {
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "dispatch_duty_locked": {
+      "type": "boolean",
+      "default": false,
+      "description": "Supervisor-assigned dispatch duty cannot be released by the officer.",
+      "rls": {
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "dispatch_duty_assigned_by": {
+      "type": "string",
+      "rls": {
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "dispatch_duty_at": {
+      "type": "string",
+      "format": "date-time",
+      "rls": {
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
     "dispatch_hold_new_calls": {
       "type": "boolean",
       "default": false,
@@ -158,10 +215,24 @@
       "type": "string"
     },
     "unit_number": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "badge_number": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "mobile_phone": {
       "type": "string"
@@ -169,20 +240,35 @@
     "division": {
       "type": "string",
       "rls": {
-        "write": false
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     },
     "subdivision": {
       "type": "string",
       "rls": {
-        "write": false
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     },
     "substation": {
       "type": "string",
       "description": "Field posting within operating division; Lieutenant and above oversee at division/platoon level",
       "rls": {
-        "write": false
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     },
     "hire_date": {
@@ -193,7 +279,12 @@
       "type": "string",
       "format": "date",
       "rls": {
-        "write": false
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     },
     "hourly_rate": {
@@ -211,14 +302,33 @@
               }
             }
           ]
+        },
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
         }
       }
     },
     "overtime_rate_override": {
-      "type": "number"
+      "type": "number",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "holiday_rate_override": {
-      "type": "number"
+      "type": "number",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "work_state": {
       "type": "string"
@@ -234,7 +344,12 @@
       ],
       "default": "active",
       "rls": {
-        "write": false
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     },
     "payment_method": {
@@ -328,7 +443,12 @@
         "type": "string"
       },
       "rls": {
-        "write": false
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     },
     "assigned_location": {
@@ -371,28 +491,68 @@
         "type": "string"
       },
       "rls": {
-        "write": false
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     },
     "pto_balance_hours": {
       "type": "number",
-      "default": 0
+      "default": 0,
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "pto_year_to_date_accrued": {
       "type": "number",
-      "default": 0
+      "default": 0,
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "pto_year_to_date_used": {
       "type": "number",
-      "default": 0
+      "default": 0,
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "sick_time_balance_hours": {
       "type": "number",
-      "default": 0
+      "default": 0,
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "sick_time_year_to_date_used": {
       "type": "number",
-      "default": 0
+      "default": 0,
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "sick_leave_converted": {
       "type": "boolean",
@@ -542,6 +702,13 @@
             "type": "string"
           }
         }
+      },
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     },
     "absence_active": {
@@ -555,15 +722,36 @@
     },
     "platoon": {
       "type": "string",
-      "description": "Current company platoon: A, B, Command, or Unassigned"
+      "description": "Current company platoon: A, B, Command, or Unassigned",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "supervisor_id": {
       "type": "string",
-      "description": "Assigned direct command supervisor User ID"
+      "description": "Assigned direct command supervisor User ID",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "supervisor_email": {
       "type": "string",
-      "description": "Direct reporting officer contact"
+      "description": "Direct reporting officer contact",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "supervisor_name": {
       "type": "string",
@@ -571,10 +759,24 @@
     },
     "next_level_supervisor_id": {
       "type": "string",
-      "description": "Next level in chain of command User ID"
+      "description": "Next level in chain of command User ID",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "next_level_supervisor_email": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "next_level_supervisor_name": {
       "type": "string"
@@ -584,14 +786,24 @@
       "default": false,
       "description": "Current supervisor authorization flag",
       "rls": {
-        "write": false
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     },
     "dispatch_role": {
       "type": "boolean",
       "default": false,
       "rls": {
-        "write": false
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     },
     "show_on_map": {
@@ -607,14 +819,24 @@
       ],
       "default": "none",
       "rls": {
-        "write": false
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     },
     "portal_approved": {
       "type": "boolean",
       "default": false,
       "rls": {
-        "write": false
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     },
     "requested_account_type": {
@@ -626,13 +848,63 @@
         "visitor"
       ],
       "rls": {
-        "write": false
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     },
     "account_status": {
       "type": "string",
       "rls": {
-        "write": false
+        "write": false,
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "account_type": {
+      "type": "string",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "disabled": {
+      "type": "boolean",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "portal_type": {
+      "type": "string",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "user_type": {
+      "type": "string",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
       }
     }
   },

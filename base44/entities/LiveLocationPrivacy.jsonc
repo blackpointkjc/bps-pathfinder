@@ -19,29 +19,6 @@
     "hidden"
   ],
   "rls": {
-    "read": {
-      "$and": [
-        {
-          "$or": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "user_condition": {
-                "portal_approved": true
-              }
-            }
-          ]
-        },
-        {
-          "user_condition": {
-            "role": "__service_only__"
-          }
-        }
-      ]
-    },
     "create": {
       "$and": [
         {
@@ -53,15 +30,76 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "__service_only__"
-          }
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
+            },
+            {
+              "user_condition": {
+                "role": "__service_only__"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
+            },
+            {
+              "user_condition": {
+                "role": "__service_only__"
+              }
+            }
+          ]
         }
       ]
     },
@@ -76,15 +114,34 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "__service_only__"
-          }
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
+            },
+            {
+              "user_condition": {
+                "role": "__service_only__"
+              }
+            }
+          ]
         }
       ]
     },
@@ -99,15 +156,34 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "__service_only__"
-          }
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
+            },
+            {
+              "user_condition": {
+                "role": "__service_only__"
+              }
+            }
+          ]
         }
       ]
     }

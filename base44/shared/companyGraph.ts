@@ -21,10 +21,10 @@ export class GraphMailError extends Error {
 }
 
 export function companyGraphConfig(){
- return {tenant:env('GRAPH_TENANT_ID')||env('MICROSOFT_TENANT_ID')||env('IA_GRAPH_TENANT_ID')||'07f32330-fc73-4d73-a835-e9c47ba798c7',
- client:env('GRAPH_CLIENT_ID')||env('MICROSOFT_CLIENT_ID')||env('IA_GRAPH_CLIENT_ID'),
- secret:env('GRAPH_CLIENT_SECRET')||env('MICROSOFT_CLIENT_SECRET')||env('IA_GRAPH_CLIENT_SECRET'),
- sender:env('GRAPH_SENDER_EMAIL')||'management@blackpointkjc.com'};
+ return {tenant:'07f32330-fc73-4d73-a835-e9c47ba798c7',
+ client:env('IA_GRAPH_CLIENT_ID'),
+ secret:env('IA_GRAPH_CLIENT_SECRET'),
+ sender:'management@blackpointkjc.com'};
 }
 function rolesFromToken(token){
  try{const part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(atob(part)).roles||[];}catch{return [];}
@@ -38,7 +38,7 @@ export async function companyGraphHealth(){
 async function getCompanyGraphAuthorization(){
  if(cached&&cached.expires>Date.now()+120000)return cached;
  const cfg=companyGraphConfig();
- if(!cfg.client||!cfg.secret)throw new GraphMailError('Company Graph application credentials are missing. Configure GRAPH_CLIENT_ID and GRAPH_CLIENT_SECRET (or the existing IA_GRAPH credentials).',{code:'credentials_missing'});
+ if(!cfg.client||!cfg.secret)throw new GraphMailError('Company Graph application credentials are missing. Configure IA_GRAPH_CLIENT_ID and IA_GRAPH_CLIENT_SECRET.',{code:'credentials_missing'});
  let response;
  try{
   response=await fetch('https://login.microsoftonline.com/'+encodeURIComponent(cfg.tenant)+'/oauth2/v2.0/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:cfg.client,client_secret:cfg.secret,grant_type:'client_credentials',scope:'https://graph.microsoft.com/.default'}),signal:AbortSignal.timeout(12000)});

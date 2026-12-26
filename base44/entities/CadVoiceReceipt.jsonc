@@ -19,9 +19,11 @@
     "played_at"
   ],
   "rls": {
-    "create": false,
-    "update": false,
-    "delete": false,
+    "create": {
+      "user_condition": {
+        "role": "__service_only__"
+      }
+    },
     "read": {
       "$and": [
         {
@@ -33,15 +35,40 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "data.user_email": "{{user.email}}"
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
+            },
+            {
+              "data.user_email": "{{user.email}}"
+            }
+          ]
         }
       ]
-    }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__service_only__"
+      }
+    },
+    "delete": false
   }
 }

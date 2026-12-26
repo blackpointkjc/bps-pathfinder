@@ -1,3 +1,4 @@
+import { hasAccountingAccess } from '../../shared/businessRolePolicy.ts';
 // base44/functions/generateWeeklyInvoices/entry.ts
 import { createClientFromRequest } from "npm:@base44/sdk";
 var GRAPH = "https://graph.microsoft.com/v1.0";
@@ -5,10 +6,10 @@ var env = (name) => Deno.env.get(name) || "";
 var cached = null;
 function companyGraphConfig() {
   return {
-    tenant: env("GRAPH_TENANT_ID") || env("MICROSOFT_TENANT_ID") || env("IA_GRAPH_TENANT_ID") || "07f32330-fc73-4d73-a835-e9c47ba798c7",
-    client: env("GRAPH_CLIENT_ID") || env("MICROSOFT_CLIENT_ID") || env("IA_GRAPH_CLIENT_ID"),
-    secret: env("GRAPH_CLIENT_SECRET") || env("MICROSOFT_CLIENT_SECRET") || env("IA_GRAPH_CLIENT_SECRET"),
-    sender: env("GRAPH_SENDER_EMAIL") || "management@blackpointkjc.com"
+    tenant: "07f32330-fc73-4d73-a835-e9c47ba798c7",
+    client: env("IA_GRAPH_CLIENT_ID"),
+    secret: env("IA_GRAPH_CLIENT_SECRET"),
+    sender: "management@blackpointkjc.com"
   };
 }
 function rolesFromToken(token) {
@@ -22,7 +23,7 @@ function rolesFromToken(token) {
 async function getCompanyGraphAuthorization() {
   if (cached && cached.expires > Date.now() + 12e4) return cached;
   const cfg = companyGraphConfig();
-  if (!cfg.client || !cfg.secret) throw Error("Company Graph application credentials are missing. Configure GRAPH_CLIENT_ID and GRAPH_CLIENT_SECRET (or the existing IA_GRAPH credentials).");
+  if (!cfg.client || !cfg.secret) throw Error("Company Graph application credentials are missing. Configure IA_GRAPH_CLIENT_ID and IA_GRAPH_CLIENT_SECRET.");
   const response = await fetch("https://login.microsoftonline.com/" + encodeURIComponent(cfg.tenant) + "/oauth2/v2.0/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: cfg.client, client_secret: cfg.secret, grant_type: "client_credentials", scope: "https://graph.microsoft.com/.default" }), signal: AbortSignal.timeout(12e3) });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.access_token) throw Error("Company Microsoft Graph application authorization failed: " + String(data.error || response.status) + ". Check the company app credential and tenant.");
@@ -148,7 +149,7 @@ async function handleWeeklyBilling(req) {
     if (!__portalCaller && !__portalService || __portalCaller && ((__portalCaller.additional_roles || []).includes("visitor") || __portalCaller.disabled || __portalCaller.termination_date || String(__portalCaller.employment_status || "").toLowerCase() === "terminated" || !__portalCaller.is_service && __portalCaller.role !== "admin" && !(__portalCaller.additional_roles || []).length && !["investigator", "reviewer"].includes(__portalCaller.ps_role))) return Response.json({ error: "Approved portal access required" }, { status: 403 });
     base44.auth.me = async () => __portalCaller;
     const requestingUser = await base44.auth.me().then((user) => platformScheduledAdmin && user?.role === "admin" ? user : __portalAppIdentity(user)).catch(() => null);
-    if (requestingUser && !(requestingUser.role === "admin" && platformScheduledAdmin) && String(requestingUser.id) !== "6ae7d733d4b1a647cd3e6f38") return Response.json({ error: "Accounting access required" }, { status: 403 });
+    if (!(requestingUser?.role === "admin" && platformScheduledAdmin) && !hasAccountingAccess(requestingUser)) return Response.json({ error: "Accounting access required" }, { status: 403 });
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
     const action = String(body?.action || "scheduled").toLowerCase();
     if (!["scheduled", "run_now", "backfill_drafts", "send_existing", "approve_historical_rate", "create_draft", "create_invoice", "send_ready_drafts"].includes(action)) return Response.json({ error: "Unsupported invoice operation" }, { status: 400 });
@@ -156,7 +157,7 @@ async function handleWeeklyBilling(req) {
     if (manual) {
       const caller = await base44.auth.me().then((user) => platformScheduledAdmin && user?.role === "admin" ? user : __portalAppIdentity(user)).catch(() => null);
       const roles = new Set((caller?.additional_roles || []).map((role) => String(role).toLowerCase()));
-      if (!caller || String(caller.id) !== "6ae7d733d4b1a647cd3e6f38") return Response.json({ error: "Accounting access required" }, { status: 403 });
+      if (!caller || !hasAccountingAccess(caller)) return Response.json({ error: "Accounting access required" }, { status: 403 });
     }
     const now = /* @__PURE__ */ new Date();
     const eastern = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);

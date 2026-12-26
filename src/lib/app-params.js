@@ -40,14 +40,15 @@ const DEFAULT_BACKEND_URL = "https://base44.app";
 
 const getAppParams = () => {
  const resetting=!isNode&&authEntry(window.location).mode==='reset';
- if(!isNode)storage.removeItem('base44_functions_version');
+ if(!isNode){for(const key of ['base44_functions_version','base44_server_url','base44_app_id'])storage.removeItem(key);
+ const params=new URLSearchParams(window.location.search);let changed=false;for(const key of ['server_url','app_id','functions_version'])if(params.has(key)){params.delete(key);changed=true;}if(changed)window.history.replaceState({},document.title,window.location.pathname+(params.size?'?'+params.toString():'')+window.location.hash);}
  if(resetting)storage.removeItem('base44_from_url');
 	return {
-		appId: getAppParamValue("app_id", { defaultValue: import.meta.env.VITE_BASE44_APP_ID || DEFAULT_APP_ID }),
-		serverUrl: getAppParamValue("server_url", { defaultValue: import.meta.env.VITE_BASE44_BACKEND_URL || DEFAULT_BACKEND_URL }),
+		appId: import.meta.env.VITE_BASE44_APP_ID || DEFAULT_APP_ID,
+		serverUrl: import.meta.env.VITE_BASE44_BACKEND_URL || DEFAULT_BACKEND_URL,
 		token: getAppParamValue("access_token", { removeFromUrl: true }),
 		fromUrl: resetting?window.location.origin+'/Login':getAppParamValue("from_url", { defaultValue: window.location.href }),
-		functionsVersion: isNode ? undefined : (new URLSearchParams(window.location.search).get("functions_version") || undefined),
+		functionsVersion: undefined,
 	}
 }
 

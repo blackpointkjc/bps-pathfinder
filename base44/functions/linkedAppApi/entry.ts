@@ -1,3 +1,4 @@
+import {hasLinkedRecordsAccess,hasLinkedRecordsManagement} from '../../shared/businessRolePolicy.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
 
@@ -6,18 +7,21 @@ const BRIDGE_URL = 'https://bpsc.base44.app/api/functions/linkedAppBridge';
 Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
-        const user = await base44.auth.me().then(__portalAppIdentity);
+        const user = await base44.auth.me().then(__portalAppIdentity).catch(()=>null);
         if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+        if (!hasLinkedRecordsAccess(user)) return Response.json({error:'CAD records authorization required'},{status:403});
 
         const apiKey = Deno.env.has('LINKED_APP_API_KEY') ? Deno.env.get('LINKED_APP_API_KEY') : null;
         if (!apiKey) return Response.json({ error: 'LINKED_APP_API_KEY is not configured' }, { status: 503 });
 
         const body = await req.json().catch(() => ({}));
         const { action, entity, entityId, data, query } = body;
+        if(action==='search'&&(typeof query!=='string'||query.trim().length<2||query.length>150))return Response.json({error:'Enter a valid record search.'},{status:400});
+        if(['create','update'].includes(action)&&!['IncidentReport','Vehicle','Person'].includes(entity))return Response.json({error:'Unsupported linked record type'},{status:400});
 
         if (action === 'search') {
             const res = await fetch(BRIDGE_URL, {
-                method: 'POST',
+                method: 'POST',signal:AbortSignal.timeout(10000),redirect:'error',
                 headers: { 
                     'Content-Type': 'application/json',
                     'x-api-key': apiKey
@@ -30,10 +34,10 @@ Deno.serve(async (req) => {
         }
 
         if (action === 'update') {
-            if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+            if (!hasLinkedRecordsManagement(user)) return Response.json({ error: 'Forbidden' }, { status: 403 });
             if (!entity || !entityId || !data) return Response.json({ error: 'Missing entity, entityId, or data' }, { status: 400 });
             const res = await fetch(BRIDGE_URL, {
-                method: 'POST',
+                method: 'POST',signal:AbortSignal.timeout(10000),redirect:'error',
                 headers: { 
                     'Content-Type': 'application/json',
                     'x-api-key': apiKey
@@ -46,10 +50,10 @@ Deno.serve(async (req) => {
         }
 
         if (action === 'create') {
-            if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+            if (!hasLinkedRecordsManagement(user)) return Response.json({ error: 'Forbidden' }, { status: 403 });
             if (!entity || !data) return Response.json({ error: 'Missing entity or data' }, { status: 400 });
             const res = await fetch(BRIDGE_URL, {
-                method: 'POST',
+                method: 'POST',signal:AbortSignal.timeout(10000),redirect:'error',
                 headers: { 
                     'Content-Type': 'application/json',
                     'x-api-key': apiKey
@@ -57,7 +61,7 @@ Deno.serve(async (req) => {
                 body: JSON.stringify({ action: 'create', entity, data })
             });
             const resultText = await res.text();
-            console.log('[Bridge create response]', res.status, resultText);
+            
             let result;
             try { result = JSON.parse(resultText); } catch { result = { raw: resultText }; }
             if (!res.ok) throw new Error(result.error || resultText || 'Bridge create failed');

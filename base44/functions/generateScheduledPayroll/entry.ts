@@ -1,3 +1,4 @@
+import { hasAccountingAccess } from '../../shared/businessRolePolicy.ts';
 import {isScheduledPlatformJob} from './scheduledPlatformJob.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
@@ -89,14 +90,14 @@ Deno.serve(async (req) => {
     base44.auth.me = async () => __portalCaller;
 
     const requestingUser = await base44.auth.me().then(__portalAppIdentity).catch(() => null);
-    if(!scheduledJob&&requestingUser && String(requestingUser.id)!=='6ae7d733d4b1a647cd3e6f38') return Response.json({error:'Accounting access required'},{status:403});
+    if(!scheduledJob&&!hasAccountingAccess(requestingUser)) return Response.json({error:'Accounting access required'},{status:403});
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     const manualRun = body.force === true || Boolean(body.period_id) || ['run_now', 'preview'].includes(String(body.action || '').toLowerCase());
     if (manualRun) {
       const caller = await base44.auth.me().then(__portalAppIdentity).catch(() => null);
       if (!caller) return Response.json({ error: 'Unauthorized' }, { status: 401 });
       const callerRoles = new Set((caller.additional_roles || []).map((r: string) => String(r).toLowerCase()));
-      if (String(caller.id) !== '6ae7d733d4b1a647cd3e6f38') {
+      if (!hasAccountingAccess(caller)) {
         return Response.json({ error: 'Forbidden' }, { status: 403 });
       }
     }
@@ -334,7 +335,7 @@ Deno.serve(async (req) => {
 
     const accountingUsers = (users || []).filter((user: any) => {
       const roles = (user.additional_roles || []).map((role: unknown) => String(role).toLowerCase());
-      return String(user.id) === '6ae7d733d4b1a647cd3e6f38';
+      return hasAccountingAccess(user);
     });
     if (created > 0 || updated > 0 || skippedNoRate.length > 0) for (const user of accountingUsers) {
       if (!user.email) continue;

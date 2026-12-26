@@ -3,16 +3,120 @@
   "type": "object",
   "description": "Private account-owned workspace favorites. Deselected tools retain a tombstone so an old browser cannot restore removed favorites.",
   "properties": {
-    "owner_user_id": {"type":"string","description":"Authenticated account ID; paired with platform-created owner ID."},
-    "page": {"type":"string","description":"Stable workspace route identifier."},
-    "selected": {"type":"boolean"},
-    "position_at": {"type":"string","format":"date-time","description":"Favorite order; newest selected first."}
+    "owner_user_id": {
+      "type": "string",
+      "description": "Authenticated account ID; paired with platform-created owner ID."
+    },
+    "page": {
+      "type": "string",
+      "description": "Stable workspace route identifier."
+    },
+    "selected": {
+      "type": "boolean"
+    },
+    "position_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Favorite order; newest selected first."
+    }
   },
-  "required": ["owner_user_id","page","selected","position_at"],
+  "required": [
+    "owner_user_id",
+    "page",
+    "selected",
+    "position_at"
+  ],
   "rls": {
-    "create": {"$and":[{"created_by_id":"{{user.id}}"},{"data.owner_user_id":"{{user.id}}"}]},
-    "read": {"created_by_id":"{{user.id}}"},
-    "update": {"created_by_id":"{{user.id}}"},
-    "delete": {"created_by_id":"{{user.id}}"}
+    "create": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "data.owner_user_id": "{{user.id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            }
+          ]
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        }
+      ]
+    },
+    "update": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            }
+          ]
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        }
+      ]
+    },
+    "delete": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            }
+          ]
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        }
+      ]
+    }
   }
 }

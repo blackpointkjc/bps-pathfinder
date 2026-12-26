@@ -20,17 +20,6 @@ function htmlFor(inquiry:any) {
   return `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#f3f4f6;padding:28px 10px;font-family:Arial,Helvetica,sans-serif;"><div style="max-width:680px;margin:auto;background:#fff;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden"><div style="background:#0a0a0a;padding:30px;color:#f5cf78;border-bottom:5px solid #d6a441;"><div style="font-size:12px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;">BLACKPOINT · KJC SECURITY SOLUTIONS</div><h1 style="margin:12px 0 0;font-size:27px;color:white;">New Security Inquiry</h1><p style="margin:9px 0 0;color:#e7d3a0;font-size:14px;">Website contact request · Management notification</p></div><table role="presentation" style="border-collapse:collapse;width:100%;font-size:14px">${rows.map(([name,value])=>label(String(name),value)).join('')}</table><div style="padding:22px 30px;background:#111;color:#f1f1f1;font-size:13px;line-height:1.7">Please review this inquiry in the BlackPoint administration panel and respond to the contact details above.<br><span style="color:#d6a441;">Automated transactional message — do not reply.</span></div></div></body></html>`;
 }
 async function deliver(base44:any, subject:string, html:string) {
-  const resendKey = Deno.env.get('RESEND_API_KEY');
-  if (resendKey) {
-    const result = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type':'application/json' },
-      body: JSON.stringify({from:`BlackPoint Security <${FROM}>`,to:[MANAGEMENT],subject,html})
-    });
-    const body = await result.text();
-    if (!result.ok) throw new Error(`Resend HTTP ${result.status}: ${body.slice(0,220)}`);
-    return 'resend';
-  }
   // Direct Microsoft Graph uses the existing company Outlook OAuth connection,
   // not the Base44 Core.SendEmail integration. Send-as permission for noreply
   // must exist in the Microsoft tenant or Graph will reject the request.
@@ -66,7 +55,7 @@ Deno.serve(async (req) => {
     if (admin?.role !== 'admin') return Response.json({error:'Admin required for email test'}, {status:403});
     try {
       const provider = await deliver(base44,'[TEST] BlackPoint Management Inquiry Notification',
-        htmlFor({name:'BlackPoint email delivery test',email:'noreply@blackpointkjc.com',phone:'Test notification',company:'BlackPoint KJC',service_interest:'System verification',event_dates:[],sms_consent:false,message:'This branded HTML test confirms management notification delivery via '+(Deno.env.get('RESEND_API_KEY')?'Resend':'Microsoft Graph')+'.',id:'TEST',created_date:new Date().toISOString()}));
+        htmlFor({name:'BlackPoint email delivery test',email:'noreply@blackpointkjc.com',phone:'Test notification',company:'BlackPoint KJC',service_interest:'System verification',event_dates:[],sms_consent:false,message:'This branded HTML test confirms management notification delivery via '+'Microsoft Graph'+'.',id:'TEST',created_date:new Date().toISOString()}));
       return Response.json({success:true,provider,message:'Test email accepted by provider'});
     } catch(error:any) {
       return Response.json({success:false,error:String(error?.message||error)}, {status:502});

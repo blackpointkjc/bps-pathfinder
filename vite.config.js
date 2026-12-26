@@ -20,7 +20,6 @@ const prebundledDependencies = [
   '@tanstack/react-query',
   'lucide-react',
   'date-fns',
-  'moment',
   'lodash',
   'sonner',
   'framer-motion',

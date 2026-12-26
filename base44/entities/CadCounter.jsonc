@@ -25,7 +25,11 @@
       "format": "date-time",
       "description": "Most recent completed GRAC source poll"
     },
-    "last_source_success_at": {"type":"string","format":"date-time","description":"Last successfully persisted source poll, retained across temporary failures"},
+    "last_source_success_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last successfully persisted source poll, retained across temporary failures"
+    },
     "last_source_poll_status": {
       "type": "string",
       "description": "Outcome of the most recent GRAC source poll"
@@ -66,7 +70,13 @@
       },
       "description": "Identities in the last successfully parsed upstream active list; never replaced on a failed poll"
     },
-    "active_source_confirmed_agencies": {"type":"array","items":{"type":"string"},"description":"Agencies confirmed present in both upstream sources on last successful poll"},
+    "active_source_confirmed_agencies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Agencies confirmed present in both upstream sources on last successful poll"
+    },
     "active_source_snapshot_at": {
       "type": "string",
       "format": "date-time"
@@ -95,15 +105,34 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
         }
       ]
     },
@@ -118,15 +147,34 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
         }
       ]
     },
@@ -141,15 +189,34 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
         }
       ]
     },
@@ -164,15 +231,34 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
         }
       ]
     }

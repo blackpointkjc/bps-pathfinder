@@ -64,9 +64,6 @@ Deno.serve(async (req) => {
         if(user.id !== '6ae7d733d4b1a647cd3e6f38') for(const field of permissionFields)delete updates[field];
         if(updates.dispatch_role!==undefined&&typeof updates.dispatch_role!=='boolean')return Response.json({error:'Dispatch role must be true or false'},{status:400});
         if(updates.dispatch_role===true&&['client','student','visitor'].some(r=>r===String(target.user_type||'').toLowerCase()||(updates.additional_roles||target.additional_roles||[]).includes(r)))return Response.json({error:'Dispatch access requires a staff account'},{status:403});
-        if (Array.isArray(updates.additional_roles) && userId !== '6ae7d733d4b1a647cd3e6f38') {
-            updates.additional_roles = updates.additional_roles.filter((role:any) => String(role).toLowerCase() !== 'accounting');
-        }
         if(updates.additional_roles!==undefined){
             if(!Array.isArray(updates.additional_roles))return Response.json({error:'Additional roles must be an array'},{status:400});
             updates.additional_roles=[...new Set(updates.additional_roles.map((r:any)=>String(r).trim().toLowerCase()))];

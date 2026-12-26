@@ -74,20 +74,39 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "$or": [
+          "$and": [
             {
-              "created_by_id": "{{user.id}}"
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
             },
             {
-              "user_condition": {
-                "id": "6a72bbee2842d6338cbae513"
-              }
+              "$or": [
+                {
+                  "created_by_id": "{{user.id}}"
+                },
+                {
+                  "user_condition": {
+                    "id": "6a72bbee2842d6338cbae513"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -104,23 +123,42 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "$or": [
+          "$and": [
             {
-              "created_by_id": "{{user.id}}"
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
             },
             {
-              "data.user_email": "{{user.email}}"
-            },
-            {
-              "user_condition": {
-                "id": "6a72bbee2842d6338cbae513"
-              }
+              "$or": [
+                {
+                  "created_by_id": "{{user.id}}"
+                },
+                {
+                  "data.user_email": "{{user.email}}"
+                },
+                {
+                  "user_condition": {
+                    "id": "6a72bbee2842d6338cbae513"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -137,15 +175,34 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "id": "6a72bbee2842d6338cbae513"
-          }
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
+            },
+            {
+              "user_condition": {
+                "id": "6a72bbee2842d6338cbae513"
+              }
+            }
+          ]
         }
       ]
     },
@@ -160,15 +217,34 @@
             },
             {
               "user_condition": {
-                "portal_approved": true
+                "role": "user"
               }
             }
           ]
         },
         {
-          "user_condition": {
-            "id": "6a72bbee2842d6338cbae513"
-          }
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user",
+                    "data.portal_approved": true
+                  }
+                }
+              ]
+            },
+            {
+              "user_condition": {
+                "id": "6a72bbee2842d6338cbae513"
+              }
+            }
+          ]
         }
       ]
     }

@@ -45,22 +45,49 @@
     "property_name"
   ],
   "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__service_only__"
+      }
+    },
     "read": {
-      "$or": [
+      "$and": [
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            }
+          ]
         },
         {
-          "user_condition": {
-            "portal_approved": true
-          }
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.portal_approved": true
+              }
+            }
+          ]
         }
       ]
     },
-    "create": false,
-    "update": false,
+    "update": {
+      "user_condition": {
+        "role": "__service_only__"
+      }
+    },
     "delete": false
   }
 }
