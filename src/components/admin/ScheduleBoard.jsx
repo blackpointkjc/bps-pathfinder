@@ -952,7 +952,7 @@ export default function ScheduleBoard({ embedded=false, onWeekChange, onScheduli
           special_instructions: String(row?.special_instructions || '').trim(),
           shift_type: 'normal',
           is_open: officerEmail === 'OPEN' || row?.is_open === true,
-          is_split_shift: row?.is_split_shift === true || endTime <= startTime,
+          is_split_shift: isOvernightShift({start_time:startTime,end_time:endTime}),
           linked_shift_id: '',
         });
       });
@@ -979,7 +979,7 @@ export default function ScheduleBoard({ embedded=false, onWeekChange, onScheduli
       const updates = pdfImportRows.filter(row => row._action === 'update' && row._existingId);
       const creates = pdfImportRows.filter(row => row._action !== 'update');
       const staleContinuationIds = new Set();
-      for (const row of pdfImportRows.filter(item => item.is_split_shift && item.end_time <= item.start_time)) {
+      for (const row of pdfImportRows.filter(isOvernightShift)) {
         const nextDate = format(addDays(parseISO(row.shift_date), 1), 'yyyy-MM-dd');
         schedules.filter(existing =>
           existing.shift_date === nextDate
@@ -1262,9 +1262,9 @@ Make sure all dates are in YYYY-MM-DD format.` ,
       const dateCompare = displayDateA.localeCompare(displayDateB);
       if (dateCompare !== 0) return dateCompare;
       
-      // Within same display date: regular shifts first, then split shifts
-      if (!a.is_split_shift && b.is_split_shift) return -1;
-      if (a.is_split_shift && !b.is_split_shift) return 1;
+      // Within same display date: daytime shifts first, then overnight shifts
+      if (!isOvernightShift(a) && isOvernightShift(b)) return -1;
+      if (isOvernightShift(a) && !isOvernightShift(b)) return 1;
       
       // Within same category, sort by start time
       const timeA = parseInt(a.start_time.replace(':', ''));
@@ -1937,9 +1937,9 @@ Make sure all dates are in YYYY-MM-DD format.` ,
               const dateCompare = displayDateA.localeCompare(displayDateB);
               if (dateCompare !== 0) return dateCompare;
               
-              // Regular shifts first, then split shifts
-              if (!a.is_split_shift && b.is_split_shift) return -1;
-              if (a.is_split_shift && !b.is_split_shift) return 1;
+              // Daytime shifts first, then overnight shifts
+              if (!isOvernightShift(a) && isOvernightShift(b)) return -1;
+              if (isOvernightShift(a) && !isOvernightShift(b)) return 1;
               
               // Sort by start time
               return a.start_time.localeCompare(b.start_time);
@@ -1949,9 +1949,9 @@ Make sure all dates are in YYYY-MM-DD format.` ,
             const shiftHours = calculateShiftHours(s.start_time, s.end_time);
             // Display the saved start date.
             const displayDate = parseISO(s.shift_date);
-            return '<div style="margin:8px 0; padding:8px; background:#fafafa; border:1px solid #ddd; border-radius:6px; ' + (s.is_split_shift ? 'background:#f3e8ff; border-color:#a855f7; border-width:2px;' : '') + '">' +
+            return '<div style="margin:8px 0; padding:8px; background:#fafafa; border:1px solid #ddd; border-radius:6px; ' + (isOvernightShift(s) ? 'background:#f3e8ff; border-color:#a855f7; border-width:2px;' : '') + '">' +
               '<div style="font-weight:bold; color:#1e40af; font-size:10pt; margin-bottom:4px;">' + format(displayDate, 'MMM d, yyyy (EEEE)') + '</div>' +
-              '<div style="font-size:9pt;">' + s.start_time + ' - ' + s.end_time + ' at ' + s.location.split(':')[0] + ' (' + shiftHours.toFixed(2) + 'h)' + (s.is_split_shift ? ' <span style="color:#7c3aed; font-weight:bold; margin-left:8px;">(Overnight Shift)</span>' : '') + '</div>' +
+              '<div style="font-size:9pt;">' + s.start_time + ' - ' + s.end_time + ' at ' + s.location.split(':')[0] + ' (' + shiftHours.toFixed(2) + 'h)' + (isOvernightShift(s) ? ' <span style="color:#7c3aed; font-weight:bold; margin-left:8px;">(Overnight Shift)</span>' : '') + '</div>' +
               (s.site_details ? '<div style="font-size:8pt; color:#666; margin-top:6px; padding:6px; background:#e8f4f8; border-left:3px solid #0ea5e9;">Site Details: ' + s.site_details + '</div>' : '') +
               (s.special_instructions ? '<div style="font-size:8pt; color:#854d0e; margin-top:6px; padding:6px; background:#fef3c7; border-left:3px solid #f59e0b;">Instructions: ' + s.special_instructions + '</div>' : '') +
             '</div>';
@@ -2359,9 +2359,9 @@ Make sure all dates are in YYYY-MM-DD format.` ,
       return format(weekStart, 'yyyy-MM-dd');
     };
 
-    // Check for split shifts (only those explicitly marked as split shifts)
+    // A split assignment requires a valid link to a separate shift; midnight alone is not a split.
     periodSchedules.forEach(schedule => {
-      if (schedule.is_split_shift) {
+      if (linkedPeers.has(String(schedule.id))) {
         const officer = allUsers.find(u => u.email === schedule.officer_email);
         results.splitShifts.push({
           date: schedule.shift_date,
@@ -2948,18 +2948,18 @@ Return ONLY a JSON array of suggestion objects with this structure:
                     
                     return daysInRange.map((day) => {
                       const dateStr = format(day, 'yyyy-MM-dd');
-                      // Filter schedules where the shift either starts on this day, or is a split shift ending on this day
+                      // Include shifts that start today or overnight shifts that end today
                       const daySchedules = printOfficerData.schedules
                         .filter(s => {
                           const shiftStartDate = parseISO(s.shift_date);
                           const shiftEndDate = isOvernightShift(s) ? addDays(shiftStartDate, 1) : shiftStartDate;
                           return format(shiftStartDate, 'yyyy-MM-dd') === dateStr || 
-                                 (s.is_split_shift && format(shiftEndDate, 'yyyy-MM-dd') === dateStr);
+                                 (isOvernightShift(s) && format(shiftEndDate, 'yyyy-MM-dd') === dateStr);
                         })
                         .sort((a,b) => {
-                          // Sort split shifts (starting previous day) before normal shifts on this day
-                          const aIsOvernightEndingToday = a.is_split_shift && format(addDays(parseISO(a.shift_date), 1), 'yyyy-MM-dd') === dateStr;
-                          const bIsOvernightEndingToday = b.is_split_shift && format(addDays(parseISO(b.shift_date), 1), 'yyyy-MM-dd') === dateStr;
+                          // Sort overnight shifts (starting previous day) before shifts starting today
+                          const aIsOvernightEndingToday = isOvernightShift(a) && format(addDays(parseISO(a.shift_date), 1), 'yyyy-MM-dd') === dateStr;
+                          const bIsOvernightEndingToday = isOvernightShift(b) && format(addDays(parseISO(b.shift_date), 1), 'yyyy-MM-dd') === dateStr;
                           if (aIsOvernightEndingToday && !bIsOvernightEndingToday) return -1;
                           if (!aIsOvernightEndingToday && bIsOvernightEndingToday) return 1;
                           return a.start_time.localeCompare(b.start_time);
@@ -3106,7 +3106,7 @@ Return ONLY a JSON array of suggestion objects with this structure:
                                       return (
                                         <td key={day.toString()} className="border border-slate-400 p-1 text-center">
                                           {daySchedules.map((schedule, idx) => (
-                                            <div key={idx} className={`text-[7px] leading-tight mb-0.5 ${schedule.is_open ? 'bg-cyan-100' : ''} ${schedule.is_split_shift ? 'bg-purple-100' : ''}`}>
+                                            <div key={idx} className={`text-[7px] leading-tight mb-0.5 ${schedule.is_open ? 'bg-cyan-100' : ''} ${linkedPeers.has(String(schedule.id)) ? 'bg-purple-100' : ''}`}>
                                               {schedule.start_time}-{schedule.end_time}{schedule.attendance_status && schedule.attendance_status !== 'scheduled' ? ` · ${schedule.attendance_status.replaceAll('_', ' ').toUpperCase()}` : ''}
                                             </div>
                                           ))}
@@ -3184,7 +3184,7 @@ Return ONLY a JSON array of suggestion objects with this structure:
               <div>
                 <h3 className="font-bold text-purple-900 mb-3 flex items-center gap-2">
                   <Clock className="w-5 h-5" />
-                  Split Shifts (Overnight) ({overlapResults.splitShifts.length})
+                  Linked split segments ({overlapResults.splitShifts.length})
                 </h3>
                 {overlapResults.splitShifts.length > 0 ? (
                   <ScrollArea className="h-48 bg-white rounded-lg border border-purple-200">
@@ -3192,13 +3192,13 @@ Return ONLY a JSON array of suggestion objects with this structure:
                       {overlapResults.splitShifts.map((shift, idx) => (
                         <div key={idx} className="bg-purple-50 p-3 rounded border border-purple-200">
                           <p><strong>{shift.officer}</strong></p>
-                          <p className="text-sm">Week of {format(parseISO(shift.date), 'MMM d, yyyy')}: {shift.time} at {shift.location}</p>
+                          <p className="text-sm">{format(parseISO(shift.date), 'MMM d, yyyy')}: {shift.time} at {shift.location}</p>
                         </div>
                       ))}
                     </div>
                   </ScrollArea>
                 ) : (
-                  <p className="text-slate-600 bg-slate-50 p-3 rounded border border-slate-200">No split shifts found</p>
+                  <p className="text-slate-600 bg-slate-50 p-3 rounded border border-slate-200">No linked split shifts found</p>
                 )}
               </div>
 
@@ -3319,7 +3319,7 @@ Return ONLY a JSON array of suggestion objects with this structure:
                           {shift.partner_officer_email && <p className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-blue-300"><Users className="h-3.5 w-3.5"/>Partner: {getOfficerName(shift.partner_officer_email)}</p>}
                           <div className="mt-2 flex flex-wrap gap-2 text-xs">
                             <Badge className="border border-blue-700/50 bg-blue-950/40 text-blue-200">{shift.start_time}–{shift.end_time}</Badge>
-                            {isOvernightShift(shift) && <Badge className="border border-purple-700/50 bg-purple-950/40 text-purple-200">Overnight</Badge>}
+                            {isOvernightShift(shift) && <Badge className="border border-blue-700/50 bg-blue-950/40 text-blue-200">Overnight</Badge>}
                             {linkedPeers.has(String(shift.id)) && <Badge className="border border-violet-700/50 bg-violet-950/40 text-violet-200">Linked split shift</Badge>}
                             {shift.is_open && <Badge className="border border-cyan-700/50 bg-cyan-950/40 text-cyan-200">Open</Badge>}
                             {shift.attendance_status && shift.attendance_status !== 'scheduled' && <Badge className="border border-red-700/50 bg-red-950/40 text-red-200">{shift.attendance_status.replaceAll('_', ' ').toUpperCase()}</Badge>}
@@ -3434,10 +3434,11 @@ Return ONLY a JSON array of suggestion objects with this structure:
                                                 {...provided.draggableProps}
                                                 className={`mb-1 cursor-move rounded border px-1.5 py-1.5 text-left text-[9px] font-semibold leading-tight transition-colors ${
                                                   snapshot.isDragging ? 'border-blue-400 bg-blue-900/70 shadow-lg' : 'border-blue-800/60 bg-blue-950/35 hover:border-blue-600 hover:bg-blue-950/55'
-                                                } ${(isOvernightShift(schedule) || linkedPeers.has(String(schedule.id))) ? 'border-purple-700/60 bg-purple-950/35 hover:bg-purple-950/55' : ''}`}
+                                                } ${linkedPeers.has(String(schedule.id)) ? 'border-purple-700/60 bg-purple-950/35 hover:bg-purple-950/55' : ''}`}
                                               >
                                                 <div className="min-w-0">
                                                   <span className="block whitespace-nowrap text-center text-[9px] font-bold tabular-nums text-white" title={`${schedule.start_time}-${schedule.end_time}`}>{schedule.start_time}-{schedule.end_time}</span>
+                                                  {isOvernightShift(schedule) && <span className="block text-center text-[8px] font-semibold text-blue-300">Overnight</span>}
                                                   {linkedPeers.has(String(schedule.id)) && <span className="block text-center text-[8px] font-bold text-violet-300" title={linkedPeers.get(String(schedule.id)).map(row => row.shift_date + ' ' + shiftTimeLabel(row)).join(' / ')}>Linked split</span>}
                                                   <div className="mt-1 flex items-center justify-end gap-1 border-t border-blue-800/40 pt-1">
                                                     <button

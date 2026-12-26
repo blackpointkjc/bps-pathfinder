@@ -26,7 +26,6 @@ export const DUPLICATE_ROUTES={
  AdminEquipment:['AdminAssets',{asset_view:'equipment'},'Equipment'],
  AdminPlannedShifts:['AdminScheduling',{admin_schedule_tool:'planned'},'Staffing plans'],
  AdminShiftBids:['AdminScheduling',{admin_schedule_tool:'bids'},'Open shifts & bids'],
- AdminAIScheduling:['AdminScheduling',{admin_schedule_tool:'assistant'},'Scheduling assistant'],
  AdminAbsenceCoverage:['PersonnelCenter',{view:'availability'},'Absence coverage'],
 };
 export function duplicateRouteUrl(page,search='',allowed=()=>true){

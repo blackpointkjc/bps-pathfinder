@@ -16,7 +16,6 @@ const quickByRole={
  support:[['AdminSupportStaffClock','Review or record work time']],
  accounting:[['AccountingPayroll','Prepare payroll transfer'],['AccountingExpenses','Review expenses'],['AccountingInvoices','Review invoices'],['PayrollDates','Review pay dates']],
  standards:[['ProfessionalStandards','Review investigation workload']],
- client:[['ClientReports','Review reports'],['ClientSpecialRequests','Review service requests'],['ClientSchedule','Review coverage']],
  student:[['StudentPortal','Continue assigned learning']],
  visitor:[['VisitorPortal','Visit account portal']],
 };
@@ -82,6 +81,8 @@ function PersonalQueue({user,role,preview}){
 }
 export default function WorkspaceActionDashboard({user,preview=false}){
  const centers=allowedCenters(user);const {counts}=useWorkspaceUnread();
+ // Client accounts have their own property dashboard; keep staff action queues out of it.
+ if(centers.includes('client'))return null;
  const roles=[];if(centers.includes('admin')&&valid(user,'AdminDashboard'))roles.push('admin');
  if(hasFullHrWorkspace(user)&&valid(user,'HROverview'))roles.push('hr');
  if(!roles.includes('admin')&&centers.includes('supervisor')&&valid(user,'SupervisorOverview'))roles.push('supervisor_reports');

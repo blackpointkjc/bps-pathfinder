@@ -17,7 +17,7 @@ export const TOOL_FAMILIES=[
  family('report-review','Report review',['AdminReports','AdminClientReports','AdminClientFeedback','PathfinderReports']),
  family('command','Command oversight',['SupervisorOverview','SupervisorFieldOversight','SupervisorCommandBoard','SupervisorTasks']),
  family('analytics','Department analytics',['AdminDashboard','AdminAnalytics']),
- family('schedule','Schedules & coverage',['Schedule','AdminScheduling','DutySupervisorScheduling','OpenShifts','OfficerAvailability','AdminPlannedShifts','AdminShiftBids','AdminAIScheduling']),
+ family('schedule','Schedules & coverage',['Schedule','AdminScheduling','DutySupervisorScheduling','OpenShifts','OfficerAvailability','AdminPlannedShifts','AdminShiftBids']),
  family('attendance','Employee time & attendance',['ManageTimeEntries','AdminDutyAttendance','SupervisorDutyTimeline','AdminSupportStaffClock'],{HRCenter:'ManageTimeEntries'}),
  family('leave','Leave & time requests',['TimeRequests','AdminPTOApproval','SupervisorCallOuts','AdminPTOReview','AdminManualPTO','AdminPTOLossReport']),
  family('personnel','Personnel & organization',['PersonnelCenter',...PERSONNEL_PAGES,'AdminAbsenceCoverage'],Object.fromEntries(PERSONNEL_PAGES.map(page=>[page,'PersonnelCenter']))),
@@ -42,7 +42,7 @@ const tabLabels={
  VATrespassNotices:'Virginia',MDTrespassNotices:'Maryland',VACriminalComplaints:'Virginia',MDCriminalComplaints:'Maryland',
  TimeRequests:'My requests',AdminPTOApproval:'Approvals',AdminManualPTO:'Adjust balances',AdminPTOLossReport:'PTO history',
  ManageTimeEntries:'Employee time records',HRManageCompanyEmployees:'HR employee records',ManageCompanyEmployees:'Company directory',
- Schedule:'My schedule',OfficerAvailability:'My availability',AdminScheduling:'Manage schedule',AdminAIScheduling:'Scheduling assistant',
+ Schedule:'My schedule',OfficerAvailability:'My availability',AdminScheduling:'Manage schedule',
  PayrollDates:'Pay dates',OfficerPayrollDates:'My pay dates',AdminPayroll:'Payroll administration',AccountingPayroll:'Payroll processing',
  AdminQRCenter:'Site checkpoint workbench',AdminQRCheckpoints:'Checkpoint directory',AdminQRPrintManager:'Print labels',AdminQRReports:'Verification reports',
 };

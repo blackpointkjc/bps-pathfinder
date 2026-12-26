@@ -1,5 +1,4 @@
 import { useSearchParams } from 'react-router-dom';
-import AdminAIScheduling from '@/pages/AdminAIScheduling';
 import { useAuth } from '@/lib/AuthContext';
 import { useState } from 'react';
 import { addWeeks, startOfWeek, format } from 'date-fns';
@@ -12,7 +11,6 @@ import AdminPTOApproval from '@/pages/AdminPTOApproval';
 import AdminSpecialRequests from '@/pages/AdminSpecialRequests';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 const ACTIONS={
- assistant:{title:'Scheduling assistant',description:'Generate and review staffing schedules.',component:AdminAIScheduling},
  fleet:{title:'Assign a vehicle',description:'Reserve a car for an officer, date and time.',component:FleetVehicleAssignments},
  duty:{title:'Assign duty supervisor',description:'Assign command coverage, fill seven days or copy coverage.',component:DutySupervisorScheduling},
  planned:{title:'Staffing plans',description:'Recurring post requirements and planned shifts.',component:AdminPlannedShifts},

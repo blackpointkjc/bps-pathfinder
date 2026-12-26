@@ -488,7 +488,7 @@ export default function Schedule() {
                       {daySchedules.map((schedule) => {
                         const isOvernight = isOvernightShift(schedule);
                         const related = linkedPeers.get(String(schedule.id)) || [];
-                        const isSplitShift = isOvernight || related.length > 0;
+                        const isSplitShift = related.length > 0;
                         
                         return (
                           <div key={schedule.id} className={`rounded-xl border p-2.5 ${isSplitShift ? 'border-purple-700/60 bg-purple-950/20' : 'border-blue-700/50 bg-blue-950/20'}`}>
@@ -498,7 +498,7 @@ export default function Schedule() {
                                   <Clock className={`h-4 w-4 ${isSplitShift ? 'text-purple-400' : 'text-blue-400'}`} />
                                   <span className="text-sm font-black text-white xl:text-[13px]">{schedule.start_time}–{schedule.end_time}</span>
                                 </div>
-                                {isOvernight && <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[9px] font-bold text-purple-300">OVERNIGHT</span>}
+                                {isOvernight && <span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[9px] font-bold text-blue-300">OVERNIGHT</span>}
                                 {related.length > 0 && <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[9px] font-bold text-purple-300">LINKED SPLIT</span>}
                                 {callOutForShift(schedule) && <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-[9px] font-black text-red-300">Called out</span>}
                               </div>

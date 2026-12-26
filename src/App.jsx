@@ -365,6 +365,7 @@ const AuthenticatedApp = () => {
           }
         />
       ))}
+      <Route path="/AdminAIScheduling" element={<Navigate replace to={canAccessPage(user,'AdminScheduling')?'/AdminScheduling':'/Home'} />} />
       <Route path="*" element={<PageNotFound />} />
         </Routes>
       </div>

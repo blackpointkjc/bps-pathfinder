@@ -76,7 +76,6 @@ export const OPERATIONS_MODULES=[
   item('AdminPlannedShifts','Planned shifts',CalendarDays),
   item('AdminAbsenceCoverage','Absence coverage',CalendarDays),
   item('AdminShiftBids','Shift bids',ClipboardCheck),
-  item('AdminAIScheduling','Scheduling assistant',CalendarDays),
   item('AdminDutyAttendance','Duty attendance',Clock3),
   item('ManageTimeEntries','Employee time records',Clock3),
   item('AdminSupportStaffClock','Support time clock',Clock3),
