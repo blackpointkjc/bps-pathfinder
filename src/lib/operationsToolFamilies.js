@@ -2,30 +2,30 @@
 // Entries are ordered by the preferred landing page; only granted pages are used.
 import {operationsModules,searchOperations} from './operationsWorkspace.js';
 import {PERSONNEL_PAGES,PERSONNEL_VIEWS,PERSONNEL_LABELS} from './personnelCenter.js';
+import {DUPLICATE_ROUTES,duplicateRouteParams} from './duplicateRoutes.js';
 import {canAccessPage} from './workspaceAccess.js';
 const family=(id,label,pages,aliases={},native=false)=>({id,label,pages,aliases,native});
 export const TOOL_FAMILIES=[
  family('cad','CAD command console',['CADCenter','CommandDashboard','Navigation','UnitStatus','BOLOAlerts','CallHistory','CadResponseAnalytics'],{},true),
  family('tracking','Unit tracking',['AdminLocationTracker','ActiveTracker']),
  family('site-checks','Supervisor site checks',['SupervisorDailyCode','AdminSupervisorCodes']),
- family('checkpoints','Patrol checkpoint management',['AdminQRCenter','AdminQRCheckpoints','AdminQRPrintManager','AdminQRReports']),
+ family('checkpoints','Site operations & patrol verification',['AdminQRCenter','AdminQRCheckpoints','AdminQRPrintManager','AdminQRReports','AdminPropertyDutyRules']),
  family('handover','Shift handover',['ShiftHandover','SupervisorShiftHandover']),
  family('trespass','Trespass notices',['VATrespassNotices','MDTrespassNotices']),
  family('complaints','Criminal complaints',['VACriminalComplaints','MDCriminalComplaints']),
  family('shift-reports','Shift & activity reports',['DailyActivityReports','ShiftReports','DispatcherShiftReports']),
- family('report-review','Report review',['AdminReports','AdminClientReports','PathfinderReports']),
+ family('report-review','Report review',['AdminReports','AdminClientReports','AdminClientFeedback','PathfinderReports']),
  family('command','Command oversight',['SupervisorOverview','SupervisorFieldOversight','SupervisorCommandBoard','SupervisorTasks']),
  family('analytics','Department analytics',['AdminDashboard','AdminAnalytics']),
- family('schedule','Schedules & coverage',['Schedule','AdminScheduling','DutySupervisorScheduling','OpenShifts','OfficerAvailability','AdminPlannedShifts','AdminAbsenceCoverage','AdminShiftBids','AdminAIScheduling']),
+ family('schedule','Schedules & coverage',['Schedule','AdminScheduling','DutySupervisorScheduling','OpenShifts','OfficerAvailability','AdminPlannedShifts','AdminShiftBids','AdminAIScheduling']),
  family('attendance','Employee time & attendance',['ManageTimeEntries','AdminDutyAttendance','SupervisorDutyTimeline','AdminSupportStaffClock'],{HRCenter:'ManageTimeEntries'}),
  family('leave','Leave & time requests',['TimeRequests','AdminPTOApproval','SupervisorCallOuts','AdminPTOReview','AdminManualPTO','AdminPTOLossReport']),
- family('personnel','Personnel & organization',['PersonnelCenter',...PERSONNEL_PAGES],Object.fromEntries(PERSONNEL_PAGES.map(page=>[page,'PersonnelCenter']))),
+ family('personnel','Personnel & organization',['PersonnelCenter',...PERSONNEL_PAGES,'AdminAbsenceCoverage'],Object.fromEntries(PERSONNEL_PAGES.map(page=>[page,'PersonnelCenter']))),
  family('performance','Performance & reviews',['OfficerPerformanceReviews','MyPerformanceAnalytics','SupervisorPerformanceReview']),
  family('accountability','Field accountability',['SupervisorInspections','SupervisorWriteUps','SupervisorUseOfForce','SupervisorComplaints']),
- family('training','Training & courses',['OfficerTraining','TrainerOverview','AdminTraining','ManageStudents']),
- family('certification','Certification & records',['AdminTrainingCompliance','TrainingComplianceTracker','AdminCertificationAlerts','TrainingRecords','AdminDocuments'],{TrainingManageCompanyEmployees:'AdminTrainingCompliance'}),
- family('sites','Sites & property rules',['AdminLocations','AdminPropertyDutyRules','AdminGeofenceAlerts']),
- family('fleet','Fleet & equipment',['FleetVehicleAssignments','AdminEquipment','AdminAssets']),
+ family('training-management','Training management',['TrainerCenter','TrainerOverview','AdminTraining','ManageStudents','AdminTrainingCompliance','TrainingComplianceTracker','AdminCertificationAlerts','TrainingRecords','AdminDocuments','TrainingManageCompanyEmployees']),
+ family('sites','Sites & property rules',['AdminLocations','AdminGeofenceAlerts']),
+ family('fleet','Fleet & equipment',['AdminAssets','AdminEquipment','FleetVehicleAssignments']),
  family('messages','Messages',['OfficerInbox','OfficerChat','SupervisorChat','AdminMessages'],{TeamChat:'OfficerChat'}),
  family('announcements','Announcements',['Announcements','AdminAnnouncements']),
  family('payroll','Payroll & pay dates',['AccountingPayroll','AdminPayroll','PayrollDates','OfficerPayrollDates','AdminPayrollConfig'],{OfficerPayrollDates:'PayrollDates'}),
@@ -34,7 +34,7 @@ export const TOOL_FAMILIES=[
  family('property-calls','Property calls & alerts',['ClientAlerts','ClientCallHistory']),
  family('property-reports','Property & patrol reports',['ClientReports','ClientQRReports']),
  family('service-requests','Service requests',['ClientSpecialRequests','AdminSpecialRequests']),
- family('feedback','Service feedback',['ClientFeedback','AdminClientFeedback']),
+
 ];
 const tabLabels={
  OfficerInbox:'Teams inbox',OfficerChat:'Field channel',SupervisorChat:'Command channel',AdminMessages:'Message administration',
@@ -53,14 +53,14 @@ export function consolidatedOperationsModules(user){
  for(const f of TOOL_FAMILIES){
   // Keep BOLO available as its own tool to dispatch-only staff. CAD already contains its own navigation.
   if(f.native&&!all.has('CADCenter'))continue;
-  const aliases={...f.aliases};
+  const aliases={...f.aliases,...Object.fromEntries(f.pages.flatMap(page=>DUPLICATE_ROUTES[page]&&all.has(DUPLICATE_ROUTES[page][0])?[[page,DUPLICATE_ROUTES[page][0]]]:[]))};
   const memberPages=[...new Set([...f.pages,...Object.keys(aliases)])].filter(p=>all.has(p));
   if(f.native&&canAccessPage(user,'CadResponseAnalytics'))memberPages.push('CadResponseAnalytics');
   const tabs=f.pages.filter(p=>all.has(p)&&!(aliases[p]&&all.has(aliases[p]))).map(p=>({...all.get(p),tabLabel:tabLabels[p]||all.get(p).label}));
   if(!tabs.length)continue;
   const primary=tabs[0];
   // Existing CAD page handles its own tabs; alternative legacy routes remain accessible.
-  const entry={...primary,label:tabs.length>1||f.id==='messages'?f.label:primary.label,detail:f.id==='personnel'?primary.detail:tabs.map(t=>t.label).join(' · '),familyId:f.id,memberPages,searchTerms:f.id==='personnel'?memberPages.map(p=>PERSONNEL_LABELS[p]||'').join(' '):undefined,sections:tabs,native:f.native,aliases};
+  const entry={...primary,label:tabs.length>1||['messages','training-management','checkpoints'].includes(f.id)?f.label:primary.label,detail:f.id==='personnel'?primary.detail:tabs.map(t=>t.label).join(' · '),familyId:f.id,memberPages,searchTerms:memberPages.map(p=>[PERSONNEL_LABELS[p],all.get(p)?.label,DUPLICATE_ROUTES[p]?.[2]].filter(Boolean).join(' ')).join(' '),sections:tabs,native:f.native,aliases};
   groups.set(f.id,entry);
   for(const page of memberPages)claimed.set(page,f.id);
  }
@@ -79,6 +79,7 @@ export function familyToolIndex(tools){
  return new Map(tools.flatMap(t=>familyPages(t).map(page=>[page,t])));
 }
 function memberDestination(tool,page){
+ if(DUPLICATE_ROUTES[page]&&tool.aliases?.[page]===DUPLICATE_ROUTES[page][0])return {...tool,targetPage:DUPLICATE_ROUTES[page][0],query:duplicateRouteParams(page)};
  if(tool.familyId==='personnel'&&PERSONNEL_VIEWS[page])return {...tool,targetPage:'PersonnelCenter',query:'view='+PERSONNEL_VIEWS[page]};
  if(tool.native&&page==='CadResponseAnalytics')return {...tool,targetPage:'CADCenter',query:'section=analysis&tool=response'};
  const destination=tool.sections?.find(t=>t.page===page)||tool.sections?.find(t=>t.page===tool.aliases?.[page]);
@@ -117,6 +118,8 @@ export function searchConsolidatedOperations(modules,query){
    const views=[...new Set(matching.map(p=>PERSONNEL_VIEWS[p]))];
    if(views.length===1)return memberDestination(tool,matching[0]);
   }
+  const aliasMatches=tool.memberPages.filter(p=>DUPLICATE_ROUTES[p]&&tool.aliases?.[p]===DUPLICATE_ROUTES[p][0]&&words.every(w=>DUPLICATE_ROUTES[p][2].toLowerCase().includes(w)));
+  if(aliasMatches.length===1)return {...memberDestination(tool,aliasMatches[0]),matchedLabel:DUPLICATE_ROUTES[aliasMatches[0]][2]};
   const matches=(t)=>words.every(w=>[t.label,t.tabLabel,t.page,t.detail].join(' ').toLowerCase().includes(w));
   const matching=tool.sections?.filter(matches)||[];
   return matching.length===1?{...memberDestination(tool,matching[0].page),matchedLabel:matching[0].label}:tool;

@@ -116,6 +116,7 @@ export const OPERATIONS_MODULES=[
  ]),
  group('training','Training & qualifications','Courses, student records, certifications, compliance and training documents.',GraduationCap,[
   item('OfficerTraining','My training',GraduationCap),
+  item('TrainerCenter','Training management',GraduationCap),
   item('TrainerOverview','Training overview',GraduationCap),
   item('AdminTraining','Build & assign training',BookOpen),
   item('ManageStudents','Students & approvals',Users),

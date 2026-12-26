@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { DCJS_COURSES } from '@/lib/certificationCatalog';
 import { comparePersonnel } from '@/utils/rankPolicy';
 import { confirmInApp } from '@/lib/inAppDialog';
@@ -75,7 +76,10 @@ const emptyAssignmentTraining = {
 };
 
 function AdminTrainingComplianceContent({ embedded = false }) {
-  const [activeTab, setActiveTab] = useState("officer-records");
+  const [complianceParams,setComplianceParams]=useSearchParams();
+  const requestedTab=complianceParams.get('compliance_view');
+  const activeTab=['officer-records','review','assignments','templates','overview','alerts'].includes(requestedTab)?requestedTab:'officer-records';
+  const setActiveTab=tab=>{const next=new URLSearchParams(complianceParams);next.set('compliance_view',tab);setComplianceParams(next,{replace:true});};
   const [showRequirementDialog, setShowRequirementDialog] = useState(false);
   const [showAssignDialog, setShowAssignDialog] = useState(false);
   const [showRecordDialog, setShowRecordDialog] = useState(false);

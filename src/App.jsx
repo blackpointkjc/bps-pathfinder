@@ -1,6 +1,7 @@
+import { duplicateRouteUrl } from './lib/duplicateRoutes';
 import { personnelAliasUrl } from './lib/personnelCenter';
 import HelpMe from '@/pages/HelpMe';
-import { allowedCenters, exclusiveIdentity } from '@/lib/workspaceAccess';
+import { allowedCenters, exclusiveIdentity, canAccessPage } from '@/lib/workspaceAccess';
 import { legacyHrTimeDestination } from '@/lib/hrWorkspaceNavigation';
 import {AIReviewGuard} from '@/components/AIRewriteField';
 import {authEntry} from '@/lib/portalAuthFlow';
@@ -357,6 +358,7 @@ const AuthenticatedApp = () => {
           element={
             ({AdminComplaints:'complaints',AdminCommendations:'commendations',AdminConfidentialReports:'confidential',AdminPerformanceReviews:'reviews',AdminSupervisorReports:'approvals',})[path]
               ? <Navigate replace to={'/ProfessionalStandards?section='+({AdminComplaints:'complaints',AdminCommendations:'commendations',AdminConfidentialReports:'confidential',AdminPerformanceReviews:'reviews',AdminSupervisorReports:'approvals',})[path]} />
+              : duplicateRouteUrl(path,location.search,page=>canAccessPage(user,page)) ? <LayoutWrapper currentPageName={path}><Navigate replace to={duplicateRouteUrl(path,location.search,page=>canAccessPage(user,page))} /></LayoutWrapper>
               : personnelAliasUrl(path,location.search) ? <LayoutWrapper currentPageName={path}><Navigate replace to={personnelAliasUrl(path,location.search)} /></LayoutWrapper>
               : ['AccountingTaxLiability','AccountingW2Generator'].includes(path) ? <Navigate replace to='/AccountingPayroll' />
               : <LayoutWrapper currentPageName={path}><Page /></LayoutWrapper>

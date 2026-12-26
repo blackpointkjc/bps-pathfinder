@@ -1,4 +1,6 @@
-import {Navigate} from 'react-router-dom';
+import { useAuth } from '@/lib/AuthContext';
+import { canAccessPage } from '@/lib/workspaceAccess';
+import {Navigate,useSearchParams} from 'react-router-dom';
 import { findDirectoryUser, getCurrentDirectoryUser, listDirectoryLocations, listDirectoryUsers, primaryDirectoryEmail } from '@/lib/appDirectory';
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
@@ -1580,30 +1582,20 @@ const REPORT_WORKSPACES = [
   ['feedback','Client Feedback'],
 ];
 export default function AdminReports(){
-  const initial = () => {
-    const params=new URLSearchParams(window.location.search);
-    const candidate=params.get('report_view')||params.get('admin_reports_quality_tool')||'allreports';
-    return REPORT_WORKSPACES.some(([id])=>id===candidate)?candidate:'allreports';
-  };
-  const [active,setActive]=useState(initial);
-  const legacyParams=new URLSearchParams(window.location.search);
-  const legacyReview=legacyParams.get('report_view')||legacyParams.get('admin_reports_quality_tool');
-  const movedReview={supervisorreports:'approvals',complaints:'complaints',commendations:'commendations',confidential:'confidential'}[legacyReview];
-
-  const change=view=>{
-    setActive(view);
-    const url=new URL(window.location.href);
-    url.searchParams.set('report_view',view);
-    url.searchParams.delete('admin_reports_quality_tool');
-    window.history.replaceState({},'',url.pathname+url.search);
-  };
+  const {user}=useAuth();
+  const [params,setParams]=useSearchParams();
+  const views=REPORT_WORKSPACES.filter(([id])=>id!=='cadreports'||canAccessPage(user,'PathfinderReports'));
+  const candidate=params.get('report_view')||params.get('admin_reports_quality_tool')||'allreports';
+  const active=views.some(([id])=>id===candidate)?candidate:'allreports';
+  const movedReview={supervisorreports:'approvals',complaints:'complaints',commendations:'commendations',confidential:'confidential'}[candidate];
+  const change=view=>{const next=new URLSearchParams(params);next.set('report_view',view);next.delete('admin_reports_quality_tool');setParams(next,{replace:true});};
   if(movedReview)return <Navigate replace to={'/ProfessionalStandards?section='+movedReview}/>;
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#314b65] bg-[#0b1c2e] px-3 py-3 text-white">
       <div className="min-w-0 flex-1"><h1 className="text-base font-bold">Report Review</h1><p className="text-xs text-slate-400">Reports, reviews, parking, residents and records — one workspace</p></div>
       <label className="min-w-[210px] flex-1 text-[11px] font-semibold text-cyan-200 sm:flex-none">Review category
         <select aria-label="Select report review category" value={active} onChange={event=>change(event.target.value)} className="mt-1 block h-10 w-full min-w-[230px] max-w-[330px] rounded-lg border border-[#426786] bg-[#102b44] px-3 text-sm font-bold text-white">
-          {REPORT_WORKSPACES.map(([id,label])=><option key={id} value={id}>{label}</option>)}
+          {views.map(([id,label])=><option key={id} value={id}>{label}</option>)}
         </select>
       </label>
     </div>
