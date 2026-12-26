@@ -79,11 +79,13 @@ Deno.serve(async (req) => {
     const activeOwn=(assignments || []).filter((row:any)=>!['cleared','cancelled','canceled'].includes(String(row.status||'').toLowerCase()));
     if(!activeOwn.length && assignedIds.some((id:string)=>aliases.includes(id))) {
       if(isDispatchDuty(officerRecord))return dispatchDutyConflict();
-      await base44.asServiceRole.entities.CallAssignment.create({call_id,unit_id:user.id,role:(allForCall||[]).some((a:any)=>!aliases.includes(String(a.unit_id))&&!['cleared','cancelled','canceled'].includes(String(a.status).toLowerCase()))?'backup':'primary',assigned_at:call.time_dispatched||call.created_date||now,status:assignmentStatus,...(status==='Acknowledged'?{accepted_at:now}:{}),...(status==='Cleared'?{cleared_at:now,description:String(disposition).trim().slice(0,1000)}:{})});
+      await base44.asServiceRole.entities.CallAssignment.create({call_id,unit_id:user.id,role:(allForCall||[]).some((a:any)=>!aliases.includes(String(a.unit_id))&&!['cleared','cancelled','canceled'].includes(String(a.status).toLowerCase()))?'backup':'primary',assigned_at:call.time_dispatched||call.created_date||now,status:assignmentStatus,...(['Acknowledged','Enroute','On Scene'].includes(status)?{accepted_at:now,acknowledgement_source:'manual'}:{}),...(status==='Enroute'?{enroute_at:now}:{}),...(status==='On Scene'?{on_scene_at:now,arrival_source:'manual'}:{}),...(status==='Cleared'?{cleared_at:now,description:String(disposition).trim().slice(0,1000)}:{})});
     }
     await Promise.all(activeOwn.map(async (assignment:any) => {
       const patch: Record<string, unknown> = { status: assignmentStatus };
-      if (status === 'Acknowledged' && !assignment.accepted_at) patch.accepted_at = now;
+      if (['Acknowledged','Enroute','On Scene'].includes(status) && !assignment.accepted_at) {patch.accepted_at=now;patch.acknowledgement_source='manual';}
+      if(status==='Enroute'&&!assignment.enroute_at)patch.enroute_at=now;
+      if(status==='On Scene'&&!assignment.on_scene_at){patch.on_scene_at=now;patch.arrival_source='manual';}
       if (status === 'Cleared') patch.cleared_at = now;
       if (status === 'Cleared' && disposition) patch.description = `${assignment.description || ''} Disposition: ${String(disposition).trim()}`.trim().slice(0, 1000);
       await base44.asServiceRole.entities.CallAssignment.update(assignment.id, patch);

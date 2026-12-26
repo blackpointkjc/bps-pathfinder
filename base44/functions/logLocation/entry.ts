@@ -1,3 +1,4 @@
+import {gpsResponseProgress} from './responseProgress.ts';
 import {isDispatchDuty} from "../../shared/dispatchDuty.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { isOutOfOffice } from './absencePolicy.ts';
@@ -354,83 +355,50 @@ Deno.serve(async (req) => {
       ));
     }
 
-    // Automatically place an assigned officer On Scene when the accepted live GPS
-    // fix is within 50 feet (15.24m) of the call. This runs on the backend location
-    // write, so arrival does not depend on the dispatch page being open/foreground.
+    // One verified progression per existing GPS write. No scheduled GPS polling.
     const autoSceneTransitions: Array<{ call_id:string; distance_meters:number }> = [];
+    const autoResponseProgress: Array<{call_id:string;status:string}> = [];
     const officerOperationalStatus = String(user.status || primary?.status || '').trim().toLowerCase();
-    const shouldCheckArrival = acceptedForPosition
-      && acceptedAccuracy <= 100
-      && ['dispatched','enroute','en route'].includes(officerOperationalStatus);
-    if (shouldCheckArrival) {
-      const officerAssignments = await base44.asServiceRole.entities.CallAssignment
-        .filter({ unit_id: user.id }, '-assigned_at', 100)
-        .catch(() => []);
-      const activeAssignments = (officerAssignments || []).filter((assignment:any) =>
-        !['cleared','cancelled','canceled','on_scene'].includes(String(assignment.status || '').trim().toLowerCase())
-      );
-      for (const assignment of activeAssignments) {
-        const call = await base44.asServiceRole.entities.DispatchCall.get(assignment.call_id).catch(() => null);
-        if (!call || ['cleared','cancelled','canceled','closed','resolved','completed'].includes(String(call.status || '').trim().toLowerCase())) continue;
-        if (!hasCoordinates(call.latitude, call.longitude)) continue;
-        const arrivalDistance = distanceMeters(latitude, longitude, call.latitude, call.longitude);
-        if (!Number.isFinite(arrivalDistance) || arrivalDistance > 15.24) continue;
-
-        const latestOfficer=await base44.asServiceRole.entities.User.get(user.id).catch(()=>null);
-        if(!latestOfficer||!['dispatched','enroute','en route'].includes(String(latestOfficer.status||'').toLowerCase())||
-          Math.max(Date.parse(latestOfficer.status_since||'')||0,Date.parse(latestOfficer.last_updated||'')||0)>deviceFixAt)continue;
-        const arrivalAt = new Date(deviceFixAt).toISOString();
-        await base44.asServiceRole.entities.CallAssignment.update(assignment.id, {
-          status: 'on_scene',
-          accepted_at: assignment.accepted_at || assignment.assigned_at || arrivalAt,
-        }).catch(() => null);
-        await base44.asServiceRole.entities.DispatchCall.update(call.id, {
-          status: 'On Scene',
-          time_on_scene: call.time_on_scene || arrivalAt,
-        }).catch(() => null);
-        const callInfo = `${call.incident || 'Call for service'} · ${call.location || ''}`.slice(0, 500);
-        await base44.asServiceRole.entities.User.update(user.id, {
-          status: 'On Scene',
-          current_call_id: call.id,
-          current_call_info: callInfo,
-          status_since: arrivalAt,
-          last_updated: now,
-        }).catch(() => null);
-        await base44.asServiceRole.entities.ActiveOfficer.update(activeOfficer.id, {
-          status: 'On Scene',
-          current_call_info: callInfo,
-          last_update: now,
-        }).catch(() => null);
-        const unitRows = await base44.asServiceRole.entities.Unit.filter({ user_id: user.id }, '-last_update_at', 20).catch(() => []);
-        await Promise.all((unitRows || []).map((unit:any) => base44.asServiceRole.entities.Unit.update(unit.id, {
-          status: 'On Scene',
-          assigned_call_ids: Array.from(new Set([...(unit.assigned_call_ids || []).map(String), String(call.id)])),
-          last_update_at: now,
-        }).catch(() => null)));
-        const cadNumber = call.agency_cad_number || call.bps_reference || call.call_id || call.id;
-        const officerName = user.unit_number ? `Unit ${user.unit_number}` : ([user.rank, user.last_name].filter(Boolean).join(' ') || user.full_name || officerEmail);
-        await base44.asServiceRole.entities.CallStatusLog.create({
-          call_id: call.id,
-          incident_type: call.incident || '',
-          location: call.location || '',
-          old_status: call.status || '',
-          new_status: 'On Scene',
-          unit_id: user.id,
-          unit_name: officerName,
-          notes: `Automatically marked On Scene at ${Math.round(arrivalDistance)}m from the call using accepted ${gpsSource} GPS.`,
-          latitude: hiddenAfterWrite ? null : latitude,
-          longitude: hiddenAfterWrite ? null : longitude,
-          event_key: `call:${call.id}:unit:${user.id}:auto-on-scene:${arrivalAt}`,
-          event_type: 'unit_on_scene',
-          announcement_text: `${officerName} automatically marked on scene. CAD number ${cadNumber}.`,
-          announcement_priority: call.priority === 'critical' ? 'critical' : call.priority === 'high' ? 'high' : 'normal',
-          cad_number: String(cadNumber),
-          triggering_action: 'logLocation.autoArrival50ft',
-          audio_enabled: true,
-          sensitive: false,
-        }).catch(() => null);
-        autoSceneTransitions.push({ call_id: String(call.id), distance_meters: Math.round(arrivalDistance * 10) / 10 });
-      }
+    if (acceptedForPosition && sameSessionPosition && !isDispatchDuty(user) && !hiddenAfterWrite
+        && acceptedAccuracy > 0 && acceptedAccuracy <= 35 && ['dispatched','enroute','en route'].includes(officerOperationalStatus)) {
+      try {
+        const db=base44.asServiceRole.entities;
+        const currentId=String(user.current_call_id||primary?.current_call_id||'');
+        const rows=currentId?await db.CallAssignment.filter({call_id:currentId},'-assigned_at',150):await db.CallAssignment.filter({unit_id:user.id},'-assigned_at',30);
+        const aliases=new Set([String(user.id),String(officerEmail),String(primary?.id||'')]);
+        const active=(rows||[]).filter(a=>aliases.has(String(a.unit_id))&&['pending','accepted','enroute'].includes(String(a.status||'').toLowerCase()));
+        const unique=[...new Set(active.map(a=>String(a.call_id)))];
+        if(unique.length===1&&(!currentId||unique[0]===currentId)){
+          const assignment=active[0],call=await db.DispatchCall.get(assignment.call_id);
+          if(call&&!call.manual_dismissed&&!call.time_cleared&&!['cleared','cancelled','canceled','closed','resolved','completed'].includes(String(call.status||'').toLowerCase())){
+            const fix=gpsResponseProgress({lat:Number(primary.latitude),lng:Number(primary.longitude),accuracy:existingAccuracy,at:existingFixAt},{lat:latitude,lng:longitude,accuracy:acceptedAccuracy,at:deviceFixAt},{lat:Number(call.latitude),lng:Number(call.longitude),accuracy:0,at:0},Date.parse(assignment.assigned_at||''),String(assignment.status).toLowerCase(),call.geo_approximate===true||!hasCoordinates(call.latitude,call.longitude));
+            if(fix){
+              const latest=await db.User.get(user.id);
+              const fresh=await db.CallAssignment.get(assignment.id);
+              if(latest&&!isDispatchDuty(latest)&&!isOutOfOffice(latest)&&['dispatched','enroute','en route'].includes(String(latest.status||'').toLowerCase())&&(!latest.current_call_id||String(latest.current_call_id)===String(call.id))&&fresh&&['pending','accepted','enroute'].includes(String(fresh.status||'').toLowerCase())&&!(fresh.status==='enroute'&&fix.status==='enroute')){
+                const at=new Date(deviceFixAt).toISOString(),display=fix.status==='on_scene'?'On Scene':'Enroute';
+                const patch={status:fix.status,...(!fresh.accepted_at?{accepted_at:at,acknowledgement_source:'verified_gps'}:{}),...(fix.approaching&&!fresh.enroute_at?{enroute_at:at}:{}),...(fix.status==='on_scene'&&!fresh.on_scene_at?{on_scene_at:at,arrival_source:'verified_gps'}:{})};
+                const claim=await db.CallAssignment.updateMany({id:fresh.id,status:fresh.status},{$set:patch});
+                const changed=Number(claim?.modified_count??claim?.updated_count??claim?.updated??claim?.matched_count??0);
+                if(changed>0){
+                  const info=(String(call.incident||'Call for service')+' · '+String(call.location||'')).slice(0,500);
+                  const state={status:display,current_call_id:call.id,current_call_info:info,status_since:at,last_updated:now};
+                  await db.User.update(user.id,state);
+                  await db.ActiveOfficer.update(activeOfficer.id,{status:display,current_call_id:call.id,current_call_info:info,last_update:now}).catch(()=>null);
+                  const units=await db.Unit.filter({user_id:user.id},'-last_update_at',20).catch(()=>[]);
+                  await Promise.all(units.map(unit=>db.Unit.update(unit.id,{status:display,last_update_at:now,assigned_call_ids:[...new Set([...(unit.assigned_call_ids||[]),call.id])]}).catch(()=>null)));
+                  const officerName=user.unit_number?'Unit '+user.unit_number:user.full_name||officerEmail;
+                  const cadNumber=String(call.agency_cad_number||call.bps_reference||call.call_id||call.id);
+                  const stages=[...(!fresh.accepted_at?['Acknowledged']:[]),...(fix.approaching&&!fresh.enroute_at?['Enroute']:[]),...(fix.status==='on_scene'?['On Scene']:[])];
+                  for(const stage of stages)await db.CallStatusLog.create({call_id:call.id,incident_type:call.incident||'',location:call.location||'',old_status:call.status||'',new_status:stage,unit_id:user.id,unit_name:officerName,notes:'GPS verified '+stage+' at '+at+'; distance '+Math.round(fix.distance)+'m.',latitude,longitude,event_key:'call:'+call.id+':unit:'+user.id+':gps:'+stage+':'+fresh.assigned_at,event_type:stage==='Acknowledged'?'unit_acknowledged':stage==='Enroute'?'unit_enroute':'unit_on_scene',announcement_text:officerName+' '+stage+'. CAD number '+cadNumber+'.',announcement_priority:'normal',cad_number:cadNumber,triggering_action:'logLocation.verifiedResponseProgress',audio_enabled:stage===display,sensitive:false}).catch(()=>null);
+                  autoResponseProgress.push({call_id:String(call.id),status:display});
+                  if(fix.status==='on_scene')autoSceneTransitions.push({call_id:String(call.id),distance_meters:Math.round(fix.distance)});
+                }
+              }
+            }
+          }
+        }
+      }catch(error){console.warn('GPS progression deferred',String(error?.message||error));}
     }
 
     // Persist movement history in the authenticated backend so browser
@@ -504,6 +472,7 @@ Deno.serve(async (req) => {
       history_recorded: historyRecorded,
       history_error: historyError || null,
       auto_on_scene: autoSceneTransitions,
+      auto_response_progress: autoResponseProgress,
     });
   } catch (error: any) {
     console.error('Error logging location:', error);

@@ -265,8 +265,8 @@ Deno.serve(async (req) => {
           if(field==='additional_roles'&&Array.isArray(a)&&Array.isArray(b))return JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
           return JSON.stringify(comparable(a))===JSON.stringify(comparable(b));
         };
-        const auditFields = Object.keys(updatePayload).filter(field => !equalField(field,target[field],updatePayload[field]));
         Object.assign(updatePayload,derivePrivateRecordGrants({...target,...updatePayload}));
+        const auditFields = Object.keys(updatePayload).filter(field => !equalField(field,target[field],updatePayload[field]));
         const writePayload=Object.fromEntries(auditFields.map(field=>[field,updatePayload[field]]));
         // Changing the system role should not require unrelated personnel,
         // platoon or identity synchronization to succeed. Return a specific

@@ -50,6 +50,20 @@
       "type": "string",
       "maxLength": 1000,
       "description": "Optional notes about this assignment"
+    },
+    "enroute_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "on_scene_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "acknowledgement_source": {
+      "type": "string"
+    },
+    "arrival_source": {
+      "type": "string"
     }
   },
   "required": [
