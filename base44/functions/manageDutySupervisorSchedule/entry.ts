@@ -2,6 +2,7 @@ const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae
 import { validateBatch } from './batchPolicy.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk';
 import { canBeAssignedSupervisor } from './supervisorAssignmentPolicy.ts';
+import { canOverseeDuty as canOversee } from './dutyScope.ts';
 import {sendCreditFreeEmail} from './creditFreeEmail.ts';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
 async function __portalLoginIsCurrent(request,sdk,user){
@@ -17,19 +18,6 @@ async function __portalLoginIsCurrent(request,sdk,user){
 const __limitFullAccess = (user:any) => user && String(user.id)!=='6ae7d733d4b1a647cd3e6f38' ? {...user,additional_roles:(user.additional_roles||[]).filter((role:any)=>String(role).toLowerCase()!=='full_access')} : user;
 
 const lower = (value: unknown) => String(value || '').trim().toLowerCase();
-const canOversee = (actor:any,officer:any) => {
-  const n=(value:any)=>String(value||'').trim().toLowerCase().replace(/[.]/g,'');
-  const roles=new Set([actor.role,...(actor.additional_roles||[])].map(n));
-  if(roles.has('admin')||roles.has('full_access'))return true;
-const hierarchy=['colonel','lt colonel','major','captain','lieutenant','first sergeant','sergeant','corporal','senior officer','officer','unarmed officer'];
-  const level=(value:any)=>{const raw=n(value);return hierarchy.indexOf(raw==='lieutenant colonel'||raw==='lt col'?'lt colonel':raw);};
-  if(level(actor.rank)<0||level(officer.rank)<=level(actor.rank))return false;
-  const platoon=n(actor.oversight_platoon||actor.platoon);
-  if((!platoon || platoon==='command')||n(officer.platoon)!==platoon)return false;
-  if(!n(actor.division)||!n(actor.subdivision)||n(officer.division)!==n(actor.division)||n(officer.subdivision)!==n(actor.subdivision))return false;
-  return ['colonel','lt colonel','lieutenant colonel','major','captain','lieutenant','lt','lt col'].includes(n(actor.rank))
-    || Boolean(n(actor.substation)&&n(officer.substation)===n(actor.substation));
-};
 const displayName = (user: any) => [user?.rank, user?.last_name].filter(Boolean).join(' ').trim() || user?.full_name || user?.email || 'Supervisor';
 
 const escapeMail=(value:any)=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');

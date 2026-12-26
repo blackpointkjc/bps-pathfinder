@@ -1,6 +1,8 @@
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import {linkSubmittedReport} from './reportLink.ts';
 import {verifiedPS} from './psVerification.ts';
+import {canBeAssignedSupervisor} from './supervisorAssignmentPolicy.ts';
+import {canOverseeDuty} from './dutyScope.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
 async function __portalLoginIsCurrent(request,sdk,user){
@@ -147,6 +149,12 @@ if(!await verifiedPS(sdk,me,req))return Response.json({error:'Additional email v
   });
   const hasOfficerRole=(p:any)=>new Set([p?.role,...(Array.isArray(p?.additional_roles)?p.additional_roles:[])].map(n)).has('officer');
   const people=resolvedUsers.filter((p:any)=>(level(me.rank)>=0?lowerRank(me,p):admin(me))&&area(me,p)&&!p.termination_date&&p.disabled!==true&&!['terminated','suspended'].includes(n(p.employment_status))&&!['terminated','suspended','disabled','pending'].includes(n(p.account_status))&&hasOfficerRole(p));
+  // Scheduling is an operational assignment, not a subordinate-report roster.
+  // Admin command staff (including the signed-in Colonel) may select every
+  // eligible Corporal-or-higher employee regardless of their application role.
+  // Non-admin users remain bounded by the very same scope as the write API.
+  const dutyPeople=kind==='duty'?resolvedUsers.filter((p:any)=>canBeAssignedSupervisor(p)&&canOverseeDuty(me,p)):[];
+  const responsePeople=kind==='duty'?dutyPeople:people;
   const configuredPlatoons=kind==='personnel'?await sdk.asServiceRole.entities.CompanyPlatoon.list('region',1000).catch(()=>[]):[];
   const personPlatoons=resolvedUsers.filter((p:any)=>p.platoon&&p.platoon!=='Command'&&p.division).map((p:any)=>({name:String(p.platoon),region:String(p.division)}));
   const allRegionPlatoons=[...configuredPlatoons.filter((p:any)=>p.active!==false),...personPlatoons];
@@ -219,8 +227,9 @@ if(!await verifiedPS(sdk,me,req))return Response.json({error:'Additional email v
    const receipt=action!=='delete'&&result?.id&&(kind!=='inspections'||!!(result.inspection_result||data.inspection_result))&&String(result.status||data.status||'').toLowerCase()!=='draft'?await linkSubmittedReport(sdk.asServiceRole.entities,me,entity,{...existing,...data,...result}):null;
    return Response.json({success:true,record:result,receipt});
   }
-  return Response.json({success:true,platoon_commands:kind==='personnel'?platoon_commands:undefined,rows:(rows||[]).filter(visible),officers:people.map((p:any)=>({id:p.id,email:p.email,first_name:p.first_name,last_name:p.last_name,rank:p.rank,full_name:p.full_name,profile_photo_url:p.profile_photo_url||p.profile_photo_original_url||'',mobile_phone:directoryOnly?'':p.mobile_phone||'',work_email:p.work_email||p.email,assigned_site_name:p.assigned_site_name||'',assigned_location:p.assigned_location||'',assigned_locations:p.assigned_locations||[],assigned_sites:p.assigned_sites||[],platoon:p.platoon,oversight_platoon:p.oversight_platoon,role:p.role,is_supervisor:p.is_supervisor,additional_roles:p.additional_roles||[],
+  return Response.json({success:true,platoon_commands:kind==='personnel'?platoon_commands:undefined,rows:(rows||[]).filter(visible),officers:responsePeople.map((p:any)=>({id:p.id,email:p.email,first_name:p.first_name,last_name:p.last_name,rank:p.rank,full_name:p.full_name,profile_photo_url:p.profile_photo_url||p.profile_photo_original_url||'',mobile_phone:directoryOnly?'':p.mobile_phone||'',work_email:p.work_email||p.email,assigned_site_name:p.assigned_site_name||'',assigned_location:p.assigned_location||'',assigned_locations:p.assigned_locations||[],assigned_sites:p.assigned_sites||[],platoon:p.platoon,oversight_platoon:p.oversight_platoon,role:p.role,is_supervisor:p.is_supervisor,additional_roles:p.additional_roles||[],
         termination_date:p.termination_date||'',user_type:p.user_type||'',account_type:p.account_type||'',
+        disabled:p.disabled===true,portal_approved:p.portal_approved,employment_status:p.employment_status||'',account_status:p.account_status||'',
         division:p.division,subdivision:p.subdivision,substation:p.substation,unit_number:p.unit_number})),locations:locations.map((p:any)=>({id:p.id,site_name:p.site_name,division:p.division,subdivision:p.subdivision,substation:p.substation}))});
  }catch(error:any){console.error('Scoped supervisor records failed',error);return Response.json({error:'Unable to load supervisor records safely; retry.'},{status:503});}
 });
