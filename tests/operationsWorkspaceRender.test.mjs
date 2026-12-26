@@ -9,6 +9,10 @@ import path from 'node:path';
 const require=createRequire(import.meta.url);
 test('full-page home renders functional cards for combined roles, and the all-tools route renders consolidated tools',async()=>{
  const result=await build({entryPoints:['src/pages/Home.jsx'],bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime','react-dom','react-router-dom'],plugins:[{name:'mock-auth',setup(builder){
+  builder.onResolve({filter:/^@\/api\/base44Client$/},()=>({path:'base44',namespace:'mock'}));
+  builder.onLoad({filter:/^base44$/,namespace:'mock'},()=>({contents:'export const base44={functions:{invoke:async()=>({data:{success:true,tasks:[]}})}};'}));
+  builder.onResolve({filter:/^@tanstack\/react-query$/},()=>({path:'query',namespace:'mock'}));
+  builder.onLoad({filter:/^query$/,namespace:'mock'},()=>({contents:'export const useQuery=()=>({isPending:true,isError:false,isSuccess:false,refetch:()=>{}});'}));
   builder.onResolve({filter:/^@\/hooks\/useMobileFieldLayout$/},()=>({path:'field-layout',namespace:'mock'}));
   builder.onLoad({filter:/^field-layout$/,namespace:'mock'},()=>({contents:'export const useMobileFieldLayout=()=>Boolean(globalThis.__testMobileField);'}));
   builder.onResolve({filter:/^@\/lib\/AuthContext$/},()=>({path:'auth',namespace:'mock'}));
@@ -24,10 +28,12 @@ test('full-page home renders functional cards for combined roles, and the all-to
   globalThis.__testMobileField=mobile;
   const adminHome=render(admin);
   assert.equal((adminHome.match(/class="df-card"/g)||[]).length,14);
-  assert.equal((adminHome.match(/class="df-tool"/g)||[]).length,50);
+  assert.equal((adminHome.match(/class="df-tool"/g)||[]).length,49);
   assert.doesNotMatch(adminHome,/tools across [0-9]+ functions/);
   assert.doesNotMatch(adminHome,/Filter department functions|Back to workspace/);
   assert.match(adminHome,/class="ops-favorites ops-favorites-band"/);
+  assert.ok(adminHome.indexOf('aria-label="Operations dashboard"')<adminHome.indexOf('aria-label="Favorites"'));
+  assert.match(adminHome,/HR operations/);
   assert.ok(adminHome.indexOf('data-function="patrol"')<adminHome.indexOf('data-function="records"'));
   assert.doesNotMatch(adminHome,/class="df-card" data-function="response"|class="ops-module-grid"/);
   const selected=render(admin,'/Home?module=personnel');
@@ -44,7 +50,7 @@ test('full-page home renders functional cards for combined roles, and the all-to
  const combined=render({id:'test',rank:'Sergeant',role:'user',additional_roles:['officer','cad_access','dispatch','hr']});
  assert.match(combined,/Open CAD/);assert.match(combined,/Open Dispatch/);assert.match(combined,/Personnel &amp; organization/);assert.match(combined,/Reports &amp; records/);
  const all=render({role:'user',id:'hr',additional_roles:['hr']},'/Home?module=all');
- assert.match(all,/Personnel &amp; roster/);assert.match(all,/Leave &amp; time requests/);assert.doesNotMatch(all,/Incident report|Open CAD|Open Dispatch/);
+ assert.match(all,/Personnel &amp; organization/);assert.match(all,/Leave &amp; time requests/);assert.doesNotMatch(all,/Incident report|Open CAD|Open Dispatch/);
  // Seed the actual per-account browser favorites store before rendering.
  const saved=['TimeClock','Schedule','IncidentReports','DailyActivityReports','PostOrders','QRPatrolScan','OfficerDispatchQueue','VirginiaFieldLawAssistant','ParkingRecords','OfficerAvailability','CADCenter'];
  globalThis.localStorage={getItem:key=>key==='pf-workspace-favorites:v1:favorites-user'?JSON.stringify(saved):null};
@@ -84,7 +90,7 @@ test('full-page home renders functional cards for combined roles, and the all-to
   ['trainer','Trainer workspace','AdminTrainingCompliance'],
   ['student','Student workspace','StudentPortal'],
   ['visitor','Visitor workspace','VisitorPortal'],
-  ['hr','Human Resources workspace','HRManageCompanyEmployees'],
+  ['hr','Human Resources workspace','PersonnelCenter'],
   ['client','Client workspace','ClientDashboard'],
  ];
  for(const mobile of [false,true]){
