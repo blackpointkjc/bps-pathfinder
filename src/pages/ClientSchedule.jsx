@@ -1,6 +1,8 @@
 import { comparePersonnel } from '@/utils/rankPolicy';
 import { getClientPortalUser, getClientPreviewId } from '@/utils/clientPreview';
 import { useState, useMemo, useCallback } from "react";
+import ClientShiftGroup from '@/components/scheduling/ClientShiftGroup';
+import { groupShiftSegments } from '@/lib/scheduleLinks';
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { Shield, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
@@ -34,7 +36,7 @@ export default function ClientSchedule() {
     queryFn: async () => {
       if (!clientLocations.length) return [];
       const allSchedules = await base44.entities.Schedule.list('shift_date');
-      return allSchedules.filter(s => assignedSiteKeys.has(siteKey(s.location)));
+      return allSchedules.filter(s => s.archived !== true && assignedSiteKeys.has(siteKey(s.location)));
     },
     enabled: clientLocations.length > 0,
     staleTime: 30000,
@@ -70,8 +72,10 @@ export default function ClientSchedule() {
   // Filter schedules to only show if week is marked as ready
   const visibleSchedules = useMemo(() => {
     if (!schedules || !weekStatus?.is_ready) return [];
-    return schedules.filter(s => 
-      s.shift_date >= format(weekStart, 'yyyy-MM-dd') && 
+    const held = new Set((weekStatus.unpublished_officer_emails || []).map(email => String(email).trim().toLowerCase()));
+    return schedules.filter(s =>
+      s.archived !== true && !held.has(String(s.officer_email || '').trim().toLowerCase()) &&
+      s.shift_date >= format(weekStart, 'yyyy-MM-dd') &&
       s.shift_date <= format(weekEnd, 'yyyy-MM-dd')
     );
   }, [schedules, weekStatus, weekStart, weekEnd]);
@@ -193,6 +197,7 @@ export default function ClientSchedule() {
         <div className="space-y-5">
           {clientLocations.map((site) => {
             const siteSchedules = visibleSchedules.filter(schedule => siteKey(schedule.location) === siteKey(site));
+            const groups = groupShiftSegments(siteSchedules, { sameSite: true });
             return (
               <section key={site} className="overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-lg">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-slate-800 px-4 py-4 sm:px-5">
@@ -200,16 +205,16 @@ export default function ClientSchedule() {
                     <div className="flex items-center gap-2"><MapPin className="h-4 w-4 text-violet-400" /><h2 className="truncate text-base font-black text-white sm:text-lg">{site}</h2></div>
                     <p className="mt-1 text-xs text-slate-400">Published security coverage for this property</p>
                   </div>
-                  <div className="rounded-lg border border-slate-600 bg-slate-950 px-3 py-1.5 text-xs font-bold text-slate-300">{siteSchedules.length} shift{siteSchedules.length === 1 ? '' : 's'}</div>
+                  <div className="rounded-lg border border-slate-600 bg-slate-950 px-3 py-1.5 text-xs font-bold text-slate-300">{groups.length} assignment{groups.length === 1 ? '' : 's'}</div>
                 </div>
                 <div className="grid gap-px bg-slate-700 sm:grid-cols-2 xl:grid-cols-7">
                   {weekDays.map(day => {
                     const dateStr = format(day, 'yyyy-MM-dd');
-                    const daySchedules = siteSchedules.filter(schedule => schedule.shift_date === dateStr).sort((a, b) => String(a.start_time || '').localeCompare(String(b.start_time || '')));
+                    const dayGroups = groups.filter(segments => segments.some(row => row.shift_date === dateStr));
                     return (
                       <div key={`${site}-${dateStr}`} className="min-h-[118px] bg-slate-900 p-3">
                         <div className="mb-3 border-b border-slate-800 pb-2"><div className="text-[10px] font-black uppercase tracking-widest text-violet-300">{format(day, 'EEE')}</div><div className="text-sm font-bold text-white">{format(day, 'MMM d')}</div></div>
-                        {daySchedules.length ? <div className="space-y-2">{daySchedules.map(schedule => <div key={schedule.id} className="rounded-lg border border-violet-800/60 bg-violet-950/40 p-2.5"><div className="text-sm font-black text-violet-100">{schedule.start_time} – {schedule.end_time}</div><div className="mt-1 text-xs font-medium text-slate-300">{getOfficerFullDisplay(schedule.officer_email)}</div>{getOfficerUnitNumber(schedule.officer_email) && <div className="mt-0.5 text-[10px] text-slate-500">Unit #{getOfficerUnitNumber(schedule.officer_email)}</div>}</div>)}</div> : <div className="py-4 text-center text-xs text-slate-600">No scheduled coverage</div>}
+                        {dayGroups.length ? <div className="space-y-2">{dayGroups.map(segments => <ClientShiftGroup key={segments[0].id} segments={segments} date={dateStr} officerName={getOfficerFullDisplay(segments[0].officer_email)} unit={getOfficerUnitNumber(segments[0].officer_email)} />)}</div> : <div className="py-4 text-center text-xs text-slate-600">No scheduled coverage</div>}
                       </div>
                     );
                   })}
@@ -260,18 +265,13 @@ export default function ClientSchedule() {
                     </td>
                     {weekDays.map((day) => {
                       const dateStr = format(day, 'yyyy-MM-dd');
-                      const daySchedules = officerSchedules[officerEmail].filter(s => s.shift_date === dateStr);
+                      const dayGroups = groupShiftSegments(officerSchedules[officerEmail], { sameSite: true }).filter(segments => segments.some(row => row.shift_date === dateStr));
 
                       return (
                         <td key={day.toString()} className="min-w-0 border border-slate-600 bg-inherit p-1.5 sm:p-2">
-                          {daySchedules.length > 0 ? (
+                          {dayGroups.length > 0 ? (
                             <div className="space-y-1">
-                              {daySchedules.map((schedule) => (
-                                <div key={schedule.id} className="min-w-0 rounded border border-violet-700/60 bg-violet-950/70 p-2 text-center text-[10px] font-bold leading-4 text-violet-100">
-                                  <div>{schedule.start_time}-{schedule.end_time}</div>
-                                  {clientLocations.length > 1 && <div className="mt-1 text-[9px] font-medium text-violet-300">{String(schedule.location || '').split(' - ')[0].split(':')[0]}</div>}
-                                </div>
-                              ))}
+                              {dayGroups.map(segments => <ClientShiftGroup key={segments[0].id} segments={segments} date={dateStr} officerName={officerDisplay} unit={unitNumber} showSite={clientLocations.length > 1} />)}
                             </div>
                           ) : (
                             <div className="text-center text-[10px] text-slate-500">—</div>

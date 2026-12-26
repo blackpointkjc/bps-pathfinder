@@ -11,6 +11,7 @@ import PullToRefresh from "../components/PullToRefresh";
 import { getCurrentDirectoryUser, listOfficerDirectory } from '@/lib/appDirectory';
 import { isOperationalOfficer } from '@/lib/directoryUtils';
 import { getOfficerPreviewRequest } from '@/utils/officerPreview';
+import { isOvernightShift, linkedShiftPeers, shiftTimeLabel, chronologicalShifts } from '@/lib/scheduleLinks';
 
 export default function Schedule() {
   const [currentWeekOffset, setCurrentWeekOffset] = useState(0);
@@ -244,12 +245,14 @@ export default function Schedule() {
     return !(status.unpublished_officer_emails || []).some(email => heldEmails.has(String(email).trim().toLowerCase()));
   }, [allWeekStatuses, user?.email, user?.work_email, user?.pathfinder_email, user?.microsoft_email]);
 
+  const linkedPeers = React.useMemo(() => linkedShiftPeers(schedules.filter(row => row.archived !== true && isDatePublished(row.shift_date))), [schedules, isDatePublished]);
+
   const visibleSchedules = React.useMemo(() => {
     if (!schedules) return [];
     const windowStartStr = format(weekStart, 'yyyy-MM-dd');
     const windowEndStr = format(weekEnd, 'yyyy-MM-dd');
     return schedules.filter(s =>
-      s.shift_date >= windowStartStr &&
+      s.archived !== true && s.shift_date >= windowStartStr &&
       s.shift_date <= windowEndStr &&
       isDatePublished(s.shift_date)
     );
@@ -264,17 +267,7 @@ export default function Schedule() {
     const dateStr = format(date, 'yyyy-MM-dd');
     const daySchedules = visibleSchedules.filter(s => s.shift_date === dateStr) || [];
     
-    // Sort by time, treating early morning times (00-05) as late night (after 23:59)
-    return daySchedules.sort((a, b) => {
-      const timeA = parseInt(a.start_time.replace(':', ''));
-      const timeB = parseInt(b.start_time.replace(':', ''));
-      
-      // Treat times 0000-0559 as "late night" (add 2400 to sort them after 2300)
-      const sortTimeA = timeA < 600 ? timeA + 2400 : timeA;
-      const sortTimeB = timeB < 600 ? timeB + 2400 : timeB;
-      
-      return sortTimeA - sortTimeB;
-    });
+    return daySchedules.sort(chronologicalShifts);
   }, [visibleSchedules]);
 
   const checkPTOForDate = React.useCallback((date) => {
@@ -412,8 +405,8 @@ export default function Schedule() {
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-2">
                           <Badge className="bg-green-600 text-white">Open shift</Badge>
-                          {shift.is_split_shift && (
-                            <Badge className="bg-purple-600 text-white">Split Shift</Badge>
+                          {isOvernightShift(shift) && (
+                            <Badge className="bg-purple-600 text-white">Overnight</Badge>
                           )}
                         </div>
                         <p className="font-bold text-white">
@@ -493,7 +486,9 @@ export default function Schedule() {
                   ) : daySchedules.length > 0 ? (
                     <div className="space-y-4">
                       {daySchedules.map((schedule) => {
-                        const isSplitShift = schedule.is_split_shift === true;
+                        const isOvernight = isOvernightShift(schedule);
+                        const related = linkedPeers.get(String(schedule.id)) || [];
+                        const isSplitShift = isOvernight || related.length > 0;
                         
                         return (
                           <div key={schedule.id} className={`rounded-xl border p-2.5 ${isSplitShift ? 'border-purple-700/60 bg-purple-950/20' : 'border-blue-700/50 bg-blue-950/20'}`}>
@@ -503,7 +498,8 @@ export default function Schedule() {
                                   <Clock className={`h-4 w-4 ${isSplitShift ? 'text-purple-400' : 'text-blue-400'}`} />
                                   <span className="text-sm font-black text-white xl:text-[13px]">{schedule.start_time}–{schedule.end_time}</span>
                                 </div>
-                                {isSplitShift && <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[9px] font-bold text-purple-300">SPLIT</span>}
+                                {isOvernight && <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[9px] font-bold text-purple-300">OVERNIGHT</span>}
+                                {related.length > 0 && <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[9px] font-bold text-purple-300">LINKED SPLIT</span>}
                                 {callOutForShift(schedule) && <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-[9px] font-black text-red-300">Called out</span>}
                               </div>
                               {(() => {
@@ -526,6 +522,13 @@ export default function Schedule() {
                                 <ExternalLink className="mt-0.5 h-3 w-3 shrink-0 text-slate-600 group-hover:text-slate-300" />
                               </button>
                             </div>
+                            {related.length > 0 && <div className="mt-2 rounded-lg border border-violet-700/50 bg-violet-950/30 px-2.5 py-2">
+                              <div className="text-[10px] font-bold uppercase tracking-wide text-violet-300">Linked shift{related.length > 1 ? 's' : ''}</div>
+                              {related.map(row => <div key={row.id} className="mt-1 text-xs text-slate-200">
+                                <div className="font-semibold">{format(parseISO(row.shift_date), 'EEE, MMM d')} · {shiftTimeLabel(row)}</div>
+                                <div className="break-words text-[11px] text-slate-400">{row.location}</div>
+                              </div>)}
+                            </div>}
                             {schedule.partner_officer_email && (
                               <div className="mt-2 flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950/60 px-2.5 py-2">
                                 <Users className="h-3.5 w-3.5 shrink-0 text-blue-400" />

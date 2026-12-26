@@ -4,7 +4,7 @@ import { linkedShiftCandidates, shiftTimeLabel, isOvernightShift } from '@/lib/s
 
 export default function LinkedShiftSelect({ id, shift, schedules, onChange }) {
   const candidates = linkedShiftCandidates(shift, schedules);
-  const value = candidates.some(row => String(row.id) === String(shift.linked_shift_id || '')) ? String(shift.linked_shift_id) : '__none__';
+  const value = candidates.some(row => String(row.id) === String(shift.linked_shift_id || '')) ? String(shift.linked_shift_id) : shift.linked_shift_id ? '__unavailable__' : '__none__';
   return (
     <div className="space-y-2 rounded-lg border border-violet-700/50 bg-violet-950/20 p-3">
       <Label htmlFor={id}>Link another shift (optional)</Label>
@@ -12,6 +12,7 @@ export default function LinkedShiftSelect({ id, shift, schedules, onChange }) {
         <SelectTrigger id={id}><SelectValue placeholder="Select another shift" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="__none__">No linked shift</SelectItem>
+          {value === "__unavailable__" && <SelectItem value="__unavailable__" disabled>Existing link unavailable</SelectItem>}
           {candidates.map(row => <SelectItem key={row.id} value={String(row.id)}>{row.shift_date} · {shiftTimeLabel(row)} · {String(row.location || '').split(':')[0]}</SelectItem>)}
         </SelectContent>
       </Select>
