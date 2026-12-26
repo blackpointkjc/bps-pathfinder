@@ -23,12 +23,12 @@ console.log('PASS: officers can read their Rank Structure without supervisor per
 // lower-rank / Officer-role filter.
 const hiers={id:'colonel-test',email:'colonel@example.test',first_name:'Kavon',last_name:'Hiers',rank:'Colonel',role:'admin',additional_roles:['officer','supervisor'],employment_status:'on_leave',portal_approved:true,account_status:'approved',platoon:'Command',division:'Virginia',subdivision:'Richmond'};
 const sherrill={...hiers,id:'lt-col-test',email:'lt-col@example.test',rank:'Lt. Colonel',last_name:'Sherrill',additional_roles:['supervisor'],employment_status:'active'};
-const corporal={...lieutenant,id:'cpl-test',email:'cpl@example.test',rank:'Corporal',substation:'East'};
+const corporal={...lieutenant,id:'cpl-test',email:'cpl@example.test',rank:'Corporal',additional_roles:['supervisor'],substation:'East'};
 const williams={...other,id:'williams-test',email:'williams@example.test',role:'admin',is_supervisor:true,additional_roles:['officer','supervisor']};
 const disabled={...corporal,id:'disabled-test',email:'disabled@example.test',disabled:true};
 const client={...corporal,id:'client-test',email:'client@example.test',additional_roles:['client']};
 tables.User=[hiers,sherrill,lieutenant,corporal,williams,disabled,client];
-tables.DutySupervisorAssignment=[{id:'existing-duty',supervisor_email:hiers.email}];
+tables.DutySupervisorAssignment=[{id:'existing-duty',supervisor_email:hiers.email},{id:'cpl-duty',supervisor_email:corporal.email}];
 actor=hiers;
 r=await call('duty');
 assert.equal(r.status,200);
@@ -40,4 +40,5 @@ r=await call('duty');assert.equal(r.status,200);assert.ok(r.officers.some(p=>p.i
 actor=lieutenant;
 r=await call('duty');assert.equal(r.status,200);assert.deepEqual(r.officers.map(p=>p.id),[corporal.id]);
 assert.ok(!r.rows.some(row=>row.id==='existing-duty'),'subordinate supervisor scope must still be enforced');
+assert.ok(r.rows.some(row=>row.id==='cpl-duty'),'an authorized duty assignment remains visible even without an Officer tool role');
 console.log('PASS: duty scheduling includes eligible command staff, keeps Corporal minimum, and preserves non-admin scope.');

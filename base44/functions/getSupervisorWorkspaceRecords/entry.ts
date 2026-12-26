@@ -155,6 +155,7 @@ if(!await verifiedPS(sdk,me,req))return Response.json({error:'Additional email v
   // Non-admin users remain bounded by the very same scope as the write API.
   const dutyPeople=kind==='duty'?(users||[]).filter((p:any)=>canBeAssignedSupervisor(p)&&canOverseeDuty(me,p)):[];
   const responsePeople=kind==='duty'?dutyPeople:people;
+  const dutyEmails=new Set(dutyPeople.map((p:any)=>n(p.email)));
   const configuredPlatoons=kind==='personnel'?await sdk.asServiceRole.entities.CompanyPlatoon.list('region',1000).catch(()=>[]):[];
   const personPlatoons=resolvedUsers.filter((p:any)=>p.platoon&&p.platoon!=='Command'&&p.division).map((p:any)=>({name:String(p.platoon),region:String(p.division)}));
   const allRegionPlatoons=[...configuredPlatoons.filter((p:any)=>p.active!==false),...personPlatoons];
@@ -175,7 +176,7 @@ if(!await verifiedPS(sdk,me,req))return Response.json({error:'Additional email v
    if(admin(me))return true;
    if(kind==='chat')return emails.has(n(r.sender_email))||n(r.sender_email)===n(me.email);
    if(kind==='handovers')return [r.departing_supervisor_email,r.incoming_supervisor_email].some(v=>emails.has(n(v))||n(v)===n(me.email));
-   if(kind==='duty')return emails.has(n(r.supervisor_email))||n(r.supervisor_email)===n(me.email);
+   if(kind==='duty')return dutyEmails.has(n(r.supervisor_email))||emails.has(n(r.supervisor_email))||n(r.supervisor_email)===n(me.email);
    const email=n(r.officer_email||r.employee_email),id=String(r.officer_id||r.employee_id||'');
    return (email&&emails.has(email))||(id&&ids.has(id));
   };
