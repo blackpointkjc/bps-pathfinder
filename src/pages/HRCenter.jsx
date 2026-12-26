@@ -1,11 +1,10 @@
+import {Link} from 'react-router-dom';
 import {useAuth} from '@/lib/AuthContext';
 import {canAccessPage} from '@/lib/workspaceAccess';
 import { Briefcase, CalendarClock, Building2, Clock3, LayoutDashboard } from 'lucide-react';
 import UnifiedCenter from '@/components/UnifiedCenter';
 import CenterToolSection from '@/components/CenterToolSection';
-import HRManageCompanyEmployees from './HRManageCompanyEmployees';
 import ManageTimeEntries from './ManageTimeEntries';
-import AdminDivisions from './AdminDivisions';
 import AdminManualPTO from './AdminManualPTO';
 import AdminPTOLossReport from './AdminPTOLossReport';
 import AdminSupportStaffClock from './AdminSupportStaffClock';
@@ -19,11 +18,11 @@ const SECTIONS = [
 
 ];
 
+function PersonnelLaunch(){return <div className="rounded-lg border border-slate-700 bg-slate-900 p-4 text-slate-100"><h2 className="mb-2 text-lg font-bold">Personnel &amp; organization</h2><p className="mb-3 text-sm text-slate-400">Employee records, regional structure and assignments are managed in one center.</p><Link to="/PersonnelCenter" className="inline-flex rounded-md bg-blue-200 px-4 py-2 font-semibold text-slate-950">Open personnel center</Link></div>;}
 const TOOLS = {
   overview: [{ id: 'overview', label: 'HR Overview', component: HROverview, pageName: 'HROverview' }],
   employees: [
-    { id: 'employees', label: 'Company Employees', component: HRManageCompanyEmployees, pageName: 'HRManageCompanyEmployees' },
-    { id: 'divisions', label: 'Divisions & Operating Areas', component: AdminDivisions, pageName: 'AdminDivisions' },
+    { id: 'employees', label: 'Personnel & organization', component: PersonnelLaunch, pageName: 'PersonnelCenter' },
   ],
   support: [
     { id: 'timeentries', label: 'Employee Time Entries', component: ManageTimeEntries, pageName: 'ManageTimeEntries' },

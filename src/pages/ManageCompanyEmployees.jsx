@@ -3,7 +3,7 @@ import { compactProfilePhoto } from '@/lib/compactProfilePhoto';
 import AdditionalRolesEditor from '@/components/admin/AdditionalRolesEditor';
 import EmployeeDirectory from '@/components/admin/EmployeeDirectory';
 import { isClientAccount } from '@/lib/directoryUtils';
-import { getPayRangeForRank, previewRankChange } from '@/utils/rankPolicy';
+import { getPayRangeForRank, previewRankChange, canAssignSubstation } from '@/utils/rankPolicy';
 import CommandRankTiers from '@/components/CommandRankTiers';
 import { reportingLabel } from '@/utils/commandReporting';
 import { confirmInApp } from '@/lib/inAppDialog';
@@ -725,7 +725,7 @@ export default function ManageCompanyEmployees({ portalContext = 'shared' }) {
                     </Select>
                   </div>
                   <div><Label className="text-xs text-slate-500">Unit Number</Label><Input value={editFormData.unit_number || ""} readOnly /><p className="mt-1 text-xs text-slate-500">Automatically assigned from the selected rank series when saved.</p></div>
-                  <div className="md:col-span-2"><OrgAssignmentFields divisions={divisions||[]} value={editFormData} onChange={setEditFormData} includeSubstation={true}/><p className="mt-1 text-xs text-slate-500">Platoon assignments are managed in Personnel &amp; organization → Assignments.</p></div>
+                  <div className="md:col-span-2"><OrgAssignmentFields divisions={divisions||[]} value={editFormData} onChange={setEditFormData} includeSubstation={canAssignSubstation(editFormData.rank)}/><p className="mt-1 text-xs text-slate-500">Platoon assignments are managed in Personnel &amp; organization → Assignments.</p></div>
                   <div><Label className="text-xs text-slate-500">Hire Date</Label><Input type="date" value={editFormData.hire_date || ""} onChange={(e) => setEditFormData({...editFormData, hire_date: e.target.value})} /></div>
                   <div>
                     <Label className="text-xs text-slate-500">Hourly Rate ($)</Label>
