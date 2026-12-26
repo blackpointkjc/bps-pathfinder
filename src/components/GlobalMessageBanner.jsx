@@ -312,7 +312,7 @@ export default function GlobalMessageBanner({ user }) {
       const allowAudio = options.allowAudio !== false && isLiveAudioEvent(record);
       if (!record?.id) return;
       if (source.kind === 'announcement' && getLocalReadAnnouncementIds(user.email).has(String(record.id))) return;
-      if(source.entity==='Notification'&&(record.is_dismissed===true||record.dismissed_at||readSavedDismissals(user.email).has(String(record.id))||Date.parse(record.created_date)<Date.parse(departmentNoticeCutoff())))return;
+      if(source.entity==='Notification'&&((record.is_read===true&&record.source_name!=='CAD Welfare')||record.is_dismissed===true||record.dismissed_at||readSavedDismissals(user.email).has(String(record.id))||Date.parse(record.created_date)<Date.parse(departmentNoticeCutoff())))return;
       if (source.sourceName && record.source_name !== source.sourceName) return;
       const senderIdentity = normalized(record.created_by_id || record.sender_user_id || record.sender_id || record.sender_email || record.created_by);
       const isOwnRecord = myIds.includes(senderIdentity);
@@ -994,13 +994,15 @@ export default function GlobalMessageBanner({ user }) {
     window.addEventListener('storage',onSavedDismissals);
     unsubscribers.push(()=>window.removeEventListener('storage',onSavedDismissals));
     window.addEventListener('bps-notification-dismissed',onInboxDismissed);
+    window.addEventListener('bps-notification-read',onInboxDismissed);
+    unsubscribers.push(()=>window.removeEventListener('bps-notification-read',onInboxDismissed));
     unsubscribers.push(()=>window.removeEventListener('bps-notification-dismissed',onInboxDismissed));
     for (const source of SOURCES) {
       if(!canAccessPage(user,source.page))continue;
       if (source.supervisorOnly && !hasSupervisorAccess(user)) continue;
       try {
         const unsubscribe = base44.entities[source.entity].subscribe(event => {
-          if(source.entity==='Notification'&&event?.type==='update'&&event.data?.is_dismissed===true&&normalized(event.data?.recipient_email)===normalized(user.email)){removeDismissedNotices([event.data.id||event.id]);return;}
+          if(source.entity==='Notification'&&event?.type==='update'&&(event.data?.is_dismissed===true||(event.data?.is_read===true&&event.data?.source_name!=='CAD Welfare'))&&normalized(event.data?.recipient_email)===normalized(user.email)){removeDismissedNotices([event.data.id||event.id]);return;}
           if (source.mention && event?.type === 'update' && event.data?.read) {
             setBanners(current => current.filter(entry => entry.id !== `${source.entity}:${event.data.id}`));
             return;

@@ -1,3 +1,5 @@
+import {useCadViewedNotices} from '@/hooks/useCadViewedNotices';
+import {useAuth} from '@/lib/AuthContext';
 import {useMobileFieldLayout} from '@/hooks/useMobileFieldLayout';
 import { applyConfirmedCallClearance } from '@/lib/dispatchCallRealtime';
 import {incidentPriority,priorityCode} from '@/lib/incidentPriority';
@@ -108,6 +110,9 @@ export default function OfficerDispatchQueue() {
     return()=>{clearTimeout(timer);unsubscribe?.();};
   },[selectedId,refetchNotes]);
 
+  const {user:noticeUser}=useAuth();
+  useCadViewedNotices(noticeUser,selectedId);
+  useEffect(()=>{const refresh=()=>{clearBase44ReadCacheMatching("function:getMyDispatchQueue:");queryClient.invalidateQueries({queryKey:["myDispatchQueue"]});};window.addEventListener("bps-cad-response-progress",refresh);return()=>window.removeEventListener("bps-cad-response-progress",refresh);},[queryClient]);
   const selected = useMemo(() => queue.find(call => call.id === selectedId) || queue[0] || null, [queue, selectedId]);
 
   const refreshQueue = async () => {

@@ -1,3 +1,4 @@
+import {useCadViewedNotices} from '@/hooks/useCadViewedNotices';
 import {isDispatchDuty} from '@/lib/dispatchDuty';
 import useRecentPropertyIncidents from '@/hooks/useRecentPropertyIncidents';
 import usePropertyAssignmentCalls from '@/hooks/usePropertyAssignmentCalls';
@@ -66,6 +67,8 @@ function CommandDashboardInner({embedded=false}) {
     const [currentUser, setCurrentUser] = useState(() => authenticatedUser ? { ...authenticatedUser, status: authenticatedUser.status || getLastOfficerStatus() || 'Out of Service' } : null);
     const [syncStatus, setSyncStatus]           = useState({ state: 'syncing', lastSync: null, added: 0, updated: 0, total: 0, error: null });
     const [selectedCall, setSelectedCall] = useState(null);
+    const visibleCurrentCall=calls.find(call=>String(call.id)===String(authenticatedUser?.current_call_id||""))?.id;
+    useCadViewedNotices(authenticatedUser,selectedCall?.id||visibleCurrentCall);
     const [statusSaving,setStatusSaving] = useState(false);
     const {rows:roster,loading:rosterLoading,error:rosterError,refresh:refreshRoster}=useCadRoster();
     const [, setTick]                           = useState(0);

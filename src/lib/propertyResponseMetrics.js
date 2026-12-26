@@ -140,6 +140,9 @@ export function buildPropertyResponseMetrics({ alerts = [], calls = [], assignme
     const cleared = stamp(row.cleared_at);
     if (assigned != null) bucket.assigned.push(assigned);
     if (accepted != null) bucket.acknowledged.push(accepted);
+    const enroute=stamp(row.enroute_at),onScene=stamp(row.on_scene_at);
+    if(enroute!=null)bucket.enRoute.push(enroute);
+    if(onScene!=null)bucket.onScene.push(onScene);
     if (cleared != null) bucket.released.push(cleared);
   }
 

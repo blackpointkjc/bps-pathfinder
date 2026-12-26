@@ -336,6 +336,8 @@ export default function BackgroundLocationTracker({ user }) {
         if (!liveResult?.success || liveResult.suppressed) return;
         lastLivePushRef.current = Date.now();
         if (!liveResult.gps_accepted) return;
+        const progress=liveResult.auto_response_progress?.[0];
+        if(progress){window.dispatchEvent(new CustomEvent('bps-officer-status-changed',{detail:{officer_id:user.id,email:user.email,status:progress.status,last_updated:liveResult.gps_updated_at}}));window.dispatchEvent(new Event('bps-cad-response-progress'));}
         if (historyDue && !liveResult.history_error) lastHistoryAttemptRef.current = now;
         lastGpsPushRef.current = now;
         lastPushedFixRef.current = { latitude: lat, longitude: lng, timestamp: fixTimestamp };

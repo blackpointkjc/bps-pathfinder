@@ -13,7 +13,7 @@ export default function ResponseTimeline({ response }) {
     <dl className="ra-details-timeline">
       {stages.map(([label, at, minutes]) => <div key={label} data-recorded={at != null}>
         <dt>{label}</dt>
-        <dd>{at == null ? 'Not recorded' : stampET(at)}</dd>
+        <dd>{at == null ? 'No verified time' : stampET(at)}</dd>
         {minutes != null && <small>{duration(minutes)}</small>}
       </div>)}
     </dl>

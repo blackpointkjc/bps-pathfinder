@@ -34,7 +34,7 @@ export default function IncidentDetails({ row, responses = [] }) {
         {timeline.map(entry => (
           <div key={entry.label}>
             <span>{entry.label}</span>
-            <b>{entry.at == null ? 'Not recorded' : stampET(entry.at)}</b>
+            <b>{entry.at == null ? 'No verified time' : stampET(entry.at)}</b>
             <small>{entry.note}</small>
           </div>
         ))}
