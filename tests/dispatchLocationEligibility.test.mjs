@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import{transform}from'esbuild';import{webcrypto}from'node:crypto';if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:webcrypto});
-let tables={},serial=0;const current=new Date().toISOString(),clockIn=new Date(Date.now()-3600000).toISOString();
+let tables={},serial=0,advanceAtOfficerLookup=null;const current=new Date().toISOString(),clockIn=new Date(Date.now()-3600000).toISOString();
 const match=(row,q)=>Object.entries(q||{}).every(([k,v])=>k==='$or'?v.some(c=>match(row,c)):v&&typeof v==='object'?'$exists'in v?(v.$exists?row[k]!==undefined:row[k]===undefined):'$gte'in v?row[k]>=v.$gte:'$lte'in v?row[k]<=v.$lte:'$gt'in v?row[k]>v.$gt:true:row[k]===v);
-const db=new Proxy({},{get:(_,name)=>{tables[name]??=[];return{list:async()=>tables[name],filter:async q=>tables[name].filter(r=>match(r,q)),get:async id=>tables[name].find(r=>r.id===id),create:async p=>{const r={...p,id:name+(++serial)};tables[name].push(r);return r;},update:async(id,p)=>Object.assign(tables[name].find(r=>r.id===id),p),updateMany:async(q,p)=>{const rows=tables[name].filter(r=>match(r,q));rows.forEach(r=>Object.assign(r,p.$set));return{updated:rows.length};}};}});
+const db=new Proxy({},{get:(_,name)=>{tables[name]??=[];return{list:async()=>tables[name],filter:async q=>tables[name].filter(r=>match(r,q)),get:async id=>{if(name==="User"&&advanceAtOfficerLookup!==null){const advance=advanceAtOfficerLookup;advanceAtOfficerLookup=null;Date.now=()=>advance;}return tables[name].find(r=>r.id===id);},create:async p=>{const r={...p,id:name+(++serial)};tables[name].push(r);return r;},update:async(id,p)=>Object.assign(tables[name].find(r=>r.id===id),p),updateMany:async(q,p)=>{const rows=tables[name].filter(r=>match(r,q));rows.forEach(r=>Object.assign(r,p.$set));return{updated:rows.length};}};}});
 function reset(){tables={DispatchCall:[{id:'public-call',source:'public_helpme',incident:'Security assistance',location:'100 Test Street',latitude:37.54,longitude:-77.43,time_received:current,status:'New',priority:'medium',assigned_units:[]}],User:[{id:'eligible',email:'field@example.test',rank:'Officer',additional_roles:['officer'],status:'Available'},{id:'offclock',email:'offclock@example.test',rank:'Officer',additional_roles:['officer'],status:'Available'}],ActiveOfficer:[{id:'live',officer_email:'field@example.test',session_active:true,last_update:current,gps_updated_at:current,clock_in_time:clockIn,latitude:37.541,longitude:-77.43,accuracy:10,status:'Available'}],TimeEntry:[{officer_email:'field@example.test',clock_in:clockIn,clock_in_latitude:37.541,clock_in_longitude:-77.43}]};}
 const sdk={auth:{me:async()=>null},entities:db,asServiceRole:{entities:db}};let handler;
 const dutyModule=(await transform(fs.readFileSync('base44/shared/dispatchDuty.ts','utf8'),{loader:'ts',format:'esm'})).code;const duty=await import('data:text/javascript;base64,'+Buffer.from(dutyModule).toString('base64'));const source=fs.readFileSync('base44/functions/geofenceDispatchAssignment/entry.ts','utf8').replace(/^import .*;\n/gm,'');const code=(await transform(source,{loader:'ts',format:'esm'})).code;new Function('createClientFromRequest','Deno','isDispatchDuty',code)(()=>sdk,{serve:fn=>handler=fn},duty.isDispatchDuty);
@@ -33,6 +33,23 @@ function propertyReset(){
  tables.TimeEntry.push({officer_email:'closer@example.test',clock_in:clockIn,location:'Armstrong Annex - 200 Test Street'});
 }
 propertyReset();tables.DispatchCall[0].time_received=new Date(Date.now()-103*60000).toISOString();r=await call();assert.equal(assignmentCount(),0,'late upstream call cannot create a new automatic assignment');assert.match(r.reason,/Late upstream/);
+// An alert received promptly is not permission to assign it after expiry.
+const realNow=Date.now;const fixedNow=realNow();
+try{
+ Date.now=()=>fixedNow;
+ for(const [ageMs,allowed] of [[14*60000+59000,true],[15*60000,false],[15*60000+1,false],[103*60000,false]]){
+  propertyReset();tables.DispatchCall[0].time_received=new Date(fixedNow-ageMs).toISOString();
+  tables.PropertyAlert[0].created_date=new Date(fixedNow-ageMs+30000).toISOString();
+  r=await call();assert.equal(assignmentCount()>0,allowed,'age boundary '+ageMs);
+  if(!allowed){assert.equal(tables.User[0].status,'Available');assert.equal(tables.Notification?.length||0,0);assert.equal(tables.CallStatusLog?.length||0,0);}
+ }
+ propertyReset();tables.DispatchCall[0].source='grac_rva';tables.DispatchCall[0].time_received=new Date(fixedNow-16*60000).toISOString();tables.PropertyAlert[0].created_date=new Date(fixedNow-15*60000).toISOString();r=await call();assert.equal(assignmentCount(),0,'legacy source cannot bypass cutoff');
+ propertyReset();tables.DispatchCall[0].source='unknown';tables.DispatchCall[0].source_channel='grac_api_live';delete tables.DispatchCall[0].time_received;tables.PropertyAlert[0].callTime=current;r=await call();assert.equal(assignmentCount(),0,'missing authoritative source receipt cannot fall back to fresh alert');
+ propertyReset();tables.DispatchCall[0].time_received=new Date(fixedNow-16*60000).toISOString();tables.PropertyAlert[0].created_date=new Date(fixedNow-15*60000).toISOString();tables.DispatchCall[0].assigned_units=['eligible'];tables.CallAssignment=[{id:'original',call_id:'public-call',unit_id:'eligible',status:'enroute',role:'primary'}];const before=JSON.stringify(tables.CallAssignment);r=await call();assert.equal(JSON.stringify(tables.CallAssignment),before,'existing assignment preserved; no new backup');
+ propertyReset();tables.DispatchCall[0].time_received=new Date(fixedNow-(15*60000-1000)).toISOString();tables.PropertyAlert[0].created_date=new Date(fixedNow-14*60000).toISOString();advanceAtOfficerLookup=fixedNow+1000;r=await call();assert.equal(assignmentCount(),0,'cutoff checked after final read, directly before assignment');
+ assert.equal(tables.Notification?.length||0,0);
+}finally{Date.now=realNow;advanceAtOfficerLookup=null;}
+console.log('PASS: strict 15-minute age boundary, early detection/retry, missing receive time, legacy GRAC, existing record preservation, race at write');
 propertyReset();r=await call();assert.equal(r.status,200,JSON.stringify(r));assert.equal(tables.CallAssignment[0].unit_id,'eligible');assert.equal(tables.CallAssignment[0].role,'primary');
 propertyReset();tables.ActiveOfficer[0].latitude=null;tables.ActiveOfficer[0].longitude=null;r=await call();assert.equal(tables.CallAssignment[0].unit_id,'eligible','on-site open clock-in is adequate for site preference even without a fresh GPS fix');
 propertyReset();tables.ActiveOfficer[0].status='Out of Service';r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','OOS site officer never wins');
