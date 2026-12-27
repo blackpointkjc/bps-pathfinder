@@ -7,6 +7,7 @@ import { isInternalMember } from '@/lib/directoryUtils';
 import { listDirectoryLocations } from '@/lib/appDirectory';
 import { getExternalGpsStatus, startExternalGpsAutoReconnect } from '@/lib/externalGpsService';
 import { releaseOperationalWakeLock, requestOperationalWakeLock } from '@/lib/keepAliveService';
+import { useOwnLocationHidden } from '@/lib/useOwnLocationVisibility';
 import { persistOfficerStatus } from '@/lib/officerStatusService';
 
 // Calculate distance between two GPS coordinates in meters
@@ -147,6 +148,9 @@ export default function BackgroundLocationTracker({ user }) {
   // context, but it does not control whether live navigation tracking is active.
   const shouldTrack = !!user?.email && isInternalMember(user);
   const shouldPublish = shouldTrack;
+  const ownLocationHidden = useOwnLocationHidden(user?.id);
+  const ownLocationHiddenRef = useRef(ownLocationHidden);
+  ownLocationHiddenRef.current = ownLocationHidden;
 
   // Re-open a previously approved USB/serial GPS receiver without prompting.
   // A first-time receiver connection still requires an explicit user click on
@@ -281,7 +285,7 @@ export default function BackgroundLocationTracker({ user }) {
         }));
       }
 
-      if (!shouldPublish) return;
+      if (!shouldPublish || ownLocationHiddenRef.current) return;
 
       try {
         const rawSpeedMph = Number.isFinite(Number(fix.speed)) ? Math.max(0, Number(fix.speed)) : 0;
@@ -335,7 +339,7 @@ export default function BackgroundLocationTracker({ user }) {
         });
         if (!liveResult?.success || liveResult.suppressed) return;
         lastLivePushRef.current = Date.now();
-        if (!liveResult.gps_accepted) return;
+        if (!liveResult.gps_accepted || liveResult.live_location_hidden || ownLocationHiddenRef.current) return;
         const progress=liveResult.auto_response_progress?.[0];
         if(progress){window.dispatchEvent(new CustomEvent('bps-officer-status-changed',{detail:{officer_id:user.id,email:user.email,status:progress.status,last_updated:liveResult.gps_updated_at}}));window.dispatchEvent(new Event('bps-cad-response-progress'));}
         if (historyDue && !liveResult.history_error) lastHistoryAttemptRef.current = now;
@@ -484,6 +488,7 @@ export default function BackgroundLocationTracker({ user }) {
       if (event?.detail?.user_id !== user?.id || event?.detail?.hidden !== false || event?.detail?.restore !== true) return;
       lastGpsPushRef.current = 0;
       lastGpsAttemptRef.current = 0;
+      lastHistoryAttemptRef.current = 0;
       try {
         const fix = await requestFreshLiveLocation({ timeoutMs: 15000 });
         if (fix) await saveLocation(fix, true);

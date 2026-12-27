@@ -139,7 +139,7 @@ export default function AdminLiveLocationPrivacy({ currentUser }) {
     <div className="relative z-10 flex-none border-b border-slate-800 bg-slate-900 px-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs text-slate-300">
-          <span className="font-semibold text-white">Status: {setting ? (setting.hidden ? 'Hidden' : 'Visible') : error ? 'Unavailable' : 'Loading…'}</span>
+          <span className="font-semibold text-white">Status: {setting ? (setting.hidden ? 'Location sharing OFF' : 'Location sharing ON') : error ? 'Unavailable' : 'Loading…'}</span>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setHidden(false)} disabled={busy || (setting?.hidden === false && !setting?.cached)} aria-pressed={setting?.hidden === false}
@@ -148,11 +148,12 @@ export default function AdminLiveLocationPrivacy({ currentUser }) {
           </button>
           <button type="button" onClick={() => setHidden(true)} disabled={busy || (setting?.hidden === true && !setting?.cached)} aria-pressed={setting?.hidden === true}
             className="flex items-center gap-2 rounded-md border border-gold/50 px-3 py-2 text-xs font-semibold text-gold disabled:opacity-50">
-            <EyeOff className="h-4 w-4" />Hide my live location
+            <EyeOff className="h-4 w-4" />Turn sharing OFF
           </button>
           <button type="button" aria-label="Refresh location sharing setting" onClick={() => refresh(true)} disabled={busy} className="p-2 text-slate-300 disabled:opacity-50"><RotateCcw className="h-4 w-4" /></button>
         </div>
       </div>
+      <p className="mt-1 text-xs text-slate-400">Turning sharing off stops live location and new GPS history. Previously recorded history is retained.</p>
       {busy && <p role="status" className="mt-1 text-xs text-slate-300">Saving visibility…</p>}
       {error && <p role="alert" className="mt-1 text-xs text-red-300">{error}</p>}
     </div>

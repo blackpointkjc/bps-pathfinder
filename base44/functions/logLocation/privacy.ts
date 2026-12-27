@@ -9,6 +9,17 @@ export async function isLiveLocationHidden(base44: any, user: any) {
   const rows = await base44.asServiceRole.entities.LiveLocationPrivacy.filter({ user_id: user.id }, '-updated_date', 1);
   return rows?.[0]?.hidden === true;
 }
+// Re-read the persisted setting at the write boundary. A newly enabled share
+// must never replay fixes captured before the setting was changed.
+export async function readGpsPrivacy(base44: any, user: any) {
+  if (!canHideLiveLocation(user)) return { hidden: false, changedAt: 0 };
+  const rows = await base44.asServiceRole.entities.LiveLocationPrivacy.filter({ user_id: user.id }, '-updated_date', 1);
+  const row = rows?.[0];
+  return { hidden: row?.hidden === true, changedAt: Date.parse(row?.updated_date || row?.created_date || '') || 0 };
+}
+export function allowsGpsFix(privacy: { hidden: boolean; changedAt: number }, fixAt: number) {
+  return !privacy.hidden && (!privacy.changedAt || (Number.isFinite(fixAt) && fixAt >= privacy.changedAt));
+}
 export function stripLiveLocation(row: any) {
   const clean = { ...row, live_location_hidden: true, live_location_privacy_user_id: LIVE_LOCATION_PRIVACY_USER_ID, show_on_map: false, map_visible: false };
   for (const key of Object.keys(clean)) {

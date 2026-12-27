@@ -3,7 +3,7 @@ import {isDispatchDuty} from "../../shared/dispatchDuty.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { isOutOfOffice } from './absencePolicy.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk';
-import { isLiveLocationHidden, clearedLivePosition } from './privacy.ts';
+import { canHideLiveLocation, readGpsPrivacy, allowsGpsFix, clearedLivePosition } from './privacy.ts';
 import { isRateLimitError, rateLimitWaitMillis, withRateLimitRetry } from './rateLimitRetry.ts';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
 async function __portalLoginIsCurrent(request,sdk,user){
@@ -95,7 +95,8 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Officer account unavailable' }, { status: 401 });
 
     if(isOutOfOffice(user))return Response.json({success:true,status:'Out of Service',out_of_office:true});
-    const liveLocationHidden = await isLiveLocationHidden(base44, user);
+    const initialPrivacy = await readGpsPrivacy(base44, user);
+    const liveLocationHidden = initialPrivacy.hidden;
     const body = await req.json().catch(() => ({}));
     const heartbeatOnly = body.heartbeat_only === true;
     const latitude = Number(body.latitude);
@@ -213,7 +214,8 @@ Deno.serve(async (req) => {
       && jumpDistance > 5000
       && jumpDistance / jumpElapsedSeconds > 70;
     const grosslyImpreciseFix = candidateAccuracy > 100;
-    const acceptsGps = hasGps
+    const privacyFixAt = Date.parse(body.device_fix_at || '');
+    const acceptsGps = allowsGpsFix(initialPrivacy, privacyFixAt) && hasGps
       && deviceFixAt >= receivedAt - 2 * 60 * 1000
       && (!Number.isFinite(existingFixAt) || sessionChanged || deviceFixAt >= existingFixAt || (candidateClearlyBetter && existingFixAt - deviceFixAt <= 30000))
       && !grosslyImpreciseFix
@@ -329,9 +331,7 @@ Deno.serve(async (req) => {
     // the old status on the board.
     if (!primary) liveData.status = isDispatchDuty(user)?'Dispatch':String(user.status || 'Out of Service');
     liveData.dispatch_duty_active=isDispatchDuty(user);
-    // Private GPS still reaches the history stream below, never the public live entity.
-    const visiblePosition = Object.fromEntries(Object.entries(liveData).filter(([key]) =>
-      /latitude|longitude|heading|speed|accuracy|gps_|reliable_|current_location/.test(key)));
+    // Hidden location never supplies a live position or durable history.
     liveData.live_location_hidden = liveLocationHidden;
     liveData.live_location_privacy_user_id = liveLocationHidden ? user.id : '';
     if (liveLocationHidden) Object.assign(liveData, clearedLivePosition);
@@ -340,13 +340,19 @@ Deno.serve(async (req) => {
       : await base44.asServiceRole.entities.ActiveOfficer.create(liveData);
 
     // A toggle can arrive while this request is in flight. Recheck after the write.
-    const hiddenAfterWrite = await isLiveLocationHidden(base44, user);
-    if (hiddenAfterWrite !== liveLocationHidden) {
+    const privacyAfterWrite = await readGpsPrivacy(base44, user);
+    const hiddenAfterWrite = privacyAfterWrite.hidden;
+    if (hiddenAfterWrite || !allowsGpsFix(privacyAfterWrite, privacyFixAt) && acceptedForPosition || hiddenAfterWrite !== liveLocationHidden) {
+      // Never restore a coordinate captured while hidden, including when a
+      // pending upload straddles an OFF/ON cycle. Wait for a new device fix.
       const correctedPosition = hiddenAfterWrite ? clearedLivePosition : {
-        ...visiblePosition, live_location_hidden: false, live_location_privacy_user_id: '',
+        ...clearedLivePosition, live_location_hidden: false, live_location_privacy_user_id: '', current_location: 'Awaiting GPS',
       };
-      await base44.asServiceRole.entities.ActiveOfficer.update(activeOfficer.id, correctedPosition);
-      Object.assign(activeOfficer, correctedPosition);
+      if (!liveLocationHidden || !hiddenAfterWrite) {
+        await base44.asServiceRole.entities.ActiveOfficer.update(activeOfficer.id, correctedPosition);
+        Object.assign(activeOfficer, correctedPosition);
+      }
+      acceptedForPosition = false;
     }
     const duplicateIds = (records || []).slice(1).map((record: any) => record.id).filter(Boolean);
     if (duplicateIds.length) {
@@ -376,7 +382,7 @@ Deno.serve(async (req) => {
             if(fix){
               const latest=await db.User.get(user.id);
               const fresh=await db.CallAssignment.get(assignment.id);
-              if(latest&&(!latest.status_since||Date.parse(latest.status_since)<=deviceFixAt)&&!isDispatchDuty(latest)&&!isOutOfOffice(latest)&&['dispatched','enroute','en route'].includes(String(latest.status||'').toLowerCase())&&(!latest.current_call_id||String(latest.current_call_id)===String(call.id))&&fresh&&['pending','accepted','enroute'].includes(String(fresh.status||'').toLowerCase())&&!(fresh.status==='enroute'&&fix.status==='enroute')){
+              if(allowsGpsFix(await readGpsPrivacy(base44, user), privacyFixAt)&&latest&&(!latest.status_since||Date.parse(latest.status_since)<=deviceFixAt)&&!isDispatchDuty(latest)&&!isOutOfOffice(latest)&&['dispatched','enroute','en route'].includes(String(latest.status||'').toLowerCase())&&(!latest.current_call_id||String(latest.current_call_id)===String(call.id))&&fresh&&['pending','accepted','enroute'].includes(String(fresh.status||'').toLowerCase())&&!(fresh.status==='enroute'&&fix.status==='enroute')){
                 const at=new Date(deviceFixAt).toISOString(),display=fix.status==='on_scene'?'On Scene':'Enroute';
                 const patch={status:fix.status,...(!fresh.accepted_at?{accepted_at:at,acknowledgement_source:'verified_gps'}:{}),...(fix.approaching&&!fresh.enroute_at?{enroute_at:at}:{}),...(fix.status==='on_scene'&&!fresh.on_scene_at?{on_scene_at:at,arrival_source:'verified_gps'}:{})};
                 const claim=await db.CallAssignment.updateMany({id:fresh.id,status:fresh.status},{$set:patch});
@@ -423,7 +429,7 @@ Deno.serve(async (req) => {
     let historyRecorded = false;
     let historyError = '';
     const shouldRecordHistory = body.record_history !== false;
-    if (shouldRecordHistory && acceptedForPosition && hasCoordinates(latitude, longitude)) {
+    if (shouldRecordHistory && acceptedForPosition && !liveLocationHidden && !hiddenAfterWrite && hasCoordinates(latitude, longitude)) {
       try {
         const historySessionId = String(body.time_entry_id || body.clock_in_time || `login-session:${activeOfficer.clock_in_time || now}`);
         const latestHistory = await withHistoryRetry(() => base44.asServiceRole.entities.LocationHistory.filter(
@@ -439,7 +445,10 @@ Deno.serve(async (req) => {
           : 0;
         const historyIntervalMs = externalCandidate || speedMph >= 5 || movedMeters >= 18 ? 30000 : 60000;
         if (!latestIsUsable || deviceFixAt - latestAt >= historyIntervalMs) {
-          await withHistoryRetry(() => base44.asServiceRole.entities.LocationHistory.create({
+          // Recheck on every write attempt, including after a throttled retry.
+          const created = await withHistoryRetry(async () => {
+            if (!allowsGpsFix(await readGpsPrivacy(base44, user), privacyFixAt)) return null;
+            return base44.asServiceRole.entities.LocationHistory.create({
             time_entry_id: historySessionId,
             officer_email: officerEmail,
             officer_name: String(liveData.officer_name),
@@ -452,8 +461,19 @@ Deno.serve(async (req) => {
             speed: normalizedSpeedMph(body.speed),
             heading: finiteNumber(body.heading),
             gps_source: gpsSource,
-          }));
-          historyRecorded = true;
+            });
+          });
+          // If OFF was saved while the insert was in flight, remove only this
+          // newly inserted point (never any existing historical records).
+          if (created && canHideLiveLocation(user)) {
+            let stillAllowed = false;
+            try { stillAllowed = allowsGpsFix(await readGpsPrivacy(base44, user), privacyFixAt); } catch { /* fail closed */ }
+            if (!stillAllowed && created.id) {
+              await withHistoryRetry(() => base44.asServiceRole.entities.LocationHistory.delete(created.id));
+            } else {
+              historyRecorded = stillAllowed;
+            }
+          } else historyRecorded = Boolean(created);
         }
       } catch (error: any) {
         historyError = String(error?.message || error || 'Movement history write failed');
@@ -467,7 +487,7 @@ Deno.serve(async (req) => {
       active_officer: activeOfficer,
       latitude: acceptedForPosition ? latitude : null,
       longitude: acceptedForPosition ? longitude : null,
-      gps_accepted: acceptedForPosition,
+      gps_accepted: acceptedForPosition && !hiddenAfterWrite,
       live_location_hidden: hiddenAfterWrite,
       gps_candidate_only: false,
       gps_rejected_reason: grosslyImpreciseFix ? 'accuracy_too_low' : impossibleBrowserJump ? 'impossible_jump' : (!candidateOwnsBestSource && hasGps ? 'better_device_fix_active' : null),
