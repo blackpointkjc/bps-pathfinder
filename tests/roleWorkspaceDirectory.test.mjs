@@ -44,6 +44,7 @@ test('admin, supervisor, and officer destinations stay distinct; CAD contains on
 test('one highest-role home covers all functional route grants without alternate center landings',async()=>{
  const {unifiedWorkspace,isWorkspaceContainer}=await import('../src/lib/roleWorkspaceDirectory.js');
  const {primaryWorkspaceCenter}=await import('../src/lib/workspaceAccess.js');
+ const {isOperationalWorkspacePage}=await import('../src/lib/departmentWorkspace.js');
  const users=[admin,{role:'admin'},...['officer','supervisor','cad_access','dispatch','hr','trainer','ia','support','client','student','visitor','accounting'].map(r=>({...staff(r),portal_approved:true})),staff('officer','supervisor','cad_access','dispatch','hr'),{...admin,disabled:true}];
  for(const user of users){
   const home=unifiedWorkspace(user);
@@ -60,8 +61,10 @@ test('one highest-role home covers all functional route grants without alternate
   }
   // Home and contextual record routes are not standalone destinations; CAD and
   // Dispatch have dedicated native launch links above the directory.
-  assert.deepEqual(registered.filter(p=>canAccessPage(user,p)&&!found.has(p)&&!isWorkspaceContainer(p)&&!['Home','RecordViewer','OAuthConsent','CADCenter','DispatchCenter'].includes(p)),[]);
-  assert.ok(pages.every(t=>!isWorkspaceContainer(t.page)));
+  assert.deepEqual(registered.filter(p=>canAccessPage(user,p)&&!found.has(p)&&!isWorkspaceContainer(p)&&!isOperationalWorkspacePage(p)&&!['Home','RecordViewer','OAuthConsent'].includes(p)),[]);
+  assert.ok(pages.every(t=>!isWorkspaceContainer(t.page)&&!isOperationalWorkspacePage(t.page)&&!isOperationalWorkspacePage(t.targetPage)&&t.memberPages.every(p=>!isOperationalWorkspacePage(p))));
+  assert.equal(new Set(home.modules.map(m=>m.title)).size,home.modules.length);
+  assert.ok(home.modules.every(m=>!m.title.includes(' · ')));
   assert.ok(!Object.hasOwn(home,"centers"));
  }
  const home=unifiedWorkspace(admin);
@@ -70,4 +73,20 @@ test('one highest-role home covers all functional route grants without alternate
  assert.equal(unifiedWorkspace(staff('hr','supervisor','officer')).primary,'hr');
  assert.equal(unifiedWorkspace(staff('supervisor','officer')).primary,'supervisor');
  assert.equal(unifiedWorkspace(staff('officer')).primary,'officer');
+});
+
+test('admin and supervisor classify pages by work rather than inherited role, with no native CAD tools',async()=>{
+ const {unifiedWorkspace}=await import('../src/lib/roleWorkspaceDirectory.js');
+ const {isOperationalWorkspacePage,operationalWorkspaceLaunches}=await import('../src/lib/departmentWorkspace.js');
+ const {searchAuthorizedPages}=await import('../src/lib/pageSearch.js');
+ const a=unifiedWorkspace(admin);
+ const group=p=>a.modules.find(m=>m.tools.some(t=>t.page===p))?.id;
+ for(const [p,key] of Object.entries({AdminDashboard:'command',SupervisorFieldOversight:'command',SupervisorTasks:'command',AdminOfficerManagement:'personnel',OfficerRoster:'personnel',AdminScheduling:'scheduling',SupervisorDutyTimeline:'scheduling',Schedule:'scheduling',SupervisorPerformanceReview:'accountability',AdminPerformanceReviews:'accountability',OfficerPerformanceReviews:'accountability',AdminQRCheckpoints:'patrol',SupervisorDailyCode:'patrol',QRPatrolScan:'patrol',AdminAutoDispatchControls:'sites',AdminLocationTracker:'sites'}))assert.equal(group(p),key,p);
+ for(const u of [admin,staff('supervisor','cad_access','dispatch'),staff('officer'),staff('cad_access'),staff('dispatch')]){
+  const m=unifiedWorkspace(u).modules;assert.ok(m.every(g=>g.id!=='response'&&!g.title.includes(' · ')));
+  for(const q of ['command board','navigation','bolo','call history','unit board','dispatch shift reports','assigned calls']){
+   for(const t of searchAuthorizedPages(u,q).flatMap(g=>g.tools))assert.ok(!isOperationalWorkspacePage(t.page)&&!isOperationalWorkspacePage(t.targetPage),q+' '+t.page);
+  }
+  if(operationalWorkspaceLaunches(u).cad)assert.ok(canAccessPage(u,operationalWorkspaceLaunches(u).cad));
+ }
 });

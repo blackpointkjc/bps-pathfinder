@@ -32,6 +32,11 @@ test('one home uses the highest role, exposes all authorized tools, and displays
   assert.ok(!adminHome.includes('aria-label="Authorized workspaces"'));
   for(const tool of ['AdminLocationTracker','AdminAutoDispatchControls','AdminQRCheckpoints','AdminPropertyDutyRules','SupervisorPerformanceReview','IncidentReports','CallsForService','ActiveTracker','ManageTimeEntries'])assert.ok(hasRoute(adminHome,tool),tool);
   assert.ok(!adminHome.includes('aria-label="Workspace center links"'));
+  assert.ok(adminHome.includes('Admin functions'));
+  assert.ok(!adminHome.includes('Supervisor tools ·')&&!adminHome.includes('Officer tools ·')&&!adminHome.includes('CAD ·'));
+  for(const tool of ['CommandDashboard','Navigation','UnitStatus','BOLOAlerts','CallHistory','DispatcherShiftReports','OfficerDispatchQueue'])assert.ok(!hasRoute(adminHome,tool),tool);
+  assert.equal((adminHome.match(/href="\/CADCenter"/g)||[]).length,1);
+  assert.equal((adminHome.match(/href="\/DispatchCenter"/g)||[]).length,1);
   for(const tool of ["AdminCenter","SupervisorCenter","OfficerCenter","HRCenter","TrainerCenter","AccountingCenter"])assert.ok(!adminHome.includes('href="/'+tool+'"'),tool+" standalone landing must not display");
   const oldArea=render(admin,'/Home?area=supervisor');
   assert.ok(oldArea.includes('<h1>Admin workspace</h1>'));
@@ -46,6 +51,10 @@ test('one home uses the highest role, exposes all authorized tools, and displays
  assert.ok(combined.includes('<h1>Human Resources workspace</h1>'));
  assert.ok(combined.includes('Open CAD')&&combined.includes('Open Dispatch'));
  assert.ok(hasRoute(combined,'ManageTimeEntries')&&hasRoute(combined,'SupervisorDailyCode')&&hasRoute(combined,'IncidentReports'));
+ const supervisor=render({id:'sup',role:'user',rank:'Sergeant',additional_roles:['supervisor','cad_access']});
+ assert.ok(supervisor.includes('<h1>Supervisor workspace</h1>')&&supervisor.includes('Supervisor functions'));
+ assert.ok(hasRoute(supervisor,'SupervisorDailyCode')&&!hasRoute(supervisor,'AdminLocationTracker'));
+ assert.ok(!hasRoute(supervisor,'Navigation')&&!hasRoute(supervisor,'CommandDashboard')&&!hasRoute(supervisor,'OfficerDispatchQueue'));
  const saved=['TimeClock','Schedule','IncidentReports','DailyActivityReports','PostOrders','QRPatrolScan','OfficerDispatchQueue','VirginiaFieldLawAssistant','ParkingRecords','OfficerAvailability','CADCenter','OfficerCenter','SupervisorCenter','AdminCenter'];
  globalThis.localStorage={getItem:key=>key==='pf-workspace-favorites:v1:favorites-user'?JSON.stringify(saved):null};
  const pinnedUser={id:'favorites-user',role:'user',additional_roles:['officer']};
@@ -53,10 +62,12 @@ test('one home uses the highest role, exposes all authorized tools, and displays
  const favoriteSection=page.slice(page.indexOf('aria-label="Favorites"'),page.indexOf('</section>',page.indexOf('aria-label="Favorites"')));
  for(const path of ['TimeClock','Schedule','IncidentReports','OfficerAvailability'])assert.ok(hasRoute(favoriteSection,path),path);
  assert.ok(!hasRoute(favoriteSection,'CADCenter'));
+ assert.ok(!hasRoute(favoriteSection,'OfficerDispatchQueue'));
  assert.ok(!hasRoute(favoriteSection,'OfficerCenter'));
  const adminFavorites=render({...admin,id:'favorites-user'});
  const adminSection=adminFavorites.slice(adminFavorites.indexOf('aria-label="Favorites"'),adminFavorites.indexOf('</section>',adminFavorites.indexOf('aria-label="Favorites"')));
  assert.ok(hasRoute(adminSection,'IncidentReports'));
+ assert.ok(!hasRoute(adminSection,'CADCenter')&&!hasRoute(adminSection,'OfficerDispatchQueue'));
  // Preview tiles are live links with return context rather than inspection buttons.
  const roleChecks=[
   ['officer','Officer workspace','TimeClock'],
