@@ -7,7 +7,6 @@ import {canAccessPage} from './workspaceAccess.js';
 const family=(id,label,pages,aliases={},native=false)=>({id,label,pages,aliases,native});
 export const TOOL_FAMILIES=[
  family('cad','CAD command console',['CADCenter','CommandDashboard','Navigation','UnitStatus','BOLOAlerts','CallHistory','CadResponseAnalytics'],{},true),
- family('tracking','Unit tracking',['AdminLocationTracker','ActiveTracker']),
  family('site-checks','Supervisor site checks',['SupervisorDailyCode','AdminSupervisorCodes']),
  family('checkpoints','Site operations & patrol verification',['AdminQRCenter','AdminQRCheckpoints','AdminQRPrintManager','AdminQRReports','AdminPropertyDutyRules']),
  family('handover','Shift handover',['ShiftHandover','SupervisorShiftHandover']),

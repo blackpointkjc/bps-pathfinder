@@ -146,7 +146,7 @@ export const CENTER_CONFIG = {
       { label: 'Command', items: [
         ['Admin Dashboard', 'AdminDashboard', Gauge],
         ['Company Analytics', 'AdminAnalytics', BarChart3],
-        ['Location Tracker', 'AdminLocationTracker', MapPin],
+        ['Officer Location & Historical Movement', 'AdminLocationTracker', MapPin],
       ]},
       { label: 'People & Accounts', items: [
         ['Personnel & Command','AdminOfficerManagement',Users],

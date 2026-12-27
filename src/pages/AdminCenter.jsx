@@ -137,7 +137,7 @@ function AdminLocationWorkspace() {
 
 function AdminLocationDispatchHub() {
   return <AdminInlineFunctions queryParam="admin_location_dispatch_tool" defaultTool="locations" tools={[
-    { id: 'tracker', label: 'Live Tracker', component: AdminLocationTracker },
+    { id: 'tracker', label: 'Officer Location & Historical Movement', component: AdminLocationTracker },
     { id: 'autodispatch', label: 'Auto Dispatch', component: AdminAutoDispatchControls },
     { id: 'locations', label: 'Manage Locations', component: AdminLocationWorkspace },
   ]} />;

@@ -1,4 +1,5 @@
 import { observeElementSize } from '@/lib/observeElementSize';
+import { canAccessPage } from '@/lib/workspaceAccess';
 import { useSearchParams } from 'react-router-dom';
 import { comparePersonnel } from '@/utils/rankPolicy';
 import React, { useEffect, useState } from "react";
@@ -238,7 +239,7 @@ export default function AdminLocationTracker({ embedded = false }) {
     queryFn: () => base44.auth.me(),
   });
 
-  const hasAccess = user?.role === 'admin';
+  const hasAccess = canAccessPage(user,'AdminLocationTracker');
 
   const { data: allUsers = [], error: officerDirectoryError } = useQuery({
     queryKey: ['officerDirectory', 'adminLocationTracker'],

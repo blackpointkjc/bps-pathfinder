@@ -15,9 +15,7 @@ export const OPERATIONS_MODULES=[
   item('CallsForService','Calls for service',Radio),
   item('BOLOAlerts','BOLO & alerts',AlertTriangle,'Be-on-the-lookout notices'),
   item('CallHistory','CAD call history',Clock3,'Search historical calls'),
-  item('AdminLocationTracker','Live location tracker',MapPin),
   item('ActiveTracker','Active unit tracker',MapPin),
-  item('AdminAutoDispatchControls','Auto-dispatch configuration',Settings,'Configure automatic call-assignment rules'),
  ]),
  group('patrol','Patrol & site checks','Post orders, patrol checkpoints, site checks and field shift handovers.',Shield,[
   item('Dashboard','Duty dashboard',Activity,'Current duty and shift information'),
@@ -128,6 +126,8 @@ export const OPERATIONS_MODULES=[
   item('StudentPortal','My training portal',GraduationCap),
  ]),
  group('sites','Sites & property management','Service locations, property duty rules and geofence alerts.',Building2,[
+  item('AdminLocationTracker','Officer location tracker & historical movement',MapPin,'Administrator GPS history, live officer locations and movement audit trail'),
+  item('AdminAutoDispatchControls','Auto-dispatch configuration',Settings,'Configure automatic call-assignment rules'),
   item('AdminLocations','Sites & locations',MapPin),
   item('AdminPropertyDutyRules','Property duty rules',Shield),
   item('AdminGeofenceAlerts','Geofence alerts',AlertTriangle),

@@ -72,6 +72,8 @@ export function canAccessPage(user,pageName){
  const identity=exclusiveIdentity(user);
  if(identity)return routes[identity].has(pageName)||pageName==='Home';
  if(!centers.length)return false;
+ // Movement history is an actual administrator privilege, not a CAD, supervisor or additional-role grant.
+ if(pageName==='AdminLocationTracker')return lower(user.role)==='admin';
  if(pageName==='PersonnelCenter')return PERSONNEL_PAGES.some(page=>canAccessPage(user,page));
  if (pageName === 'ProfessionalStandards') return hasIAAccess(user);
  if (pageName === 'HRCenter'||pageName === 'ManageTimeEntries') return canManageEmployeeTime(user);

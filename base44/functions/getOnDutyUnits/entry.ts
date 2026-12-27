@@ -1,4 +1,5 @@
 import {isDispatchDuty} from "../../shared/dispatchDuty.ts";
+import { canReadOfficerLocationHistory } from '../../shared/locationHistoryAccess.ts';
 import { resolveDutyStatus } from "./dutyStatus.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { isOutOfOffice } from './absencePolicy.ts';
@@ -121,8 +122,8 @@ Deno.serve(async (req) => {
     const input = await req.json().catch(() => ({}));
     const scope = (req.headers.get('Base44-App-Id')||'')+':'+(req.headers.get('X-Data-Env')||'prod');
     if (input?.history_email) {
-      if (me.role !== 'admin' && lower(me.role) !== 'supervisor' && me.is_supervisor !== true && !supervisoryRank && !roles.has('full_access') && !roles.has('supervisor')) {
-        return Response.json({ error: 'Location history access required' }, { status: 403 });
+      if (!await canReadOfficerLocationHistory(base44, me)) {
+        return Response.json({ error: 'Administrator access required' }, { status: 403 });
       }
       const history: any[] = [];
       for (let skip = 0; ; skip += 1000) {

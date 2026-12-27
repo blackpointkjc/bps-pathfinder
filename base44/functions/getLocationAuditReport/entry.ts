@@ -1,4 +1,5 @@
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
+import { canReadOfficerLocationHistory } from '../../shared/locationHistoryAccess.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
 async function __portalLoginIsCurrent(request,sdk,user){
@@ -72,7 +73,7 @@ Deno.serve(async req => {
     const user = await base44.auth.me().then(__portalAppIdentity);
     if (!user) return Response.json({ error: 'Sign in required' }, { status: 401 });
     // Matches the management location-history page; never expose a service-role report to a broader audience.
-    if (user.role !== 'admin') return Response.json({ error: 'Administrator access required' }, { status: 403 });
+    if (!await canReadOfficerLocationHistory(base44, user)) return Response.json({ error: 'Administrator access required' }, { status: 403 });
     const input = await req.json();
     const email = String(input.officer_email || '').trim().toLowerCase();
     // A single day or an explicit start/end date range, so several days of

@@ -14,8 +14,7 @@ import { withoutClosedPropertyCalls } from '@/lib/cadWorkspaceModel';
 import {useAuth} from '@/lib/AuthContext';
 import {canAccessDispatchCenter,canAccessCadAdminPages} from '@/lib/dispatchPermissions';
 import {hasCadAccess,allowedCenters} from '@/lib/workspaceAccess';
-import {HISTORY_TRACKER_LABEL,HISTORY_TRACKER_PAGE,HISTORY_TRACKER_QUERY,HISTORY_TRACKER_TERMS,pageCopy} from '@/lib/pageSearch';
-import {cadAdditionalTools} from '@/lib/departmentWorkspace';
+import {pageCopy} from '@/lib/pageSearch';
 import useCadMonitorSelection from '@/hooks/useCadMonitorSelection';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Activity, AlertTriangle, ClipboardList, History, LayoutDashboard, Map, RadioTower, Search, Shield, Users } from 'lucide-react';
@@ -286,11 +285,6 @@ function CadShell({ embedded = false }) {
     </section>;
   }
 
-  const extraTools=cadAdditionalTools(user);
-  const canViewMovement=extraTools.some(t=>t.page===HISTORY_TRACKER_PAGE);
-  const historyUrl=createPageUrl(HISTORY_TRACKER_PAGE)+'?'+HISTORY_TRACKER_QUERY;
-  const extraCommands=extraTools.map(t=>({id:'extra-'+t.page,label:t.label,detail:'Open CAD tool',searchTerms:pageCopy(t.page),run:()=>navigate(createPageUrl(t.page))}));
-  if(canViewMovement)extraCommands.unshift({id:'extra-historical-movement',label:HISTORY_TRACKER_LABEL,detail:'Officer GPS history',searchTerms:HISTORY_TRACKER_TERMS,run:()=>navigate(historyUrl)});
   const toolbar = <div className="cad-workstation-toolbar cad-unified-controls pf-cad-console-controls">
       <div className="cad-shell-identity">
         {branding?.logo_url && <img src={branding.logo_url} alt="" width="28" height="28" />}
@@ -321,7 +315,6 @@ function CadShell({ embedded = false }) {
         })}
       </nav>
       <div className="cad-workstation-tools">
-        {extraTools.length>0&&<select aria-label="Additional CAD tools" className="cad-extra-tools" value="" onChange={event=>{if(event.target.value)navigate(event.target.value==='history-movement'?historyUrl:createPageUrl(event.target.value));}}><option value="">More CAD</option>{canViewMovement&&<option value="history-movement">Historical Movement</option>}{extraTools.map(t=><option key={t.page} value={t.page}>{t.label}</option>)}</select>}
         {rateLimited && <span role="status" className="cad-inline-feed-warning">Feed delayed</span>}
         <button type="button" aria-label="Incident monitor" aria-pressed={monitorOpen} onClick={toggleMonitor} title="Incident monitor">
           <RadioTower size={16} aria-hidden="true" /><span>Monitor</span>
@@ -374,7 +367,7 @@ function CadShell({ embedded = false }) {
       calls={calls}
       units={units}
       workstations={workstations}
-      commands={[...commands,...extraCommands]}
+      commands={commands}
       onSelectCall={openCall}
       onSelectUnit={unit => select('live', 'units', { cad_unit: unit.unit_number || unit.email || '' })}
       onSelectWorkstation={tool => select(tool.section, tool.id)}
