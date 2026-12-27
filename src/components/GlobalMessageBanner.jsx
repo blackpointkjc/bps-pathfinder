@@ -13,7 +13,7 @@ import { createPageUrl } from '../utils';
 import { announceVoice, announceVoiceAsync, isVoiceEnabled, retryVoiceAnnouncement, setVoiceEnabled, setVoiceRuntimeConfig, stopVoice } from '@/utils/voiceAnnouncer';
 import { cleanIncident } from '@/utils/callUtils';
 import { playPropertyHorn, unlockPropertyAudio } from '@/utils/alertUtils';
-import { propertyAlertWasTimely, parseCadUtcTime } from '@/lib/propertyAlertFreshness';
+import { propertyAlertIsCurrentlyFresh, parseCadUtcTime } from '@/lib/propertyAlertFreshness';
 import { mayReceivePropertyAlarm } from '@/lib/clockedPropertyAlarm';
 import { getLocalReadAnnouncementIds, markAnnouncementsReadLocally } from '@/lib/announcementReadState';
 
@@ -540,7 +540,7 @@ export default function GlobalMessageBanner({ user }) {
       const isFreshLivePropertyAlert = Number.isFinite(liveReferenceAt)
         && liveAgeMs >= 0
         && (liveAgeMs <= LIVE_PROPERTY_ALERT_MAX_AGE_MS || (options.recovery===true && liveAgeMs <= PROPERTY_RECOVERY_MAX_AGE_MS));
-      if (!isFreshLivePropertyAlert || !propertyAlertWasTimely(record)) {
+      if (!isFreshLivePropertyAlert || !propertyAlertIsCurrentlyFresh(record)) {
         // Historical or late upstream calls stay visible in CAD without replaying audio.
         knownIds.current.add(key);
         return;
@@ -777,7 +777,7 @@ export default function GlobalMessageBanner({ user }) {
             if(!id)return;
             snapshot=await base44.entities.PropertyAlert.get(id).catch(()=>null);
           }
-          if(!snapshot||!propertyAlertWasTimely(snapshot))return;
+          if(!snapshot||!propertyAlertIsCurrentlyFresh(snapshot))return;
         }
         if (record.sensitive === true && !cadAuthorized) return;
         const settings = audioSettings.current;

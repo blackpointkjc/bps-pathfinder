@@ -216,7 +216,7 @@ function gracUtc(value) {
 }
 function isTimelyPropertyDetection(call, detectedAt=Date.now()) {
   const received=gracUtc(call?.time_received);
-  return isFreshLivePropertyCall(call)&&Number.isFinite(received)&&Number.isFinite(detectedAt)&&detectedAt-received>=-60000&&detectedAt-received<=15*60000;
+  return isFreshLivePropertyCall(call)&&Number.isFinite(received)&&Number.isFinite(detectedAt)&&detectedAt-received>=-60000&&detectedAt-received<15*60000;
 }
 async function hasConnectedPortalStaff(base44) {
   const db=base44.asServiceRole.entities;
@@ -911,7 +911,7 @@ async function reconcilePropertyAlerts(base44) {
     if (!activeCallIds.has(String(alert.callId)) || ["resolved", "false_alarm", "test"].includes(lifecycle)) continue;
     const alertAt = gracUtc(alert.created_date);
     const activeCall=activeCalls.find(call=>String(call.id)===String(alert.callId));
-    if(!isTimelyPropertyDetection(activeCall,alertAt)) continue;
+    if(!isTimelyPropertyDetection(activeCall,alertAt)||!isTimelyPropertyDetection(activeCall,nowMs)) continue;
     if (Number.isFinite(alertAt) && nowMs - alertAt >= 0 && nowMs - alertAt <= 15 * 60 * 1e3) {
       await base44.asServiceRole.functions.invoke("notifyPropertyAlertSms", {
         property_alert_id: alert.id
@@ -1259,7 +1259,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
     const property = properties.get(String(alert.propertyId));
     if (!property) return false;
     const call = currentCalls.get(String(alert.callId));
-    if(!isTimelyPropertyDetection(call,gracUtc(alert.created_date)))return false;
+    if(!isTimelyPropertyDetection(call,gracUtc(alert.created_date))||!isTimelyPropertyDetection(call))return false;
     const priorityFour = /\bOFFICER\b|(?:^|[^A-Z0-9])D\.?\s*O\.?\s*A\.?(?=$|[^A-Z0-9])/i.test(String(call?.incident || alert.callIncident || ""));
     return priorityFour || property.auto_dispatch_enabled === true && property.auto_dispatch_mode === "live";
   });
@@ -1278,6 +1278,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
         return !Number.isFinite(last) || now - last >= interval;
       }).sort((a, b) => new Date(latest.get(String(a.id))?.evaluated_at || 0).getTime() - new Date(latest.get(String(b.id))?.evaluated_at || 0).getTime());
       for (const alert of due.slice(0, 2)) {
+        if(!isTimelyPropertyDetection(currentCalls.get(String(alert.callId))))continue;
         const response = await base44.asServiceRole.functions.invoke("geofenceDispatchAssignment", { call_id: alert.callId, property_alert_id: alert.id });
         if (response?.data?.error) throw new Error(response.data.error);
       }

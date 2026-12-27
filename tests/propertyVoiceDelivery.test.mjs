@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {propertyAlertWasTimely,parseCadUtcTime} from '../src/lib/propertyAlertFreshness.js';
+import {propertyAlertIsCurrentlyFresh,parseCadUtcTime} from '../src/lib/propertyAlertFreshness.js';
 const source=fs.readFileSync('src/components/GlobalMessageBanner.jsx','utf8');
 const start=source.indexOf('const showPropertyCall = async');
 const end=source.indexOf('\n    try {',start);
@@ -12,7 +12,7 @@ assert.equal(canHear({role:'admin'}),true);assert.equal(canHear({additional_role
 for(const scenario of ['normal','late-active','claim-retry','blocked-retry','history','closed-history']){
  const spoken=[],finalized=[];let claims=0,banners=[];
  const env={user:{role:'admin',email:'test@example.test'},canHearPropertyAlerts:canHear,isLiveAudioEvent:r=>parseCadUtcTime(r.created_date)>=opened,
- knownIds:{current:new Set()},announcedPropertySpeech:{current:new Set()},announcedPropertyCallStatuses:{current:new Map()},parseCadUtcTime,propertyAlertWasTimely,
+ knownIds:{current:new Set()},announcedPropertySpeech:{current:new Set()},announcedPropertyCallStatuses:{current:new Map()},parseCadUtcTime,propertyAlertIsCurrentlyFresh,
  normalized:v=>String(v||'').toLowerCase(),HIDDEN_EXISTING_CALL_STATUSES:new Set(['cleared','cancelled']),callStatusKey:v=>v,
  LIVE_PROPERTY_ALERT_MAX_AGE_MS:180000,PROPERTY_RECOVERY_MAX_AGE_MS:3600000,audioSettings:{current:{enabled:true,volume:1,enabled_event_types:['property_alert']}},
  base44:{entities:new Proxy({}, {get:()=>{throw Error('Speech must not depend on duty/property reads for a verified realtime alert');}})},

@@ -132,18 +132,20 @@ Deno.serve(async (req) => {
     if(!alert&&publicCall){alert=await base44.asServiceRole.entities.PropertyAlert.create({callId,propertyId:'public-helpme',propertyName:'Public request for assistance',callIncident:call.incident,callLocation:call.location,callTime:call.time_received,time_received:call.time_received,callStatus:call.status,callPriority:call.priority,source_key:'public-helpme:'+callId,distanceMeters:0,acknowledged:false});}
     if (!alert || String(alert.callId) !== callId) return Response.json({ error: 'No property alert is linked to this CAD call' }, { status: 400 });
     if (!simulation && (alert.is_test === true || ['resolved','false_alarm','test'].includes(lower(alert.lifecycle_status)))) return Response.json({ success:true, skipped:true, reason:'Alert is not active' });
-    // Active verified property calls stay eligible despite upstream delay.
-    // Preserve the expiry policy for public assistance requests.
-    const incidentAt = new Date(call.time_received || alert.callTime || alert.time_received || call.created_date || 0).getTime();
-    const incidentAgeMs = Date.now() - incidentAt;
-    if (!simulation && (call.manual_dismissed===true||call.time_cleared|| (publicCall&&(!Number.isFinite(incidentAt)||incidentAt<=0||incidentAgeMs < -60_000||incidentAgeMs>15*60_000)))) {
-      return Response.json({ success: true, skipped: true, reason: 'Closed incident or expired public assistance request' });
-    }
-    const isExternalAgency=['richmond','henrico','chesterfield'].includes(lower(call.source));
-    const utc=(value)=>Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(value||''))?String(value):String(value||'')+'Z');
-    const detectionDelay=utc(alert.created_date)-utc(call.time_received||alert.callTime||alert.time_received);
-    if(!simulation&&isExternalAgency&&(!Number.isFinite(detectionDelay)||detectionDelay< -60000||detectionDelay>15*60000))
-      return Response.json({success:true,skipped:true,reason:'Late upstream incident; manual review only'});
+    // GRAC dispatch eligibility expires 15 minutes after the ORIGINAL agency
+    // received time, not 15 minutes after Pathfinder discovered the incident.
+    const isExternalAgency=['richmond','henrico','chesterfield'].includes(lower(call.source))||lower(call.source).startsWith('grac')||lower(call.source_channel).startsWith('grac');
+    const utc=(value)=>{const raw=String(value||'').trim();return raw?Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)?raw:raw+'Z'):NaN;};
+    const receivedAt=utc(call.time_received);
+    const detectedAt=utc(alert.created_date);
+    const detectionDelay=detectedAt-receivedAt;
+    const gracDispatchCurrent=()=>!isExternalAgency||(Number.isFinite(receivedAt)&&Number.isFinite(detectedAt)&&detectionDelay>=-60000&&detectionDelay<15*60000&&Date.now()-receivedAt>=-60000&&Date.now()-receivedAt<15*60000);
+    const expiredGrac=()=>Response.json({success:true,skipped:true,mode:'manual_review',decision:'expired',assignment_created:false,reason:'Late upstream incident or 15-minute dispatch cutoff reached; manual review only'});
+    const incidentAt=utc(call.time_received||alert.callTime||alert.time_received||call.created_date);
+    const incidentAgeMs=Date.now()-incidentAt;
+    if(!simulation&&(call.manual_dismissed===true||call.time_cleared||(publicCall&&(!Number.isFinite(incidentAt)||incidentAt<=0||incidentAgeMs< -60000||incidentAgeMs>15*60000))))
+      return Response.json({success:true,skipped:true,reason:'Closed incident or expired public assistance request'});
+    if(!simulation&&!gracDispatchCurrent())return expiredGrac();
     // Conditional update of the existing alert is the cross-worker claim. A
     // failed claim/read must never be interpreted as permission to dispatch.
     const token = crypto.randomUUID();
@@ -471,10 +473,10 @@ Deno.serve(async (req) => {
         already_assigned: true,
       };
     });
-    const recommendations = [...existingAssignmentSummaries, ...newRecommendations];
-    const totalStaffedUnits = existingAssignedUnitIds.size + newRecommendations.length;
-    const staffingShortfall = Math.max(0, requiredUnits - totalStaffedUnits);
-    const decision = mode === 'disabled' ? 'disabled'
+    let recommendations = [...existingAssignmentSummaries, ...newRecommendations];
+    let totalStaffedUnits = existingAssignedUnitIds.size + newRecommendations.length;
+    let staffingShortfall = Math.max(0, requiredUnits - totalStaffedUnits);
+    let decision = mode === 'disabled' ? 'disabled'
       : mode === 'manual_review' ? 'manual_review'
       : mode !== 'live' || simulation
         ? (recommendations.length ? 'recommended' : 'no_eligible_unit')
@@ -491,16 +493,21 @@ Deno.serve(async (req) => {
     const deliveries = [...pendingDelivery, ...newRecommendations];
 
     await renewLease();
+    // Ranking and database reads may take long enough to cross the cutoff.
+    if(!simulation&&!gracDispatchCurrent())return expiredGrac();
     let assignmentCreated = false;
     let unitStatusChanged = false;
     if (['assigned', 'partially_assigned'].includes(decision) && deliveries.length) {
       const nowIso = new Date().toISOString();
+      const committedNewIds = new Set();
+      let expiredDuringDelivery=false;
       const existingAssignedIds = new Set(Array.isArray(call.assigned_units) ? call.assigned_units.map(String) : []);
       const nextAssignedIds = new Set(existingAssignedIds);
       let hasPrimaryAssignment = existingCallAssignments.some((item: any) => lower(item.role) === 'primary');
 
       for (const recommendation of deliveries) {
         await renewLease();
+        if(!gracDispatchCurrent()){expiredDuringDelivery=true;break;}
         const unitId = String(recommendation.unit_id);
         const assignmentRole = recommendation.already_assigned ? recommendation.role : hasPrimaryAssignment ? 'backup' : 'primary';
         hasPrimaryAssignment = true;
@@ -512,17 +519,20 @@ Deno.serve(async (req) => {
         const wasPreviouslyCleared = (existingAssignments || []).some((item: any) => lower(item.status) === 'cleared');
         if (!hasActiveAssignment && (wasPreviouslyCleared || recommendation.already_assigned)) continue;
         if(!hasActiveAssignment&&isDispatchDuty(await base44.asServiceRole.entities.User.get(unitId)))continue;
+        // Check again after the last network read and before creating any assignment.
+        if(!gracDispatchCurrent()){expiredDuringDelivery=true;break;}
         nextAssignedIds.add(unitId);
         if (!hasActiveAssignment && !wasPreviouslyCleared && !recommendation.already_assigned) {
           await base44.asServiceRole.entities.CallAssignment.create({
             call_id: callId,
             unit_id: unitId,
             role: assignmentRole,
-            assigned_at: nowIso,
+            assigned_at: new Date().toISOString(),
             status: 'pending',
             description: `Automatically assigned from verified property alert ${alert.id}`,
           });
           assignmentCreated = true;
+          committedNewIds.add(unitId);
         }
 
         const officer = (users || []).find((item: any) => String(item.id) === unitId);
@@ -583,6 +593,15 @@ Deno.serve(async (req) => {
         }
       }
 
+      if(expiredDuringDelivery){
+        // Keep assignments actually committed before expiry; never claim that
+        // uncommitted backup recommendations were sent.
+        if(!assignmentCreated)return expiredGrac();
+        recommendations=[...existingAssignmentSummaries,...newRecommendations.filter(item=>committedNewIds.has(String(item.unit_id)))];
+        totalStaffedUnits=existingAssignedUnitIds.size+committedNewIds.size;
+        staffingShortfall=Math.max(0,requiredUnits-totalStaffedUnits);
+        decision=staffingShortfall?'partially_assigned':'assigned';
+      }
       await Promise.all([
         base44.asServiceRole.entities.DispatchCall.update(callId, {
           assigned_units: Array.from(nextAssignedIds),
@@ -599,11 +618,11 @@ Deno.serve(async (req) => {
     // A live staffing shortage is a durable operational event. Emit the visual,
     // audio, supervisor notification, and audit record once; timed rechecks
     // update the evaluation but cannot replay this warning.
-    if (mode === 'live' && !simulation && staffingShortfall > 0) {
+    if (mode === 'live' && !simulation && staffingShortfall > 0 && gracDispatchCurrent()) {
       const shortageKind = totalStaffedUnits === 0 ? 'no-eligible-unit' : 'backup-shortfall';
       const shortageEventKey = `autodispatch:${alert.id}:staffing-shortfall:${shortageKind}`;
       const existingShortageLogs = await base44.asServiceRole.entities.CallStatusLog.filter({ event_key: shortageEventKey }, '-created_date', 1);
-      if (!existingShortageLogs?.length) {
+      if (!existingShortageLogs?.length && gracDispatchCurrent()) {
         // A supervisor needs to know what the call is about, where it is, and
         // whether anyone is actually going — not only the CAD number.
         const propertyLabel = property.site_name || property.address || call.location || 'Monitored property';

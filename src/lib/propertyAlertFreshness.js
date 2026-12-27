@@ -20,7 +20,12 @@ export function propertyAlertWasTimely(alert) {
   const lifecycle=String(alert?.lifecycle_status||'').trim().toLowerCase();
   const received=parseCadUtcTime(alert?.callTime || alert?.time_received || alert?.timeReceived);
   const age=detected-received;
-  return Number.isFinite(detected)&&Number.isFinite(received)&&age>=-60000&&age<=LIVE_PROPERTY_UPSTREAM_MAX_AGE_MS&&alert?.is_test!==true&&!['cleared','cancelled','canceled','closed','resolved','completed'].includes(status)&&!['resolved','false_alarm','test','inactive','closed'].includes(lifecycle);
+  return Number.isFinite(detected)&&Number.isFinite(received)&&age>=-60000&&age<LIVE_PROPERTY_UPSTREAM_MAX_AGE_MS&&alert?.is_test!==true&&!['cleared','cancelled','canceled','closed','resolved','completed'].includes(status)&&!['resolved','false_alarm','test','inactive','closed'].includes(lifecycle);
+}
+export function propertyAlertIsCurrentlyFresh(alert, now=Date.now()) {
+  const received=parseCadUtcTime(alert?.callTime || alert?.time_received || alert?.timeReceived);
+  const age=now-received;
+  return propertyAlertWasTimely(alert)&&age>=-60000&&age<LIVE_PROPERTY_UPSTREAM_MAX_AGE_MS;
 }
 export function propertyAlertDelayLabel(alert) {
   const delay=propertyAlertUpstreamDelayMs(alert);

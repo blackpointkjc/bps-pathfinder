@@ -170,8 +170,10 @@ Deno.serve(async (req) => {
       base44.asServiceRole.entities.DutySupervisorAssignment.list("-assignment_date", 1e3).catch(() => [])
     ]);
     const utc=(value)=>Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(value||''))?String(value):String(value||'')+'Z');
-    const detectionDelay=utc(alert.created_date)-utc(alert.callTime||alert.time_received||call?.time_received);
-    if(!Number.isFinite(detectionDelay)||detectionDelay< -60000||detectionDelay>15*60000)
+    const receivedAt=utc(call?.time_received||alert.callTime||alert.time_received);
+    const detectionDelay=utc(alert.created_date)-receivedAt;
+    const remainsFresh=()=>Number.isFinite(receivedAt)&&Date.now()-receivedAt>=-60000&&Date.now()-receivedAt<15*60000;
+    if(!Number.isFinite(detectionDelay)||detectionDelay< -60000||detectionDelay>=15*60000||!remainsFresh())
       return Response.json({success:true,skipped:"late_upstream_incident",sent:0});
     const propertyNames = [.../* @__PURE__ */ new Set([
       ...siteCandidates(alert.propertyName),
@@ -231,6 +233,7 @@ Deno.serve(async (req) => {
         results.failed += 1;
         continue;
       }
+      if(!remainsFresh())break;
       const attemptedAt = (/* @__PURE__ */ new Date()).toISOString();
       try {
         const provider = await sendCompanyEmail({ to: email, subject: "Pathfinder property alert \u2014 " + propertyName, body: message });

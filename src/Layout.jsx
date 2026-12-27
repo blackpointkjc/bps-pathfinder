@@ -48,7 +48,7 @@ import { stopAllAlerts } from '@/utils/alertUtils';
 import { mayReceivePropertyAlarm } from '@/lib/clockedPropertyAlarm';
 import { stopVoice } from '@/utils/voiceAnnouncer';
 import { formatEasternDateTime } from '@/lib/easternTime';
-import { parseCadUtcTime, propertyAlertWasTimely } from '@/lib/propertyAlertFreshness';
+import { parseCadUtcTime, propertyAlertIsCurrentlyFresh } from '@/lib/propertyAlertFreshness';
 import { cleanIncident } from '@/utils/callUtils';
 import { getLocalReadAnnouncementIds } from '@/lib/announcementReadState';
 import { detectExternalGpsBaud, disconnectExternalGps, getExternalGpsStatus, lockExternalGpsToCurrentAntenna, requestExternalGpsConnection, subscribeExternalGpsStatus, unlockExternalGpsAntenna } from '@/lib/externalGpsService';
@@ -679,7 +679,7 @@ function StaffWorkspaceLayout({ children, currentPageName }) {
         // Fresh entity events bypass the PropertyAlert list entirely. Context
         // reads are cached rather than multiplied on every 10-second timer.
         const alerts = incomingAlert?.id ? [incomingAlert] : await base44.entities.PropertyAlert.list('-created_date', 50);
-        if (!alerts.some(alert => propertyAlertWasTimely(alert) && Date.now()-parseCadUtcTime(alert.created_date) <= 180000)) {
+        if (!alerts.some(alert => propertyAlertIsCurrentlyFresh(alert) && Date.now()-parseCadUtcTime(alert.created_date) <= 180000)) {
           if (!cancelled && !incomingAlert) {setPropertyAlert(null);setPropertyAlertSilenced(false);}
           return;
         }
@@ -707,11 +707,9 @@ function StaffWorkspaceLayout({ children, currentPageName }) {
           const stableCallId = linkedCall?.external_call_id || linkedCall?.agency_cad_number || linkedCall?.bps_reference || linkedCall?.call_id || linkedCall?.id || item.source_key || item.callId;
           const eventKey = `${item.propertyId}|${stableCallId}`;
           const createdTime = parseCadUtcTime(item.created_date);
-          // PropertyAlert creation is the live Pathfinder event. The public CAD
-          // source may publish a call several minutes after its reported call time,
-          // so gating this popup by callTime incorrectly suppresses brand-new alerts.
+          // The popup must meet both detection freshness and the original call-age cutoff.
           const eventTime = createdTime;
-          if (!propertyAlertWasTimely(item)) return false;
+          if (!propertyAlertIsCurrentlyFresh(item)) return false;
           const location = locationById.get(String(item.propertyId));
           const inactiveProperty = location && (location.active === false || location.property_monitoring_enabled !== true);
           const inactiveCall = HIDDEN_PROPERTY_ALERT_STATUSES.has(normalizedCallStatus(linkedCall?.status || item.callStatus));
