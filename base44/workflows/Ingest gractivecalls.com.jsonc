@@ -1,6 +1,6 @@
 {
   "name": "Ingest gractivecalls.com",
-  "description": "Poll the live GRAC website and API once every minute, including new calls for service and updates to existing calls. Shared ingestion lease and source throttling prevent duplicate work. No personnel login required.",
+  "description": "Six bounded checks in each supported five-minute server cycle, with 45-second waits plus processing time; targets approximately one minute or less between checks, including cycle-boundary coverage. New calls and updates use the same deduplicated ingestion lease. No personnel login required.",
   "trigger": {
     "condition": null,
     "config": {
@@ -10,7 +10,7 @@
       "cron_expression": null,
       "one_time_date": null,
       "timezone": "UTC",
-      "interval_value": 1,
+      "interval_value": 5,
       "interval_unit": "minutes",
       "interval_anchor": null,
       "ends_type": "never",
@@ -22,12 +22,122 @@
     "document": {
       "dsl": "1.0.0",
       "name": "continuous_grac_sync",
-      "version": "2.3",
+      "version": "2.4",
       "namespace": "base44"
     },
     "do": [
       {
-        "poll_grac": {
+        "poll_0": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "scheduledGracSync",
+            "args": {}
+          },
+          "then": "pause_0",
+          "x-base44": {
+            "title": "GRAC source refresh 1"
+          }
+        }
+      },
+      {
+        "pause_0": {
+          "wait": "PT45S",
+          "then": "poll_1",
+          "x-base44": {
+            "title": "Wait 45 seconds before next refresh"
+          }
+        }
+      },
+      {
+        "poll_1": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "scheduledGracSync",
+            "args": {}
+          },
+          "then": "pause_1",
+          "x-base44": {
+            "title": "GRAC source refresh 2"
+          }
+        }
+      },
+      {
+        "pause_1": {
+          "wait": "PT45S",
+          "then": "poll_2",
+          "x-base44": {
+            "title": "Wait 45 seconds before next refresh"
+          }
+        }
+      },
+      {
+        "poll_2": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "scheduledGracSync",
+            "args": {}
+          },
+          "then": "pause_2",
+          "x-base44": {
+            "title": "GRAC source refresh 3"
+          }
+        }
+      },
+      {
+        "pause_2": {
+          "wait": "PT45S",
+          "then": "poll_3",
+          "x-base44": {
+            "title": "Wait 45 seconds before next refresh"
+          }
+        }
+      },
+      {
+        "poll_3": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "scheduledGracSync",
+            "args": {}
+          },
+          "then": "pause_3",
+          "x-base44": {
+            "title": "GRAC source refresh 4"
+          }
+        }
+      },
+      {
+        "pause_3": {
+          "wait": "PT45S",
+          "then": "poll_4",
+          "x-base44": {
+            "title": "Wait 45 seconds before next refresh"
+          }
+        }
+      },
+      {
+        "poll_4": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "scheduledGracSync",
+            "args": {}
+          },
+          "then": "pause_4",
+          "x-base44": {
+            "title": "GRAC source refresh 5"
+          }
+        }
+      },
+      {
+        "pause_4": {
+          "wait": "PT45S",
+          "then": "poll_5",
+          "x-base44": {
+            "title": "Wait 45 seconds before next refresh"
+          }
+        }
+      },
+      {
+        "poll_5": {
           "call": "invoke_backend_function",
           "with": {
             "function_name": "scheduledGracSync",
@@ -35,7 +145,7 @@
           },
           "then": "end",
           "x-base44": {
-            "title": "Refresh GRAC calls and updates"
+            "title": "GRAC source refresh 6"
           }
         }
       }
