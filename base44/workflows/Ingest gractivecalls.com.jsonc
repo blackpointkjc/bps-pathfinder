@@ -1,6 +1,6 @@
 {
   "name": "Ingest gractivecalls.com",
-  "description": "Five-minute server cycles perform five bounded GRAC refreshes with 50-second waits (approximately one refresh per minute, depending on processing time). No personnel login is required. Existing foreground recovery remains active.",
+  "description": "Poll the live GRAC website and API once every minute, including new calls for service and updates to existing calls. Shared ingestion lease and source throttling prevent duplicate work. No personnel login required.",
   "trigger": {
     "condition": null,
     "config": {
@@ -10,7 +10,7 @@
       "cron_expression": null,
       "one_time_date": null,
       "timezone": "UTC",
-      "interval_value": 5,
+      "interval_value": 1,
       "interval_unit": "minutes",
       "interval_anchor": null,
       "ends_type": "never",
@@ -22,100 +22,12 @@
     "document": {
       "dsl": "1.0.0",
       "name": "continuous_grac_sync",
-      "version": "2.2",
+      "version": "2.3",
       "namespace": "base44"
     },
     "do": [
       {
-        "poll_0": {
-          "call": "invoke_backend_function",
-          "with": {
-            "function_name": "scheduledGracSync",
-            "args": {}
-          },
-          "then": "pause_0",
-          "x-base44": {
-            "title": "Server GRAC refresh 1"
-          }
-        }
-      },
-      {
-        "pause_0": {
-          "wait": "PT50S",
-          "then": "poll_1",
-          "x-base44": {
-            "title": "Wait between live refreshes"
-          }
-        }
-      },
-      {
-        "poll_1": {
-          "call": "invoke_backend_function",
-          "with": {
-            "function_name": "scheduledGracSync",
-            "args": {}
-          },
-          "then": "pause_1",
-          "x-base44": {
-            "title": "Server GRAC refresh 2"
-          }
-        }
-      },
-      {
-        "pause_1": {
-          "wait": "PT50S",
-          "then": "poll_2",
-          "x-base44": {
-            "title": "Wait between live refreshes"
-          }
-        }
-      },
-      {
-        "poll_2": {
-          "call": "invoke_backend_function",
-          "with": {
-            "function_name": "scheduledGracSync",
-            "args": {}
-          },
-          "then": "pause_2",
-          "x-base44": {
-            "title": "Server GRAC refresh 3"
-          }
-        }
-      },
-      {
-        "pause_2": {
-          "wait": "PT50S",
-          "then": "poll_3",
-          "x-base44": {
-            "title": "Wait between live refreshes"
-          }
-        }
-      },
-      {
-        "poll_3": {
-          "call": "invoke_backend_function",
-          "with": {
-            "function_name": "scheduledGracSync",
-            "args": {}
-          },
-          "then": "pause_3",
-          "x-base44": {
-            "title": "Server GRAC refresh 4"
-          }
-        }
-      },
-      {
-        "pause_3": {
-          "wait": "PT50S",
-          "then": "poll_4",
-          "x-base44": {
-            "title": "Wait between live refreshes"
-          }
-        }
-      },
-      {
-        "poll_4": {
+        "poll_grac": {
           "call": "invoke_backend_function",
           "with": {
             "function_name": "scheduledGracSync",
@@ -123,7 +35,7 @@
           },
           "then": "end",
           "x-base44": {
-            "title": "Server GRAC refresh 5"
+            "title": "Refresh GRAC calls and updates"
           }
         }
       }
