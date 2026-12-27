@@ -1,6 +1,6 @@
 {
   "name": "Ingest gractivecalls.com",
-  "description": "Six bounded checks in each supported five-minute server cycle, with 45-second waits plus processing time; targets approximately one minute or less between checks, including cycle-boundary coverage. New calls and updates use the same deduplicated ingestion lease. No personnel login required.",
+  "description": "Six bounded presence-gated checks per supported five-minute cycle, with 35-second waits to leave runtime headroom; signed-in browser watchdog recovers missed cycles. No GRAC fetch without connected authorized staff.",
   "trigger": {
     "condition": null,
     "config": {
@@ -22,7 +22,7 @@
     "document": {
       "dsl": "1.0.0",
       "name": "continuous_grac_sync",
-      "version": "2.4",
+      "version": "2.5",
       "namespace": "base44"
     },
     "do": [
@@ -41,10 +41,10 @@
       },
       {
         "pause_0": {
-          "wait": "PT45S",
+          "wait": "PT35S",
           "then": "poll_1",
           "x-base44": {
-            "title": "Wait 45 seconds before next refresh"
+            "title": "Wait 35 seconds before next refresh"
           }
         }
       },
@@ -63,10 +63,10 @@
       },
       {
         "pause_1": {
-          "wait": "PT45S",
+          "wait": "PT35S",
           "then": "poll_2",
           "x-base44": {
-            "title": "Wait 45 seconds before next refresh"
+            "title": "Wait 35 seconds before next refresh"
           }
         }
       },
@@ -85,10 +85,10 @@
       },
       {
         "pause_2": {
-          "wait": "PT45S",
+          "wait": "PT35S",
           "then": "poll_3",
           "x-base44": {
-            "title": "Wait 45 seconds before next refresh"
+            "title": "Wait 35 seconds before next refresh"
           }
         }
       },
@@ -107,10 +107,10 @@
       },
       {
         "pause_3": {
-          "wait": "PT45S",
+          "wait": "PT35S",
           "then": "poll_4",
           "x-base44": {
-            "title": "Wait 45 seconds before next refresh"
+            "title": "Wait 35 seconds before next refresh"
           }
         }
       },
@@ -129,10 +129,10 @@
       },
       {
         "pause_4": {
-          "wait": "PT45S",
+          "wait": "PT35S",
           "then": "poll_5",
           "x-base44": {
-            "title": "Wait 45 seconds before next refresh"
+            "title": "Wait 35 seconds before next refresh"
           }
         }
       },
