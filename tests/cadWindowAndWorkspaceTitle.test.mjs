@@ -10,6 +10,7 @@ test('workspace heading follows the highest authorized rank or role without gran
   [{role:'user',rank:'Sergeant',additional_roles:['officer','cad_access']},'Supervisor workspace'],
   [{role:'officer'},'Officer workspace'],
   [{role:'user',additional_roles:['hr']},'Human Resources workspace'],
+  [{role:'user',rank:'Sergeant',additional_roles:['hr','officer','supervisor','dispatch']},'Human Resources workspace'],
   [{role:'dispatch'},'Dispatch workspace'],
   [{role:'cad_access'},'CAD workspace'],
   [{role:'admin',additional_roles:['client']},'Client workspace'],

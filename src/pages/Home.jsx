@@ -23,7 +23,7 @@ import WorkspaceDestination,{WorkspaceRolePreviewContext} from '../components/wo
 import WorkspaceRolePreviewBar from '../components/workspace/WorkspaceRolePreviewBar.jsx';
 
 const PRIORITY=['TimeClock','Schedule','IncidentReports','SupervisorTasks','HRManageCompanyEmployees','AdminDashboard','AdminTrainingCompliance','OfficerInbox','ClientDashboard','AdminSupportStaffClock','ProfessionalStandards','AccountingPayroll','StudentPortal','VisitorPortal'];
-const href=tool=>{const params=new URLSearchParams(tool.query||'');if(tool.role)params.set('area',tool.role);return createPageUrl(tool.targetPage||tool.page)+(params.size?'?'+params.toString():'');};
+const href=tool=>{const params=new URLSearchParams(tool.query||'');return createPageUrl(tool.targetPage||tool.page)+(params.size?'?'+params.toString():'');};
 const nameOf=user=>[user?.rank,user?.last_name].filter(Boolean).join(' ')||user?.full_name||user?.email||'Pathfinder user';
 
 function ToolTile({tool,selected,onToggle}){
@@ -82,7 +82,6 @@ export default function Home(){
     <div className="ops-searchbar"><label><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search pages and page content…" aria-label="Search all authorized pages and page content"/>{search&&<button onClick={()=>setSearch('')} type="button" aria-label="Clear search"><X size={16}/></button>}</label></div>
     <div className="ops-account"><div>{user?.profile_photo_url?<img src={user.profile_photo_url} alt=""/>:<span className="ops-avatar">{(user?.first_name?.[0]||user?.full_name?.[0]||'P').toUpperCase()}</span>}</div><div><strong>{nameOf(user)}</strong><small>{user?.unit_number?'Unit '+user.unit_number:user?.email}</small></div>{options.length>0&&<button type="button" className="ops-private-preview-toggle" aria-label={showPreviewPanel?'Hide private workspace preview':'Open private workspace preview'} aria-expanded={showPreviewPanel} aria-controls={showPreviewPanel?'private-workspace-role-preview':undefined} title={showPreviewPanel?'Hide private preview':'Private workspace preview'} onClick={()=>setPreviewPanelOpen(open=>!open)}><Eye size={16}/></button>}{!isPreview&&<button type="button" onClick={()=>logout(true)} title="Sign out" aria-label="Sign out"><LogOut size={16}/></button>}</div>
    </header>
-   {workspace.centers.length>0&&<nav className="ops-center-links" aria-label="Workspace center links"><span>Centers</span>{workspace.centers.map(tool=><WorkspaceDestination key={tool.page} tool={tool} to={href(tool)}>{tool.label}<ArrowUpRight size={14}/></WorkspaceDestination>)}</nav>}
    {showPreviewPanel&&<WorkspaceRolePreviewBar options={options} role={isPreview?requestedRole:''} onChoose={chooseRole}/>}
    {(cad||dispatch)&&<section className="ops-command-launch" aria-label="Operational workspaces"><div className="ops-command-actions">{cad&&<WorkspaceDestination tool={{page:cad,label:"Open CAD"}} className="ops-command-primary" to={createPageUrl(cad)}><RadioTower size={17}/> Open CAD <UnreadBadge pages={cadUnread}/><ArrowUpRight size={15}/></WorkspaceDestination>}{dispatch&&<WorkspaceDestination tool={{page:dispatch,label:"Open Dispatch"}} className="ops-command-secondary" to={createPageUrl(dispatch)}><RadioTower size={17}/> Open Dispatch <UnreadBadge pages={dispatchUnread}/><ArrowUpRight size={15}/></WorkspaceDestination>}</div></section>}
    {mobileField&&overview&&fieldTasks.length>0&&<section className="ops-field-actions" aria-label="Officer field tools"><h2>Field tools</h2><div>{fieldTasks.map(([page,label,icon])=>{const Icon=({calls:RadioTower,clock:Clock3,scan:ScanLine,report:FileText,calendar:Calendar,map:MapIcon})[icon];return <WorkspaceDestination key={page} tool={{page,label}} to={createPageUrl(page)}><Icon size={21}/><strong>{label}</strong><UnreadBadge page={page}/></WorkspaceDestination>})}</div></section>}
@@ -97,6 +96,7 @@ export default function Home(){
       {frequent.length>0&&<div className="ops-frequent-tools" aria-label="Frequently used tools"><div className="ops-section-title"><h3><History size={15}/> Frequently used</h3></div><div className="ops-quick-grid">{frequent.map(renderTile)}</div></div>}
       {!favorites.length&&!frequent.length&&quick.length>0&&<div className="ops-frequent-tools"><div className="ops-section-title"><h3>Quick access</h3></div><div className="ops-quick-grid">{quick.map(renderTile)}</div></div>}
     </section>
+    {workspace.centers.length>0&&<nav className="ops-center-links" aria-label="Workspace center links"><h2>Open centers</h2><div>{workspace.centers.map(tool=><WorkspaceDestination key={tool.page} tool={tool} to={href(tool)}>{tool.label}<ArrowUpRight size={14}/></WorkspaceDestination>)}</div></nav>}
     <DepartmentFunctionDirectory title={'Authorized pages'} modules={modules} results={results} category={category} query={q} overview={overview} starred={starred} onToggle={pin} onChoose={choose} onClearSearch={()=>setSearch('')}/>
 
    </div>
