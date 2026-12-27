@@ -2,7 +2,7 @@
 // presentation only: the existing workspaceAccess policy remains authoritative.
 import {canAccessPage} from './workspaceAccess.js';
 import {consolidatedOperationsModules,familyPages} from './operationsToolFamilies.js';
-export const CAD_WORKSPACE_PAGES=['CADCenter','OfficerDispatchQueue','CommandDashboard','Navigation','UnitStatus','BOLOAlerts','CallHistory','CadResponseAnalytics','CallsForService','ActiveTracker'];
+export const CAD_WORKSPACE_PAGES=['CADCenter','OfficerDispatchQueue','CommandDashboard','Navigation','UnitStatus','BOLOAlerts','CallHistory','CadResponseAnalytics' ];
 export const DISPATCH_WORKSPACE_PAGES=['DispatchCenter','DispatcherShiftReports','BOLOAlerts'];
 const operationalPages=new Set([...CAD_WORKSPACE_PAGES,...DISPATCH_WORKSPACE_PAGES]);
 export const isOperationalWorkspacePage=page=>operationalPages.has(page);
@@ -23,16 +23,13 @@ const permitted=(user,pages)=>pages.filter(p=>canAccessPage(user,p));
 export function operationalWorkspaceLaunches(user){
  // Full CAD is never granted by a launch button. Field officers enter their
  // assignment console; admin-only management grants open the management view.
- const cad=permitted(user,['CADCenter','OfficerDispatchQueue','ActiveTracker','CallsForService'])[0];
+ const cad=permitted(user,['CADCenter','OfficerDispatchQueue'])[0];
  const dispatch=canAccessPage(user,'DispatchCenter')?'DispatchCenter':null;
  const cadUnread=permitted(user,CAD_WORKSPACE_PAGES).filter(p=>p!=='BOLOAlerts'||!dispatch||cad==='CADCenter');
  const dispatchUnread=permitted(user,DISPATCH_WORKSPACE_PAGES).filter(p=>p!=='BOLOAlerts'||cad!=='CADCenter');
  return {cad:cad||null,dispatch,cadUnread,dispatchUnread};
 }
-const cadAuxiliary=[
- ['CallsForService','Calls for service'],
- ['ActiveTracker','Unit tracking'],
-];
+const cadAuxiliary=[];
 export function cadAdditionalTools(user){
  return cadAuxiliary.filter(([p])=>canAccessPage(user,p)).map(([page,label])=>({page,label}));
 }

@@ -8,7 +8,7 @@ import {useMemo,useState,useEffect} from 'react';
 import {useLocation,useNavigate} from 'react-router-dom';
 import {ArrowUpRight,Eye,LogOut,RadioTower,Search,Shield,Star,X,History,Clock3,ScanLine,FileText,Calendar,Map as MapIcon} from 'lucide-react';
 import {useAuth} from '@/lib/AuthContext';
-import {operationalWorkspaceLaunches,isOperationalWorkspacePage} from '@/lib/departmentWorkspace';
+import {operationalWorkspaceLaunches} from '@/lib/departmentWorkspace';
 import {consolidatedFavorites,consolidatedUsage,familyToolIndex,familyPages} from '@/lib/operationsToolFamilies';
 import {roleWorkspaceDirectories} from '@/lib/roleWorkspaceDirectory';
 import {searchAuthorizedPages} from '@/lib/pageSearch';
