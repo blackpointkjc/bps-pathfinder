@@ -494,6 +494,8 @@ function invalidateReadCacheForWrite(meta = {}) {
     if (['updateMyFieldCallStatus','updateMyCallAssignment','manageCadUnitAssignment','updateCadCallStatus','createDispatchCall'].includes(name)) {addFunction('getMyDispatchQueue');addFunction('sharedCadTimeline');addFunction('getActiveDispatchCalls');addEntity('CallAssignment');addEntity('DispatchCall');}
     if(name==='manageOfficerDistress'){addEntity('OfficerDistress');if(meta.action!=='location'){addEntity('User');addEntity('Unit');addEntity('ActiveOfficer');addFunction('getOnDutyUnits');addFunction('getMyDispatchQueue');prefixes.add('auth:me:');}}
     if (name === 'recordSupervisorCallOut') { addFunction('getMyScheduleData'); addEntity('CallOut'); addEntity('Schedule'); }
+    if(name==='manageLiveLocationPrivacy')addFunction('manageLiveLocationPrivacy');
+    if(['updateOfficerStatus','manageDispatchDuty'].includes(name)) { addFunction('getAppDirectory'); addFunction('getOnDutyUnits'); addEntity('User'); }
     if (['logLocation','manageLiveLocationPrivacy','updateOfficerStatus','enforceOfficerDutyStatus','forceOfficerStatus','forceUserSignOut','updateMyFieldCallStatus'].includes(name)) {
       // Routine GPS/heartbeats are applied by the realtime location hub. Only
       // session/status transitions need a fresh canonical roster/directory read.

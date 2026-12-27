@@ -11,7 +11,7 @@ const SHORT_STATUS = { Available: 'Avail.', Enroute: 'En route', 'On Scene': 'Sc
 const DUTY_TONES = { Available: 'available', Enroute: 'enroute', 'On Scene': 'scene', Busy: 'busy', 'Out of Service': 'out' };
 
 export default function CadMyStatus({ user }) {
-  const status = user?.status || 'Out of Service';
+  const status = user?.dispatch_duty_active===true && user?.dispatch_duty_locked===true ? 'Dispatch' : user?.status || 'Out of Service';
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [error, setError] = useState('');

@@ -42,6 +42,7 @@ import { formatEasternTime } from '@/lib/easternTime';
 import { clearActiveDispatchCallMemoryCache } from '@/lib/activeDispatchCalls';
 import { DashboardDataProvider,useDashboardData,useOptionalDashboardData } from '@/lib/DashboardDataContext';
 import {getCadReadFailure} from '@/lib/cadSourceHealth';
+import { dutyEventPatch, mergeDutyState } from '@/lib/officerDutyState';
 import { persistOfficerStatus } from '@/lib/officerStatusService';
 import { lookupNavigationDestinations, lookupNavigationPoint } from '@/lib/navigationGeocoding';
 import { withRequestTimeout } from '@/lib/requestTimeout';
@@ -416,15 +417,11 @@ function NavigationWorkspace({embedded=false,onWindowBack,onWindowMaximize,windo
             // Realtime ActiveOfficer payloads already contain status/GPS updates.
             // Keep the signed-in officer's own call-assignment/status state current
             // too so their marker starts/stops flashing without a page refresh.
-            if (eventEmail && eventEmail === currentEmail && record && type !== 'delete') {
-                setCurrentUser(previous => previous ? {
-                    ...previous,
-                    ...(record.status !== undefined ? { status: record.status } : {}),
-                    ...(event.directory_profile && record.unit_number !== undefined ? { unit_number: record.unit_number, rank: record.rank || previous.rank } : {}),
-                    ...(record.current_call_id !== undefined ? { current_call_id: record.current_call_id } : {}),
-                    ...(record.current_call_info !== undefined ? { current_call_info: record.current_call_info } : {}),
-                } : previous);
-                if (record.status) setUnitStatus(record.status === 'On Patrol' ? 'Available' : record.status);
+            if (record && type !== 'delete' && event.directory_profile &&
+                (String(record.id||event.id||'')===String(currentUser?.id||'') || eventEmail===currentEmail)) {
+                const patch=dutyEventPatch(currentUser,{...record,officer_id:record.id||event.id,last_updated:record.status_since||record.last_updated});
+                if(patch) setCurrentUser(previous=>mergeDutyState(previous,patch));
+                if(record.unit_number!==undefined) setCurrentUser(previous=>previous?{...previous,unit_number:record.unit_number,rank:record.rank||previous.rank}:previous);
             }
 
             // Paint other officers directly instead of spending a getOnDutyUnits
@@ -516,6 +513,7 @@ function NavigationWorkspace({embedded=false,onWindowBack,onWindowMaximize,windo
     // The explicit Fit All Units control is available to reframe the map.
 
     useEffect(() => { unitStatusRef.current = unitStatus; }, [unitStatus]);
+    useEffect(()=>{if(currentUser?.status)setUnitStatus(currentUser.status==='On Patrol'?'Available':currentUser.status);},[currentUser?.status]);
 
     useEffect(() => {
         const syncConnectivity = () => setIsOnline(navigator.onLine);
@@ -712,7 +710,7 @@ function NavigationWorkspace({embedded=false,onWindowBack,onWindowMaximize,windo
                 ? { ...directoryUser, address: homeProfile.address || '', city: homeProfile.city || '', state: homeProfile.state || '', zip: homeProfile.zip || '' }
                 : directoryUser;
             setCurrentUser(user);
-            syncScheduledCadPartnership(user).then(setCurrentUser).catch(() => null);
+            syncScheduledCadPartnership(user).then(profile=>setCurrentUser(previous=>mergeDutyState(previous,profile))).catch(() => null);
             if (user.status) setUnitStatus(user.status === 'On Patrol' ? 'Available' : user.status);
         } catch {}
         const fix = getLiveLocation(30000);
@@ -791,14 +789,11 @@ function NavigationWorkspace({embedded=false,onWindowBack,onWindowMaximize,windo
         setUnitStatus(newStatus);
         unitStatusRef.current = newStatus;
         try {
-            const stamp = new Date().toISOString();
             const payload = await persistOfficerStatus(newStatus, { force: true });
             if (payload.error) throw new Error(payload.error);
             setCurrentUser(prev => prev ? {
-                ...prev,
-                status: newStatus,
-                last_updated: stamp,
-                status_since: stamp,
+                ...mergeDutyState(prev,dutyEventPatch(prev,payload)||{}),
+                status: payload.status,
                 ...(['Available', 'Out of Service'].includes(newStatus) ? { current_call_id: '', current_call_info: '' } : {}),
             } : prev);
             // officerStatusService already broadcasts the canonical status event

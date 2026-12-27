@@ -76,7 +76,7 @@ export default function AdminLiveLocationPrivacy({ currentUser }) {
       if (saving.current || String(row?.officer_email || '').toLowerCase() !== String(currentUser.email || '').toLowerCase()) return;
       // Ordinary GPS heartbeats do not change visibility and need no status read.
       // A differing flag is verified against the saved record before applying it.
-      if (typeof row?.live_location_hidden === 'boolean' && row.live_location_hidden !== settingRef.current?.hidden) refresh(true);
+      if (typeof row?.live_location_hidden === 'boolean' && row.live_location_hidden !== settingRef.current?.hidden) refresh();
     });
     window.addEventListener('focus', onFocus);
     window.addEventListener('online', onFocus);
@@ -105,7 +105,11 @@ export default function AdminLiveLocationPrivacy({ currentUser }) {
     try {
       const { data } = await withRequestTimeout(base44.functions.invoke('manageLiveLocationPrivacy', { action: 'set', hidden }), 45000, 'Visibility save');
       if (!data?.success || data.hidden !== hidden) throw new Error(data?.error || 'Unable to save visibility.');
-      if (version !== loadVersion.current) return;
+      if (version !== loadVersion.current) {
+        announceOwnLocationVisibility(currentUser.id, data.hidden, currentUser.email, !hidden);
+        clearOfficerLocationSnapshotCache();
+        return;
+      }
       applyConfirmed(data, !hidden);
       clearOfficerLocationSnapshotCache();
     } catch (err) {
