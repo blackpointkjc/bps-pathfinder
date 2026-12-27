@@ -374,7 +374,7 @@ function CadShell({ embedded = false }) {
       calls={calls}
       units={units}
       workstations={workstations}
-      commands={[...extraCommands,...commands]}
+      commands={[...commands,...extraCommands]}
       onSelectCall={openCall}
       onSelectUnit={unit => select('live', 'units', { cad_unit: unit.unit_number || unit.email || '' })}
       onSelectWorkstation={tool => select(tool.section, tool.id)}

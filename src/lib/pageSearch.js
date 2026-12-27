@@ -1,6 +1,7 @@
 import index from './pageSearchIndex.generated.js';
 import {operationsModules} from './operationsWorkspace.js';
 import {consolidatedOperationsModules,familyToolIndex,memberDestination} from './operationsToolFamilies.js';
+import {workspaceSections} from './workspaceCatalog.js';
 import {canAccessPage} from './workspaceAccess.js';
 import {isOperationalWorkspacePage} from './departmentWorkspace.js';
 
@@ -16,6 +17,14 @@ export function searchAuthorizedPages(user,query){
  const words=searchWords(query);
  if(!words.length)return [];
  const all=operationsModules(user);
+ const included=new Set(all.flatMap(m=>m.tools.map(t=>t.page)));
+ // Existing secondary workspace navigation may contain authorized pages not
+ // included in the main function directory. Search those too, without changing
+ // what is visible in the unfiltered Home directory.
+ for(const section of workspaceSections(user)){
+  const tools=section.links.filter(([,page])=>!included.has(page)&&canAccessPage(user,page)).map(([label,page,icon])=>{included.add(page);return {page,label,icon,detail:section.label};});
+  if(tools.length)all.push({id:'search-'+section.key,title:section.label,icon:section.Icon,tools});
+ }
  const families=familyToolIndex(consolidatedOperationsModules(user).flatMap(m=>m.tools));
  const groups=all.map(module=>{
   const tools=module.tools.flatMap(tool=>{
