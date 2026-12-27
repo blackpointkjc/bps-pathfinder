@@ -20,7 +20,7 @@ const scopedPages={
  supervisor:{include:personal,exclude:new Set([])},
  officer:{exclude:new Set([])},
  dispatch:{include:[],exclude:new Set([])},
- cad:{include:['CallHistory','CadResponseAnalytics'],exclude:new Set([])},
+ cad:{include:['CallHistory','CadResponseAnalytics'],exclude:new Set(['ActiveTracker'])},
 };
 const aliasLabels={
  AdminSupervisorReports:'Supervisor report approvals',AdminComplaints:'Complaint review',AdminCommendations:'Commendations',AdminConfidentialReports:'Confidential report review',AdminPerformanceReviews:'Performance review administration',
@@ -46,7 +46,7 @@ function groupsFor(user,role){
  // The only special route grants are explicitly placed with their owning workspaces.
  if(role==='hr')pages.add('ManageTimeEntries');
  if(role==='admin'&&canAccessPage(user,'Personnel'))pages.add('Personnel');
- if(role==='shared'){for(const p of shared)pages.add(p);if(!allowedCenters(user).includes('officer')&&canAccessPage(user,'PostOrders'))pages.add('PostOrders');}
+ if(role==='shared'){for(const p of shared)pages.add(p);if(!allowedCenters(user).includes('supervisor')&&canAccessPage(user,'ActiveTracker'))pages.add('ActiveTracker');if(!allowedCenters(user).includes('officer')&&canAccessPage(user,'PostOrders'))pages.add('PostOrders');}
  const eligible=[...pages].filter(page=>registered.has(page)&&canAccessPage(user,page)&&!legacyHidden.has(page)&&!scopedPages[role]?.exclude?.has(page)&&(!adminOnly.has(page)||role==='admin'));
  const eligibleSet=new Set(eligible);
  const groupMap=new Map();
