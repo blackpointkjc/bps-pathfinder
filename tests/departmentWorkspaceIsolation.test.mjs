@@ -17,7 +17,7 @@ test('department directory removes CAD and dispatch, even from mixed tool famili
   assert.deepEqual(consolidatedFavorites(saved,tools),[]);
   const usage=Object.fromEntries(saved.map(p=>[p,{count:5,lastAt:200}]));
   assert.deepEqual(consolidatedUsage(usage,tools),{});
-  for(const q of ['CAD command console','dispatch shift reports','tactical navigation','auto-dispatch configuration'])assert.deepEqual(searchConsolidatedOperations(mod,q),[]);
+  for(const q of ['CAD command console','dispatch shift reports','tactical navigation'])assert.deepEqual(searchConsolidatedOperations(mod,q),[]);
   // Retain all non-operational original routes.
   const expected=consolidatedOperationsModules(user).flatMap(m=>m.tools).flatMap(familyPages).filter(p=>!isOperationalWorkspacePage(p));
   assert.deepEqual(tools.flatMap(familyPages).sort(),expected.sort());
@@ -37,7 +37,7 @@ test('only authorized operational entry points, with officer-specific fallback a
   assert.ok(!operationalRouteLinks(u,'Home').length);
  }
 });
-test('restricted tools remain available only inside the authorized operational workspace',()=>{
+test('operational links exclude admin location and dispatch configuration',()=>{
  for(const u of roles){
   for(const item of cadAdditionalTools(u))assert.ok(canAccessPage(u,item.page));
   for(const p of ['CallsForService','OfficerDispatchQueue','AdminLocationTracker','ActiveTracker','AdminAutoDispatchControls','BOLOAlerts','DispatcherShiftReports']){
@@ -47,5 +47,7 @@ test('restricted tools remain available only inside the authorized operational w
  assert.deepEqual(operationalRouteLinks({role:'officer'},'OfficerDispatchQueue').map(x=>x.page),['OfficerDispatchQueue','CallsForService']);
  assert.equal(operationalRouteLinks(owner,'BOLOAlerts',true)[0].page,'DispatchCenter');
  assert.equal(operationalRouteLinks(owner,'BOLOAlerts',false)[0].page,'CADCenter');
- assert.ok(!cadAdditionalTools({role:'officer'}).some(t=>t.page==='AdminAutoDispatchControls'));
+ assert.ok(!cadAdditionalTools(owner).some(t=>['AdminLocationTracker','AdminAutoDispatchControls'].includes(t.page)));
+ assert.deepEqual(operationalRouteLinks(owner,'AdminLocationTracker'),[]);
+ assert.deepEqual(operationalRouteLinks(owner,'AdminAutoDispatchControls'),[]);
 });

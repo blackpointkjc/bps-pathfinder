@@ -15,7 +15,7 @@ test('Historical Movement and GPS audit trail open the tracker directly',()=>{
  }
  assert.equal(results(owner,'location tracker')[0].query,'');
  assert.match(pageCopy('AdminLocationTracker'),/select user/);
- assert.ok(!departmentOperationsModules(owner).flatMap(m=>m.tools).some(t=>t.page==='AdminLocationTracker'));
+ assert.ok(departmentOperationsModules(owner).flatMap(m=>m.tools).some(t=>t.page==='AdminLocationTracker'));
 });
 test('static page-content search works even when text is not part of the title',()=>{
  assert.match(pageCopy('AdminLocationTracker'),/detailed gps view/);
@@ -35,10 +35,11 @@ test('access checks apply to both matched page and destination for every role',(
  assert.ok(!results(staff('officer'),'historical movement').some(t=>t.page==='AdminLocationTracker'));
  assert.equal(results({...owner,disabled:true},'historical movement').length,0);
 });
-test('Home and CAD expose content search and historical deep link',()=>{
+test('Home exposes history search while CAD has no admin history menu',()=>{
  const read=f=>readFileSync(f,'utf8');
  assert.match(read('src/pages/Home.jsx'),/searchAuthorizedPages\(user,q\)/);
- assert.match(read('src/pages/CADCenter.jsx'),/value="history-movement">Historical Movement/);
+ assert.doesNotMatch(read('src/pages/CADCenter.jsx'),/More CAD|history-movement|extraCommands|HISTORY_TRACKER_PAGE/);
+ assert.match(read('src/pages/AdminCenter.jsx'),/canAccessPage\(user,'AdminLocationTracker'\)/);
  assert.match(read('src/pages/AdminLocationTracker.jsx'),/searchParams.get\('view'\) === 'history'/);
  assert.match(read('src/components/dispatch/cad/CadCommandPalette.jsx'),/command.searchTerms/);
 });

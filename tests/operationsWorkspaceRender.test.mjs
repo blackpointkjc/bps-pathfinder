@@ -72,7 +72,7 @@ test('full-page home renders functional cards for combined roles, and the all-to
   const html=render(ops,entry);
   assert.equal((html.match(/href="\/CADCenter"/g)||[]).length,1,entry);
   assert.equal((html.match(/href="\/DispatchCenter"/g)||[]).length,1,entry);
-  assert.doesNotMatch(html,/href="\/(OfficerDispatchQueue|Navigation|UnitStatus|BOLOAlerts|DispatcherShiftReports|AdminLocationTracker|AdminAutoDispatchControls|CallsForService)(?:[?"\/])/);
+  assert.doesNotMatch(html,/href="\/(OfficerDispatchQueue|Navigation|UnitStatus|BOLOAlerts|DispatcherShiftReports|CallsForService)(?:[?"\/])/);
   assert.doesNotMatch(html,/CAD &amp; dispatch|Dispatch shift reports|My call assignments/);
   const section=html.slice(html.indexOf('aria-label="Favorites"'),html.indexOf('</section>',html.indexOf('aria-label="Favorites"')));
   assert.match(section,/1 saved tool<\/span>/);

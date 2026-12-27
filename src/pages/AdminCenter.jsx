@@ -1,3 +1,5 @@
+import { useAuth } from '@/lib/AuthContext';
+import { canAccessPage } from '@/lib/workspaceAccess';
 import { previewAccountType, previewDisplayName } from '@/utils/previewIdentity';
 import { comparePersonnel } from '@/utils/rankPolicy';
 import { lazy, useEffect, useMemo, useState } from 'react';
@@ -136,8 +138,9 @@ function AdminLocationWorkspace() {
 }
 
 function AdminLocationDispatchHub() {
+  const {user}=useAuth();
   return <AdminInlineFunctions queryParam="admin_location_dispatch_tool" defaultTool="locations" tools={[
-    { id: 'tracker', label: 'Officer Location & Historical Movement', component: AdminLocationTracker },
+    ...(canAccessPage(user,'AdminLocationTracker')?[{ id: 'tracker', label: 'Officer Location & Historical Movement', component: AdminLocationTracker }]:[]),
     { id: 'autodispatch', label: 'Auto Dispatch', component: AdminAutoDispatchControls },
     { id: 'locations', label: 'Manage Locations', component: AdminLocationWorkspace },
   ]} />;

@@ -31,7 +31,8 @@ export function searchAuthorizedPages(user,query){
    if(!canAccessPage(user,tool.page))return [];
    const title=matchWords(query,tool.label,tool.page.replace(/([a-z])([A-Z])/g,'$1 $2'),tool.detail);
    const history=tool.page===HISTORY_TRACKER_PAGE&&matchWords(query,HISTORY_TRACKER_LABEL,HISTORY_TRACKER_TERMS);
-   const copy=matchWords(query,tool.label,tool.detail,pageCopy(tool.page));
+   const copyText=!canAccessPage(user,HISTORY_TRACKER_PAGE)&&['AdminCenter','AdminDashboard'].includes(tool.page)?pageCopy(tool.page).replace(/officer location & historical movement/g,''):pageCopy(tool.page);
+   const copy=matchWords(query,tool.label,tool.detail,copyText);
    if(!history&&!title&&!copy)return [];
    const family=families.get(tool.page);
    const dest=family?memberDestination(family,tool.page):tool;

@@ -56,7 +56,7 @@ test('tools are classified by actual functions rather than rank or access group'
  const categoryByPage=new Map(OPERATIONS_MODULES.flatMap(m=>m.tools.map(t=>[t.page,m.id])));
  assert.equal(categoryByPage.size,OPERATIONS_MODULES.flatMap(m=>m.tools).length);
  const expected={
-  CADCenter:'response',DispatchCenter:'response',AdminAutoDispatchControls:'response',ActiveTracker:'response',
+  CADCenter:'response',DispatchCenter:'response',AdminAutoDispatchControls:'sites',AdminLocationTracker:'sites',ActiveTracker:'response',
   TimeClock:'scheduling',Schedule:'scheduling',AdminPTOApproval:'scheduling',DutySupervisorScheduling:'scheduling',ManageTimeEntries:'scheduling',
   VATrespassNotices:'enforcement',VACriminalComplaints:'enforcement',ParkingRecords:'enforcement',Summons:'enforcement',
   SupervisorFieldOversight:'command',SupervisorTasks:'command',AdminDashboard:'command',
