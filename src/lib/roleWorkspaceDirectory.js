@@ -7,6 +7,7 @@ import {DUPLICATE_ROUTES,duplicateRouteParams} from './duplicateRoutes.js';
 import {PERSONNEL_VIEWS,PERSONNEL_LABELS,personnelAliasUrl} from './personnelCenter.js';
 import registeredPages from './registeredPages.generated.js';
 import {FileText} from 'lucide-react';
+import {isOperationalWorkspacePage} from './departmentWorkspace.js';
 const registered=new Set(registeredPages);
 const order=['admin','hr','supervisor','officer','training','accounting','support','standards','cad','dispatch','shared','client','student','visitor'];
 const metadata=new Map(OPERATIONS_MODULES.flatMap(m=>m.tools.map(t=>[t.page,{...t,module:m}])));
@@ -91,30 +92,38 @@ export function roleDirectoryForPage(user,page,requested){
 // workspace for every role; individual deep links into a functional view remain.
 const workspaceContainers=new Set(['AdminCenter','OfficerCenter','SupervisorCenter','HRCenter','TrainerCenter','AccountingCenter','ClientCenter']);
 export const isWorkspaceContainer=page=>workspaceContainers.has(page);
+// A single workspace owns the full directory. The role determines grants and
+// the workspace heading, not the category names. Native CAD and Dispatch tools
+// live exclusively in their operational consoles, never Home or its search.
 export function unifiedWorkspace(user){
  const primary=primaryWorkspaceCenter(user);
  const dirs=roleWorkspaceDirectories(user);
  const ordered=[...dirs].sort((a,b)=>Number(b.id===primary)-Number(a.id===primary));
- const seen=new Set(),modules=[];
+ const seen=new Map();
+ const byFunction=new Map();
+ const system=OPERATIONS_MODULES.find(m=>m.id==='management');
  for(const area of ordered){
   for(const group of area.modules){
-   const list=[];
-   for(const tool of group.tools){
-    // Destinations with different query views are independent functions.
+   for(const original of group.tools){
+    if(isWorkspaceContainer(original.page)||isOperationalWorkspacePage(original.page)||isOperationalWorkspacePage(original.targetPage))continue;
+    const tool={...original,memberPages:original.memberPages.filter(p=>!isOperationalWorkspacePage(p)&&!isWorkspaceContainer(p))};
     const query=new URLSearchParams(tool.query||'');query.sort();
     const signature=tool.targetPage+'?'+query.toString();
-    if(seen.has(signature))continue;
-    seen.add(signature);
-    if(isWorkspaceContainer(tool.page))continue;
-    if(['CADCenter','DispatchCenter'].includes(tool.page)){
-     // The native operational launch buttons already link to these consoles.
+    const prior=seen.get(signature);
+    if(prior){
+     prior.memberPages=[...new Set([...prior.memberPages,...tool.memberPages])];
      continue;
-    }else{
-     list.push(tool);
     }
+    seen.set(signature,tool);
+    const functional=metadata.get(tool.page)?.module||metadata.get(tool.targetPage)?.module||(tool.page==='AdminPortal'?system:null);
+    // Every normal page is classified by function; keep unknown future routes
+    // discoverable in an explicit, neutral fallback rather than role headings.
+    const def=functional||{id:'additional',title:'Additional tools',icon:FileText};
+    if(!byFunction.has(def.id))byFunction.set(def.id,{id:def.id,title:def.title,icon:def.icon,tools:[]});
+    byFunction.get(def.id).tools.push(tool);
    }
-   if(list.length)modules.push({...group,title:area.id===primary||area.id==='shared'?group.title:area.label+' · '+group.title,tools:list});
   }
  }
+ const modules=[...OPERATIONS_MODULES.map(m=>byFunction.get(m.id)).filter(Boolean),...(byFunction.has('additional')?[byFunction.get('additional')]:[])];
  return {primary,modules};
 }

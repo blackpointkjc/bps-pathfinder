@@ -96,7 +96,7 @@ export default function Home(){
       {frequent.length>0&&<div className="ops-frequent-tools" aria-label="Frequently used tools"><div className="ops-section-title"><h3><History size={15}/> Frequently used</h3></div><div className="ops-quick-grid">{frequent.map(renderTile)}</div></div>}
       {!favorites.length&&!frequent.length&&quick.length>0&&<div className="ops-frequent-tools"><div className="ops-section-title"><h3>Quick access</h3></div><div className="ops-quick-grid">{quick.map(renderTile)}</div></div>}
     </section>
-    <DepartmentFunctionDirectory title={'Authorized pages'} modules={modules} results={results} category={category} query={q} overview={overview} starred={starred} onToggle={pin} onChoose={choose} onClearSearch={()=>setSearch('')}/>
+    <DepartmentFunctionDirectory title={workspaceTitle(user).replace(/ workspace$/,'')+' functions'} modules={modules} results={results} category={category} query={q} overview={overview} starred={starred} onToggle={pin} onChoose={choose} onClearSearch={()=>setSearch('')}/>
 
    </div>
   </div>

@@ -1,5 +1,5 @@
 import index from './pageSearchIndex.generated.js';
-import {roleWorkspaceDirectories,isWorkspaceContainer} from './roleWorkspaceDirectory.js';
+import {unifiedWorkspace} from './roleWorkspaceDirectory.js';
 import {canAccessPage} from './workspaceAccess.js';
 
 export const searchWords=query=>String(query||'').toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -13,10 +13,9 @@ export const HISTORY_TRACKER_TERMS='officer officers historical movement locatio
 export function searchAuthorizedPages(user,query){
  const words=searchWords(query);
  if(!words.length)return [];
- const seen=new Set();
- // Search every authorized workspace, with each result labeled by its actual
- // role. Shared pages appear once, not under multiple unrelated categories.
- const all=roleWorkspaceDirectories(user).flatMap(area=>area.modules.map(module=>({...module,title:area.label+' · '+module.title,tools:module.tools.filter(t=>{if(isWorkspaceContainer(t.page)||seen.has(t.page))return false;seen.add(t.page);return true;})})));
+ // Reuse the exact visible directory: search cannot bring retired centers
+ // or CAD/Dispatch-only functions back into a non-operational workspace.
+ const all=unifiedWorkspace(user).modules;
  const groups=all.map(module=>{
   const tools=module.tools.flatMap(tool=>{
    if(!canAccessPage(user,tool.page))return [];
