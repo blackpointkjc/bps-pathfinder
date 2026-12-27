@@ -1,4 +1,5 @@
 import { observeElementSize } from '@/lib/observeElementSize';
+import { useSearchParams } from 'react-router-dom';
 import { comparePersonnel } from '@/utils/rankPolicy';
 import React, { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
@@ -211,7 +212,9 @@ export default function AdminLocationTracker({ embedded = false }) {
     document.querySelector('main.mobile-field-content')?.scrollTo({top:0,behavior:'auto'});
   };
   const queryClient = useQueryClient();
-  const [viewMode, setViewMode] = useState('live');
+  const [searchParams,setSearchParams] = useSearchParams();
+  const viewMode = searchParams.get('view') === 'history' ? 'history' : 'live';
+  const setViewMode = mode => setSearchParams(prev => { const next = new URLSearchParams(prev); if(mode==='history') next.set('view','history'); else next.delete('view'); return next; }, {replace:true});
   const [selectedOfficerEmail, setSelectedOfficerEmail] = useState('');
   const [includeLegacyGps,setIncludeLegacyGps]=useState(false);
   const [selectedDate, setSelectedDate] = useState(() => auditDay());

@@ -35,13 +35,13 @@ export default function CadCommandPalette({
 
   const groups = useMemo(() => {
     const term = query.trim().toLowerCase();
-    const matches = (...values) => !term || values.filter(Boolean).join(' ').toLowerCase().includes(term);
+    const matches = (...values) => !term || term.split(/\s+/).every(word => values.filter(Boolean).join(' ').toLowerCase().includes(word));
     return [
       {
         id: 'commands',
         title: 'Commands',
         items: commands
-          .filter(command => matches(command.label, command.detail))
+          .filter(command => matches(command.label, command.detail, command.searchTerms))
           .slice(0, GROUP_LIMIT)
           .map(command => ({
             id: command.id,
@@ -81,7 +81,7 @@ export default function CadCommandPalette({
         id: 'tools',
         title: 'Workstations',
         items: workstations
-          .filter(tool => matches(tool.label, tool.short))
+          .filter(tool => matches(tool.label, tool.short, tool.searchTerms))
           .slice(0, GROUP_LIMIT)
           .map(tool => ({
             id: `tool-${tool.id}`,
@@ -127,7 +127,7 @@ export default function CadCommandPalette({
             ref={inputRef}
             value={query}
             onChange={event => { setQuery(event.target.value); setActive(0); }}
-            placeholder="Search incidents, units, workstations and commands"
+            placeholder="Search incidents, units, page content and commands"
             aria-label="Search CAD"
           />
           <kbd>Esc</kbd>

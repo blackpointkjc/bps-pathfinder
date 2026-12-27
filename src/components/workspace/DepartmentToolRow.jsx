@@ -15,6 +15,6 @@ export default function DepartmentToolRow({tool,selected,onToggle}){
    <UnreadBadge pages={familyPages(tool)}/>
    <ChevronRight className="df-tool-arrow" size={15} aria-hidden="true"/>
   </WorkspaceDestination>
-  <WorkspaceFavoriteButton tool={tool} selected={selected} onToggle={onToggle}/>
+  {!tool.searchOnly&&<WorkspaceFavoriteButton tool={tool} selected={selected} onToggle={onToggle}/>}
  </li>;
 }

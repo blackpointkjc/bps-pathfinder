@@ -10,7 +10,7 @@ const rank=id=>{const i=order.indexOf(id);return i<0?order.length:i};
 const sortModules=modules=>[...modules].sort((a,b)=>rank(a.id)-rank(b.id));
 
 export default function DepartmentFunctionDirectory({modules,results,category,query,overview,starred,onToggle,onChoose,onClearSearch}){
- const shown=sortModules(results);
+ const shown=query?results:sortModules(results);
  const focused=shown.length===1;
  const selected=modules.find(m=>m.id===category);
  return <section className={'department-directory '+(overview?'ops-functions':'ops-tool-directory')} aria-labelledby="department-functions-title">

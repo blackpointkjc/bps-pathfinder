@@ -78,7 +78,7 @@ export const familyPages=tool=>tool.memberPages||[tool.page];
 export function familyToolIndex(tools){
  return new Map(tools.flatMap(t=>familyPages(t).map(page=>[page,t])));
 }
-function memberDestination(tool,page){
+export function memberDestination(tool,page){
  if(DUPLICATE_ROUTES[page]&&tool.aliases?.[page]===DUPLICATE_ROUTES[page][0])return {...tool,targetPage:DUPLICATE_ROUTES[page][0],query:duplicateRouteParams(page)};
  if(tool.familyId==='personnel'&&PERSONNEL_VIEWS[page])return {...tool,targetPage:'PersonnelCenter',query:'view='+PERSONNEL_VIEWS[page]};
  if(tool.native&&page==='CadResponseAnalytics')return {...tool,targetPage:'CADCenter',query:'section=analysis&tool=response'};

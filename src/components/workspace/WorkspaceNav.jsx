@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Home, RadioTower, Search } from 'lucide-react';
 import { workspaceSections } from '@/lib/workspaceCatalog';
+import { matchWords,pageCopy } from '@/lib/pageSearch';
 import { canAccessPage } from '@/lib/workspaceAccess';
 import { createPageUrl } from '@/utils';
 
@@ -10,7 +11,7 @@ export default function WorkspaceNav({user,page,search='',setSearch,onNavigate,r
  const sections=workspaceSections(user);
  const [expanded,setExpanded]=useState({});
  const q=search.trim().toLowerCase();
- const matches=(label,route,section)=> (!reportsOnly||/report|review|handover/i.test(label+' '+route))&&(!q||(label+' '+route+' '+section).toLowerCase().includes(q));
+ const matches=(label,route,section)=> (!reportsOnly||/report|review|handover/i.test(label+' '+route))&&(!q||matchWords(q,label,route,section,pageCopy(route)));
  return <div className="pf-workspace-nav">
   <label className="pf-workspace-search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a tool…" aria-label="Search authorized Pathfinder tools"/></label>
   <nav aria-label="Assigned workspace tools">

@@ -9,7 +9,8 @@ import {useLocation,useNavigate} from 'react-router-dom';
 import {ArrowUpRight,Eye,LogOut,RadioTower,Search,Shield,Star,X,History,Clock3,ScanLine,FileText,Calendar,Map as MapIcon} from 'lucide-react';
 import {useAuth} from '@/lib/AuthContext';
 import {departmentOperationsModules,operationalWorkspaceLaunches,isOperationalWorkspacePage} from '@/lib/departmentWorkspace';
-import {consolidatedFavorites,consolidatedUsage,familyToolIndex,familyPages,searchConsolidatedOperations} from '@/lib/operationsToolFamilies';
+import {consolidatedFavorites,consolidatedUsage,familyToolIndex,familyPages} from '@/lib/operationsToolFamilies';
+import {searchAuthorizedPages} from '@/lib/pageSearch';
 import {useWorkspaceFavorites} from '@/lib/useWorkspaceFavorites';
 import {canAccessPage,workspaceTitle} from '@/lib/workspaceAccess';
 import {workspacePreviewOptions,workspacePreviewProfile} from '@/lib/workspaceRolePreview';
@@ -63,7 +64,7 @@ export default function Home(){
  const quick=[...new Set(PRIORITY.map(p=>byPage.get(p)).filter(Boolean))].slice(0,6);
  const q=search.trim();
  const selected=modules.find(m=>m.id===category);
- const results=q?searchConsolidatedOperations(modules,q):selected?[selected]:modules;
+ const results=q?searchAuthorizedPages(user,q):selected?[selected]:modules;
  const overview=!q&&(!category||category==='overview'||(!selected&&category!=='all'));
  const choose=id=>{setSearch('');const next=new URLSearchParams();if(isPreview)next.set('preview_role',requestedRole);if(id!=='overview')next.set('module',id);navigate({pathname:createPageUrl('Home'),search:next.toString()?'?'+next.toString():''});};
  const chooseRole=role=>{setSearch('');setPreviewPins({});if(role==='admin')setPreviewPanelOpen(false);const next=new URLSearchParams();if(role!=='admin'&&options.some(o=>o.id===role))next.set('preview_role',role);navigate({pathname:createPageUrl('Home'),search:next.toString()?'?'+next.toString():''});};
@@ -75,7 +76,7 @@ export default function Home(){
   <div className="ops-workspace-inner">
    <header className="ops-welcome">
     <div className="ops-welcome-heading"><span className="ops-brand-mark"><Shield size={21}/></span><div><h1>{workspaceTitle(user)}</h1><p>Pathfinder · Black Point Security</p></div></div>
-    <div className="ops-searchbar"><label><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a tool…" aria-label="Search all authorized department tools"/>{search&&<button onClick={()=>setSearch('')} type="button" aria-label="Clear search"><X size={16}/></button>}</label></div>
+    <div className="ops-searchbar"><label><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search pages and page content…" aria-label="Search all authorized pages and page content"/>{search&&<button onClick={()=>setSearch('')} type="button" aria-label="Clear search"><X size={16}/></button>}</label></div>
     <div className="ops-account"><div>{user?.profile_photo_url?<img src={user.profile_photo_url} alt=""/>:<span className="ops-avatar">{(user?.first_name?.[0]||user?.full_name?.[0]||'P').toUpperCase()}</span>}</div><div><strong>{nameOf(user)}</strong><small>{user?.unit_number?'Unit '+user.unit_number:user?.email}</small></div>{options.length>0&&<button type="button" className="ops-private-preview-toggle" aria-label={showPreviewPanel?'Hide private workspace preview':'Open private workspace preview'} aria-expanded={showPreviewPanel} aria-controls={showPreviewPanel?'private-workspace-role-preview':undefined} title={showPreviewPanel?'Hide private preview':'Private workspace preview'} onClick={()=>setPreviewPanelOpen(open=>!open)}><Eye size={16}/></button>}{!isPreview&&<button type="button" onClick={()=>logout(true)} title="Sign out" aria-label="Sign out"><LogOut size={16}/></button>}</div>
    </header>
    {showPreviewPanel&&<WorkspaceRolePreviewBar options={options} role={isPreview?requestedRole:''} onChoose={chooseRole}/>}
