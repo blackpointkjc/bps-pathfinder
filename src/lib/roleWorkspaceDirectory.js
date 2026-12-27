@@ -1,6 +1,6 @@
 // Each role owns its own pages. Shared personal tools are deliberate, never a
 // reason to merge supervisor, admin, and officer workflows into one family.
-import {allowedCenters,canAccessPage,pagesForWorkspaceCenter} from './workspaceAccess.js';
+import {allowedCenters,canAccessPage,pagesForWorkspaceCenter,primaryWorkspaceCenter} from './workspaceAccess.js';
 import {CENTER_CONFIG,pageLabel} from './workspaceCatalog.js';
 import {OPERATIONS_MODULES} from './operationsWorkspace.js';
 import {DUPLICATE_ROUTES,duplicateRouteParams} from './duplicateRoutes.js';
@@ -8,7 +8,7 @@ import {PERSONNEL_VIEWS,PERSONNEL_LABELS,personnelAliasUrl} from './personnelCen
 import registeredPages from './registeredPages.generated.js';
 import {FileText} from 'lucide-react';
 const registered=new Set(registeredPages);
-const order=['admin','supervisor','officer','hr','training','accounting','support','standards','cad','dispatch','shared','client','student','visitor'];
+const order=['admin','hr','supervisor','officer','training','accounting','support','standards','cad','dispatch','shared','client','student','visitor'];
 const metadata=new Map(OPERATIONS_MODULES.flatMap(m=>m.tools.map(t=>[t.page,{...t,module:m}])));
 const personal=['TimeClock','Schedule','OfficerProfile','OfficerAvailability','TimeRequests','OfficerPayrollDates'];
 const shared=['OfficerInbox','OutlookMail','Announcements','SystemStatus'];
@@ -85,4 +85,36 @@ export function roleDirectoryForPage(user,page,requested){
  const dirs=roleWorkspaceDirectories(user);
  const matches=dirs.filter(area=>area.modules.some(m=>m.tools.some(t=>t.memberPages.includes(page)||t.targetPage===page)));
  return matches.find(a=>a.id===requested)?.id||matches[0]?.id||dirs[0]?.id||'';
+}
+
+// One home directory follows the highest authorized role. Actual center landing
+// pages are separate direct links, never tabs or duplicate tool rows.
+const centerPages={AdminCenter:'Admin Center',OfficerCenter:'Officer Center',SupervisorCenter:'Supervisor Center',HRCenter:'HR Center',TrainerCenter:'Training Center',AccountingCenter:'Accounting Center',ProfessionalStandards:'Professional Standards Center',ClientCenter:'Client Center',StudentPortal:'Student Portal',VisitorPortal:'Visitor Portal'};
+export function unifiedWorkspace(user){
+ const primary=primaryWorkspaceCenter(user);
+ const dirs=roleWorkspaceDirectories(user);
+ const ordered=[...dirs].sort((a,b)=>Number(b.id===primary)-Number(a.id===primary));
+ const seen=new Set(),centers=[],modules=[];
+ for(const area of ordered){
+  for(const group of area.modules){
+   const list=[];
+   for(const tool of group.tools){
+    // Destinations with different query views are independent functions.
+    const query=new URLSearchParams(tool.query||'');query.sort();
+    const signature=tool.targetPage+'?'+query.toString();
+    if(seen.has(signature))continue;
+    seen.add(signature);
+    if(centerPages[tool.page]){
+     centers.push({...tool,label:centerPages[tool.page]});
+    }else if(['CADCenter','DispatchCenter'].includes(tool.page)){
+     // The native operational launch buttons already link to these consoles.
+     continue;
+    }else{
+     list.push(tool);
+    }
+   }
+   if(list.length)modules.push({...group,title:area.id===primary||area.id==='shared'?group.title:area.label+' · '+group.title,tools:list});
+  }
+ }
+ return {primary,modules,centers};
 }
