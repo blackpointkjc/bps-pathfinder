@@ -21,8 +21,14 @@ const views=[
 ];
 export default function PersonnelCenter(){
  const {user:actor}=useAuth();const [params]=useSearchParams();const previewRole=params.get('preview_role')||'';const previewModule=params.get('preview_module')||'';const preview=workspacePreviewProfile(actor,previewRole);const user=preview||actor;
- const available=views.flatMap(view=>{const index=view.id==='people'&&user?.role==='admin'&&canAccessPage(user,'ManageCompanyEmployees')?1:view.pages.findIndex(page=>canAccessPage(user,page));return index<0?[]:[{...view,Component:view.components[index]}]});
+ const requestedSource=params.get('source_page')||'';
+ const available=views.flatMap(view=>{
+  const explicit=view.id===params.get('view')&&view.pages.includes(requestedSource)?view.pages.indexOf(requestedSource):-1;
+  const index=explicit>=0?(canAccessPage(user,requestedSource)?explicit:-1):view.id==='people'&&user?.role==='admin'&&canAccessPage(user,'ManageCompanyEmployees')?1:view.pages.findIndex(page=>canAccessPage(user,page));
+  return index<0?[]:[{...view,Component:view.components[index],source: view.pages[index]}];
+ });
  const current=available.find(view=>view.id===params.get('view'))||available.find(view=>!view.secondary)||available[0];
+ if(requestedSource&&(!canAccessPage(user,requestedSource)||!available.some(view=>view.source===requestedSource)))return <div className="p-4">This personnel tool is not available to your role.</div>;
  if(!current)return <div className="p-4">Personnel access is not available.</div>;
  const Component=current.Component;
  const contextView={workforce:'people',duties:'command',availability:'assignments','roster-records':'people','account-controls':'people'};
@@ -33,6 +39,6 @@ export default function PersonnelCenter(){
   <header className="personnel-heading"><div className="personnel-mark"><Users size={24}/></div><div><h1>Personnel &amp; organization</h1><p>Employee records, structure and reporting assignments.</p></div><Link className="personnel-back" to={workspacePreviewHomeHref(preview?previewRole:'',previewModule)}>Workspace <ArrowUpRight size={14}/></Link></header>
   <nav className="personnel-primary" aria-label="Personnel center">{available.filter(view=>!view.secondary).map(navLink)}</nav>
   {related.length>0&&<div className="personnel-utilities" aria-label="Related operations">{related.map(navLink)}</div>}
-  <div className="personnel-center-panel"><Suspense fallback={<div className="personnel-loading">Loading {current.label.toLowerCase()}…</div>}><Component key={current.id} embedded={current.id==='account-controls'}/></Suspense></div>
+  <div className="personnel-center-panel"><Suspense fallback={<div className="personnel-loading">Loading {current.label.toLowerCase()}…</div>}><Component key={current.id+':'+current.source} embedded={current.id==='account-controls'}/></Suspense></div>
  </main>;
 }

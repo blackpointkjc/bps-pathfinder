@@ -19,8 +19,6 @@ export const DUPLICATE_ROUTES={
  TrainingManageCompanyEmployees:['TrainerCenter',{section:'compliance',compliance_view:'officer-records'},'Training personnel'],
  TrainingRecords:['TrainerCenter',{section:'classes'},'Training records'],
  AdminDocuments:['TrainerCenter',{section:'documents'},'Training documents'],
- AdminQRCheckpoints:['AdminQRCenter',{site_view:'manage'},'QR checkpoints'],
- AdminPropertyDutyRules:['AdminQRCenter',{site_view:'manage'},'Property duty rules'],
  AdminQRPrintManager:['AdminQRCenter',{site_view:'print'},'Print patrol codes'],
  AdminQRReports:['AdminQRCenter',{site_view:'reports'},'Patrol verification reports'],
  AdminEquipment:['AdminAssets',{asset_view:'equipment'},'Equipment'],

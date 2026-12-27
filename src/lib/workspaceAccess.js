@@ -29,7 +29,7 @@ export function allowedCenters(user){
  const roles=roleSet(user);
  const rank=lower(user.rank).replace(/\./g,'').replace(/\s+/g,' ');
  const full=hasWholeAppAccess(user), departmentAdmin=lower(user.role)==='admin', general=full||departmentAdmin, centers=[];
- if(full||roles.has('admin'))centers.push('admin');
+ if(departmentAdmin)centers.push('admin');
  if(general||roles.has('officer'))centers.push('officer');
  // Preserve the existing supervisor hierarchy and scope, but do not infer a CAD grant from rank.
  if(general||roles.has('supervisor')||user.is_supervisor===true||SUPERVISOR_RANKS.has(rank))centers.push('supervisor','officer');
@@ -63,6 +63,7 @@ const ROLE_PAGES={
  student:'StudentPortal',
  visitor:'VisitorPortal',
 };
+export const pagesForWorkspaceCenter=center=>(ROLE_PAGES[center]||'').split(' ').filter(Boolean);
 const routes=Object.fromEntries(Object.entries(ROLE_PAGES).map(([key,items])=>[key,new Set(items.split(' '))]));
 const employeeShared=new Set(['Home','SystemStatus','OfficerInbox','OutlookMail','Announcements','OAuthConsent']);
 const permanentlyUnavailable=new Set(['CorporateBrowser','AdminBrowserControl','AdminPostOrders','ClientDocuments','AccountingTaxLiability','AccountingW2Generator']);
