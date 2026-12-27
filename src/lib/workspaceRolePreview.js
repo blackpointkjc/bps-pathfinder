@@ -12,7 +12,6 @@ const profiles=[
  ['hr','Human Resources',{rank:'Human Resources',additional_roles:['hr']}],
  ['standards','Professional Standards',{rank:'Investigator',additional_roles:['ia']}],
  ['client','Client',{rank:'Client',user_type:'client',additional_roles:['client']}],
- ['visitor','Visitor',{rank:'Visitor',user_type:'visitor',additional_roles:['visitor']}],
 ];
 
 export function canPreviewWorkspace(actor){
@@ -52,13 +51,13 @@ export function workspacePreviewHomeHref(role,module){
  if(module&&module!=='overview')params.set('module',module);
  return '/Home?'+params.toString();
 }
-// Only the three portal identities need an explicit admin review entry,
+// Only the remaining portal identities need an explicit admin review entry,
 // because those pages normally require the corresponding exclusive identity.
 // No new database identity or jurisdiction is granted. Accounting, IA and
 // dispatch keep their existing independent authorization rules.
 export function portalReviewRole(actor,page){
  if(!canPreviewWorkspace(actor))return '';
- return ['student','client','visitor'].find(role=>{
+ return ['student','client'].find(role=>{
   const sample=workspacePreviewProfile(actor,role);
   return page!=='Home'&&sample&&canAccessPage(sample,page);
  })||'';

@@ -8,15 +8,14 @@ const admin={id:'ordinary-admin',role:'admin'};
 test('only department role options remain and the Admin tab is the actual administrator workspace',()=>{
  const snapshot=JSON.stringify(owner);
  assert.equal(workspacePreviewOptions(owner)[0].id,'admin');
- for(const removed of ['admin','cad','dispatch','support','full-admin','unknown'])assert.equal(workspacePreviewProfile(owner,removed),null);
+ for(const removed of ['admin','cad','dispatch','support','full-admin','unknown','visitor'])assert.equal(workspacePreviewProfile(owner,removed),null);
  for(const [role,centers,permitted] of [
   ['officer',['officer'],'TimeClock'],
   ['supervisor',['supervisor','officer'],'SupervisorTasks'],
   ['trainer',['training'],'ManageStudents'],
   ['student',['student'],'StudentPortal'],
   ['hr',['hr'],'ManageTimeEntries'],
-  ['client',['client'],'ClientDashboard'],
-  ['visitor',['visitor'],'VisitorPortal']
+  ['client',['client'],'ClientDashboard']
  ]){
   const profile=workspacePreviewProfile(owner,role);
   assert.deepEqual(allowedCenters(profile).sort(),centers.sort(),role);
@@ -57,7 +56,9 @@ test('only Colonel Hiers can preview roles or enter a review route; general admi
  for(const page of ['TimeClock','SupervisorTasks','ManageStudents','HRManageCompanyEmployees'])assert.ok(canAccessPage(admin,page),page);
  for(const page of ['CADCenter','DispatchCenter','AccountingPayroll','ProfessionalStandards'])assert.equal(canAccessPage(admin,page),false,page);
  assert.equal(portalReviewRole(owner,'StudentPortal'),'student');
- assert.equal(portalReviewRole(owner,'VisitorPortal'),'visitor');
+ assert.equal(portalReviewRole(owner,'VisitorPortal'),'');
+ assert.ok(!workspacePreviewOptions(owner).some(o=>o.id==='visitor'));
+ assert.equal(workspacePreviewProfile(owner,'visitor'),null);
  assert.equal(portalReviewRole(owner,'ClientDashboard'),'client');
  assert.equal(portalReviewRole(admin,'Home'),'');
  assert.equal(portalReviewRole(admin,'AccountingPayroll'),'');

@@ -63,7 +63,6 @@ test('one home uses the highest role, exposes all authorized tools, and displays
   ['supervisor','Supervisor workspace','SupervisorOverview'],
   ['trainer','Trainer workspace','TrainerOverview','TrainerCenter'],
   ['student','Student workspace','StudentPortal'],
-  ['visitor','Visitor workspace','VisitorPortal'],
   ['hr','Human Resources workspace','ManageTimeEntries'],
   ['client','Client workspace','ClientDashboard'],
  ];
@@ -101,11 +100,11 @@ test('one home uses the highest role, exposes all authorized tools, and displays
   assert.match(ordinary,/<h1>Admin workspace<\/h1>/);
   assert.doesNotMatch(ordinary,/private workspace preview|View workspace as|Workspace roles|data-preview-tool=/);
  }
- for(const removed of ['cad','dispatch','support','full-admin']){
+ for(const removed of ['cad','dispatch','support','full-admin','visitor']){
   assert.ok(!available.includes('data-role="'+removed+'"'));
   const old=render(admin,'/Home?preview_role='+removed);
   assert.match(old,/<h1>Admin workspace<\/h1>/);
-  assert.doesNotMatch(old,/data-preview-tool=/);
+  assert.doesNotMatch(old,/data-preview-tool=|Visitor Portal|Visitor workspace/);
  }
  const filtered=render(admin,'/Home?preview_role=trainer&module=training');
  assert.match(filtered,/<h1>Trainer workspace<\/h1>/);
