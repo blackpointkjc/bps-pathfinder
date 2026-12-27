@@ -1,4 +1,4 @@
-import { isScheduledPlatformJob } from '../generateScheduledPayroll/scheduledPlatformJob.ts';
+import { isScheduledPlatformJob } from '../../shared/scheduledPlatformJob.ts';
 import { hasAccountingAccess } from '../../shared/businessRolePolicy.ts';
 // base44/functions/scheduledWeeklyBilling/entry.ts
 import { createClientFromRequest as createClientFromRequest2 } from "npm:@base44/sdk";

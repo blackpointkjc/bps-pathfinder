@@ -1,5 +1,5 @@
 import {hasAccountingAccess} from '../base44/shared/businessRolePolicy.ts';
-import {isScheduledPlatformJob} from '../base44/functions/generateScheduledPayroll/scheduledPlatformJob.ts';
+import {isScheduledPlatformJob} from '../base44/shared/scheduledPlatformJob.ts';
 globalThis.__billingPolicy={hasAccountingAccess,isScheduledPlatformJob};
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
