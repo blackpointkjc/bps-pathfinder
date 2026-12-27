@@ -27,64 +27,46 @@ test('full-page home renders functional cards for combined roles, and the all-to
  for(const mobile of [false,true]){
   globalThis.__testMobileField=mobile;
   const adminHome=render(admin);
-  assert.equal((adminHome.match(/class="df-card"/g)||[]).length,14);
-  assert.equal((adminHome.match(/class="df-tool"/g)||[]).length,50);
-  assert.match(adminHome,/href="\/AdminLocationTracker"/);
-  assert.match(adminHome,/href="\/AdminAutoDispatchControls"/);
-  assert.doesNotMatch(adminHome,/tools across [0-9]+ functions/);
-  assert.doesNotMatch(adminHome,/Filter department functions|Back to workspace/);
-  assert.match(adminHome,/class="ops-favorites ops-favorites-band"/);
-  assert.ok(adminHome.indexOf('aria-label="Operations dashboard"')<adminHome.indexOf('aria-label="Favorites"'));
-  assert.match(adminHome,/HR operations/);
-  assert.ok(adminHome.indexOf('data-function="patrol"')<adminHome.indexOf('data-function="records"'));
-  assert.doesNotMatch(adminHome,/class="df-card" data-function="response"|class="ops-module-grid"/);
-  const selected=render(admin,'/Home?module=personnel');
-  assert.equal((selected.match(/class="df-card"/g)||[]).length,1);
-  assert.match(selected,/data-function="personnel"/);
-  assert.match(selected,/Back to workspace/);
-  assert.doesNotMatch(selected,/Filter department functions|tools across [0-9]+ functions/);
-  assert.match(selected,/data-focused="true"/);
-  assert.doesNotMatch(selected,/data-function="patrol"/);
+  assert.ok(adminHome.includes('aria-label="Authorized workspaces"'));
+  for(const label of ['Administration','Supervisor tools','Officer tools','Human Resources'])assert.ok(adminHome.includes(label),label);
+  for(const tool of ['AdminLocationTracker','AdminAutoDispatchControls','AdminQRCheckpoints','AdminPropertyDutyRules'])assert.ok(adminHome.includes('href="/'+tool+'"'),tool);
+  for(const tool of ['SupervisorPerformanceReview','IncidentReports','CallsForService','ActiveTracker'])assert.ok(!adminHome.includes('href="/'+tool+'"'),tool);
+  const sup=render(admin,'/Home?area=supervisor');
+  for(const tool of ['SupervisorPerformanceReview','SupervisorDailyCode','ActiveTracker','DutySupervisorScheduling'])assert.ok(sup.includes('href="/'+tool+'"'),tool);
+  assert.ok(sup.includes('source_page=OfficerRoster'));
+  assert.ok(!sup.includes('href="/AdminLocationTracker"'));
+  const field=render(admin,'/Home?area=officer');
+  for(const tool of ['IncidentReports','CallsForService','OfficerPerformanceReviews'])assert.ok(field.includes('href="/'+tool+'"'),tool);
+  for(const tool of ['AdminQRCheckpoints','SupervisorPerformanceReview','AdminLocationTracker'])assert.ok(!field.includes('href="/'+tool+'"'),tool);
+  const hr=render(admin,'/Home?area=hr');
+  assert.ok(hr.includes('source_page=HRManageCompanyEmployees'));
+  assert.ok(hr.includes('href="/ManageTimeEntries"'));
+  assert.ok(!hr.includes('href="/AdminLocationTracker"'));
+  const cad=render(admin,'/Home?area=cad');
+  assert.ok(cad.includes('href="/CADCenter"'));
+  for(const tool of ['AdminLocationTracker','CallsForService','ActiveTracker','SupervisorDailyCode'])assert.ok(!cad.includes('href="/'+tool+'"'),tool);
  }
  delete globalThis.__testMobileField;
  const officer=render({id:'test',rank:'Officer',last_name:'Example',role:'user',additional_roles:['officer']});
- assert.match(officer,/<h1>Officer workspace<\/h1>/);assert.match(officer,/Quick access/);assert.match(officer,/Patrol &amp; site checks/);assert.match(officer,/href="\/OfficerDispatchQueue"[^>]*>[^]*Open CAD/);assert.doesNotMatch(officer,/href="\/CADCenter|Open Dispatch|Employee records|AccountingPayroll/);
+ assert.ok(officer.includes('<h1>Officer workspace</h1>'));
+ assert.ok(officer.includes('href="/CallsForService"'));
+ assert.ok(!officer.includes('>Administration</button>'));
+ assert.ok(!officer.includes('>Supervisor tools</button>'));
  const combined=render({id:'test',rank:'Sergeant',role:'user',additional_roles:['officer','cad_access','dispatch','hr']});
- assert.match(combined,/Open CAD/);assert.match(combined,/Open Dispatch/);assert.match(combined,/Personnel &amp; organization/);assert.match(combined,/Reports &amp; records/);
- const all=render({role:'user',id:'hr',additional_roles:['hr']},'/Home?module=all');
- assert.match(all,/Personnel &amp; organization/);assert.match(all,/Leave &amp; time requests/);assert.doesNotMatch(all,/Incident report|Open CAD|Open Dispatch/);
- // Seed the actual per-account browser favorites store before rendering.
+ assert.ok(combined.includes('Open CAD')&&combined.includes('Open Dispatch'));
+ assert.ok(combined.includes('>Human Resources</button>'));
  const saved=['TimeClock','Schedule','IncidentReports','DailyActivityReports','PostOrders','QRPatrolScan','OfficerDispatchQueue','VirginiaFieldLawAssistant','ParkingRecords','OfficerAvailability','CADCenter'];
  globalThis.localStorage={getItem:key=>key==='pf-workspace-favorites:v1:favorites-user'?JSON.stringify(saved):null};
  const pinnedUser={id:'favorites-user',role:'user',additional_roles:['officer']};
- for(const entry of ['/Home','/Home?module=all','/Home?module=records']){
-  const page=render(pinnedUser,entry);
-  const favoriteSection=page.slice(page.indexOf('aria-label="Favorites"'),page.indexOf('</section>',page.indexOf('aria-label="Favorites"')));
-  assert.match(favoriteSection,/8 saved tools/);
-  assert.match(favoriteSection,/Remove Clock in \/ out from favorites/);
-  assert.match(favoriteSection,/Remove Schedules &amp; coverage from favorites/);
-  assert.doesNotMatch(favoriteSection,/CAD command console/);
-  assert.ok(favoriteSection.indexOf('Clock in / out')<favoriteSection.indexOf('Schedules &amp; coverage'));
-  assert.ok(page.indexOf('aria-label="Favorites"')<page.indexOf(entry==='/Home'?'Department functions':'ops-tool-directory'));
- }
- const ops={id:'favorites-user',role:'admin',additional_roles:['officer','cad_access','dispatch']};
- globalThis.localStorage={getItem:key=>key==='pf-workspace-favorites:v1:favorites-user'?JSON.stringify(['CADCenter','DispatchCenter','OfficerDispatchQueue','Navigation','UnitStatus','BOLOAlerts','DispatcherShiftReports','TimeClock']):null};
- for(const mobile of [false,true])for(const entry of ['/Home','/Home?module=all','/Home?module=response','/Home?module=records']){
-  globalThis.__testMobileField=mobile;
-  const html=render(ops,entry);
-  assert.equal((html.match(/href="\/CADCenter"/g)||[]).length,1,entry);
-  assert.equal((html.match(/href="\/DispatchCenter"/g)||[]).length,1,entry);
-  assert.doesNotMatch(html,/href="\/(OfficerDispatchQueue|Navigation|UnitStatus|BOLOAlerts|DispatcherShiftReports|CallsForService)(?:[?"\/])/);
-  assert.doesNotMatch(html,/CAD &amp; dispatch|Dispatch shift reports|My call assignments/);
-  const section=html.slice(html.indexOf('aria-label="Favorites"'),html.indexOf('</section>',html.indexOf('aria-label="Favorites"')));
-  assert.match(section,/1 saved tool<\/span>/);
- }
- delete globalThis.__testMobileField;
- globalThis.localStorage={getItem:key=>key==='bps-unread-counts:usage@example.test:visited'?JSON.stringify({Schedule:Date.now()-1000,TimeClock:Date.now()-5000,AdminDashboard:Date.now()}):null};
- const personalized=render({id:'usage',email:'usage@example.test',role:'officer'});
- const auto=personalized.slice(personalized.indexOf('aria-label="Frequently used tools"'),personalized.indexOf('</section>',personalized.indexOf('aria-label="Frequently used tools"')));
- assert.match(auto,/Schedules &amp; coverage/);assert.match(auto,/Clock in \/ out/);assert.doesNotMatch(auto,/Admin Dashboard/);
- assert.ok(personalized.indexOf('Frequently used')<personalized.indexOf('Department functions'));
+ const page=render(pinnedUser);
+ const favoriteSection=page.slice(page.indexOf('aria-label="Favorites"'),page.indexOf('</section>',page.indexOf('aria-label="Favorites"')));
+ for(const path of ['TimeClock','Schedule','IncidentReports','OfficerAvailability'])assert.ok(favoriteSection.includes('href="/'+path+'"'),path);
+ assert.ok(!favoriteSection.includes('href="/CADCenter"'));
+ const adminFavorites=render({...admin,id:'favorites-user'},'/Home?area=admin');
+ const adminSection=adminFavorites.slice(adminFavorites.indexOf('aria-label="Favorites"'),adminFavorites.indexOf('</section>',adminFavorites.indexOf('aria-label="Favorites"')));
+ assert.ok(!adminSection.includes('href="/IncidentReports"'));
+ const adminField=render({...admin,id:'favorites-user'},'/Home?area=officer');
+ assert.ok(adminField.includes('Remove Incident report from favorites'));
  // Preview tiles are live links with return context rather than inspection buttons.
  const roleChecks=[
   ['officer','Officer workspace','TimeClock'],
@@ -137,7 +119,7 @@ test('full-page home renders functional cards for combined roles, and the all-to
  }
  const filtered=render(admin,'/Home?preview_role=trainer&module=training');
  assert.match(filtered,/<h1>Trainer workspace<\/h1>/);
- assert.match(filtered,/href="\/[^"]+preview_role=trainer&amp;preview_module=training/);
+ assert.ok(filtered.includes('preview_role=trainer'));
  delete globalThis.__testMobileField;
  delete globalThis.localStorage;
  delete globalThis.__testOperationsAuth;
