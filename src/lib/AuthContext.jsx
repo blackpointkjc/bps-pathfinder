@@ -8,6 +8,7 @@ import { appParams } from '@/lib/app-params';
 import { withRequestTimeout } from '@/lib/requestTimeout';
 import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
 import { endOfficerLocationSession } from '@/lib/officerLocationHub';
+import { dutyEventPatch, mergeDutyState } from '@/lib/officerDutyState';
 import { cacheOfficerStatus } from '@/lib/officerStatusService';
 
 // Keep one AuthContext instance across Vite/Base44 hot-module reloads. Without
@@ -65,8 +66,8 @@ export const AuthProvider = ({ children }) => {
       const patch = Object.fromEntries(fields.filter(key => record[key] !== undefined).map(key => [key,record[key]]));
       if(record.disabled||record.termination_date||['suspended','terminated','denied'].includes(String(record.account_status||record.employment_status||'').toLowerCase()))window.dispatchEvent(new Event('bps:session-reauthentication-required'));
       if (Object.keys(patch).length) {
-        setUser(previous => previous ? { ...previous, ...patch } : previous);
-        queryClientInstance.setQueryData(['currentUser'],previous=>previous?{...previous,...patch}:previous);
+        setUser(previous => mergeDutyState(previous, patch));
+        queryClientInstance.setQueryData(['currentUser'],previous=>mergeDutyState(previous,patch));
         if(['role','additional_roles','ps_role','account_status','portal_approved'].some(key=>patch[key]!==undefined&&JSON.stringify(patch[key])!==JSON.stringify(user[key])))clearBase44ReadCache();
       }
     });
@@ -89,12 +90,10 @@ export const AuthProvider = ({ children }) => {
   useEffect(()=>{
     const onStatus=event=>{
       const d=event.detail||{};
-      if(!user?.id||!d.status||(!d.officer_id&&!d.email))return;
-      if(d.officer_id&&String(d.officer_id)!==String(user.id))return;
-      if(d.email&&String(d.email).toLowerCase()!==String(user.email||'').toLowerCase())return;
-      const patch={status:d.status,status_since:d.last_updated,last_updated:d.last_updated};
-      setUser(previous=>previous?{...previous,...patch}:previous);
-      queryClientInstance.setQueryData(['currentUser'],previous=>previous?{...previous,...patch}:previous);
+      const patch=dutyEventPatch(user,d);
+      if(!patch)return;
+      setUser(previous=>mergeDutyState(previous,patch));
+      queryClientInstance.setQueryData(['currentUser'],previous=>mergeDutyState(previous,patch));
     };
     window.addEventListener('bps-officer-status-changed',onStatus);
     return()=>window.removeEventListener('bps-officer-status-changed',onStatus);
@@ -166,7 +165,7 @@ export const AuthProvider = ({ children }) => {
       if (operational) cacheOfficerStatus(currentUser.status || 'Out of Service');
 
       rememberOfflineIdentity(currentUser);
-      setUser(currentUser);
+      setUser(previous=>previous?.id===currentUser.id?mergeDutyState(previous,currentUser):currentUser);
       setIsAuthenticated(true);
       setAuthError(null);
 

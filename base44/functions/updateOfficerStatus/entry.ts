@@ -91,7 +91,11 @@ Deno.serve(async (req) => {
             status,
             last_updated: now,
             status_since: now,
-            ...(status==='Dispatch'||authoritative.dispatch_duty_active===true?{dispatch_duty_active:status==='Dispatch',dispatch_duty_locked:status==='Dispatch'&&authoritative.dispatch_duty_locked===true,dispatch_duty_assigned_by:status==='Dispatch'?(authoritative.dispatch_duty_assigned_by||user.id):'',dispatch_duty_at:now}:{})
+            dispatch_duty_active:status==='Dispatch',
+            dispatch_duty_locked:status==='Dispatch'&&authoritative.dispatch_duty_locked===true,
+            dispatch_duty_assigned_by:status==='Dispatch'?(authoritative.dispatch_duty_assigned_by||user.id):'',
+            dispatch_duty_at:now,
+
         };
 
         if (estimated_return) {
@@ -111,55 +115,23 @@ Deno.serve(async (req) => {
         // Keep all CAD status sources synchronized. ActiveOfficer is the live source
         // used by the canonical unit board, so leaving it stale would immediately
         // overwrite an officer's self-selected status with an older value.
-        const [units, activeOfficers] = await Promise.all([
-            base44.asServiceRole.entities.Unit.filter({ user_id: user.id }, '-last_update_at', 10).catch(() => []),
-            base44.asServiceRole.entities.ActiveOfficer.filter({ officer_email: user.email }, '-last_update', 10).catch(() => []),
+        const [unitRead, activeRead] = await Promise.allSettled([
+            base44.asServiceRole.entities.Unit.filter({ user_id: user.id }, '-last_update_at', 100),
+            base44.asServiceRole.entities.ActiveOfficer.filter({ officer_email: authoritative.email }, '-last_update', 100),
         ]);
-        const linkedUnitsRaw = (units || []).filter((unit: any) =>
-            unit.user_id === user.id || String(unit.user_email || '').toLowerCase() === String(user.email || '').toLowerCase()
-        );
-        const linkedActive = (activeOfficers || []).filter((active: any) =>
-            String(active.officer_email || '').toLowerCase() === String(user.email || '').toLowerCase()
-        );
-
-        // Deduplicate Unit rows: a user should only have one active Unit. A
-        // historical race or admin action can create a second Unit for the same
-        // user, which the audit flags as a duplicate and can produce duplicate
-        // map/assignment entries. Keep the newest and delete the rest before
-        // updating the survivor.
-        let unitDedupedCount = 0;
-        let linkedUnits = linkedUnitsRaw;
-        if (linkedUnitsRaw.length > 1) {
-            const sorted = [...linkedUnitsRaw].sort((a, b) =>
-                new Date(b.updated_date || b.last_updated || b.created_date || 0).getTime() -
-                new Date(a.updated_date || a.last_updated || a.created_date || 0).getTime()
-            );
-            const [keep, ...extras] = sorted;
-            unitDedupedCount = extras.length;
-            await Promise.all(extras.map((u: any) =>
-                base44.asServiceRole.entities.Unit.delete(u.id).catch(() => null)
-            ));
-            linkedUnits = [keep];
-        }
-        await Promise.all([
-            ...linkedUnits.map((unit: any) => base44.asServiceRole.entities.Unit.update(unit.id, {
-                status,
-                last_updated: now,
-                last_update_at: now,
-            }).catch(() => null)),
-            ...linkedActive.map((active: any) => base44.asServiceRole.entities.ActiveOfficer.update(active.id, {
-                status,
-                dispatch_duty_active:status==='Dispatch',
-                last_update: now,
-                // session_active reflects the signed-in app session and is owned
-                // by the tracker (logLocation). A duty-status toggle must not end
-                // live tracking: an Out of Service officer who is still signed in
-                // keeps GPS and movement history flowing, with the OOS status
-                // displayed, until they actually sign out.
-                ...(status === 'Available' || status === 'Out of Service' || status === 'Dispatch' ? { current_call_id: '', current_call_info: '', show_lights: false } : {}),
-            }).catch(() => null)),
+        const linkedUnits = unitRead.status==='fulfilled' ? unitRead.value || [] : [];
+        const linkedActive = activeRead.status==='fulfilled' ? activeRead.value || [] : [];
+        const mirrors = await Promise.allSettled([
+            ...linkedUnits.map(unit => base44.asServiceRole.entities.Unit.update(unit.id, {
+                status, last_updated: now, last_update_at: now,
+            })),
+            ...linkedActive.map(active => base44.asServiceRole.entities.ActiveOfficer.update(active.id, {
+                status, dispatch_duty_active:status==='Dispatch', last_update:now,
+                ...(status==='Available'||status==='Out of Service'||status==='Dispatch'?{current_call_id:'',current_call_info:'',show_lights:false}:{}),
+            })),
         ]);
-
+        const syncPending=unitRead.status==='rejected'||activeRead.status==='rejected'||mirrors.some(result=>result.status==='rejected');
+        if(syncPending) console.warn('Officer duty saved; live mirror reconciliation pending');
         // Status changes never create a live-location session. BackgroundLocationTracker
         // + logLocation exclusively own live session creation/GPS publication. If no
         // active row exists, the status remains on User/Unit until the canonical
@@ -186,7 +158,7 @@ Deno.serve(async (req) => {
             }).catch(error=>console.warn('Status saved; announcement log failed:',error?.message));
         }
 
-        return Response.json({ success: true, status, dispatch_duty_active:status==='Dispatch',dispatch_duty_locked:status==='Dispatch'&&authoritative.dispatch_duty_locked===true, officer_id: user.id, email: user.email, last_updated: now, duplicate_transition: duplicateTransition, reconciled_live_status: true, active_records_updated: linkedActive.length, active_record_created: false, unit_records_updated: linkedUnits.length, unit_records_deduped: unitDedupedCount });
+        return Response.json({ success: true, status, dispatch_duty_active:status==='Dispatch',dispatch_duty_locked:status==='Dispatch'&&authoritative.dispatch_duty_locked===true, officer_id: user.id, email: user.email, last_updated: now, duplicate_transition: duplicateTransition, reconciled_live_status: !syncPending, sync_pending:syncPending, active_records_updated: mirrors.slice(linkedUnits.length).filter(r=>r.status==='fulfilled').length, active_record_created: false, unit_records_updated: mirrors.slice(0,linkedUnits.length).filter(r=>r.status==='fulfilled').length, unit_records_deduped: 0 });
 
     } catch (error: any) {
         console.error('Error updating officer status:', error);

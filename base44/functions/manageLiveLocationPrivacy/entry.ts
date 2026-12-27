@@ -1,18 +1,7 @@
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
+import { portalSessionState } from '../../shared/portalLoginGuard.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk';
 import { canHideLiveLocation, isLiveLocationHidden, clearedLivePosition } from './privacy.ts';
-const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
-async function __portalLoginIsCurrent(request,sdk,user){
- try{
-  if(!user||user.disabled||user.termination_date||['suspended','denied','terminated'].includes(String(user.account_status||'').toLowerCase())||['suspended','terminated'].includes(String(user.employment_status||'').toLowerCase()))return false;
-  const token=String(request.headers.get('authorization')||request.headers.get('on-behalf-of')||'').replace(/^Bearer\s+/i,'');
-  if(!token)return false;
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))).map(v=>v.toString(16).padStart(2,'0')).join('');
-  const rows=await sdk.asServiceRole.entities.PortalAuthSession.filter({token_hash:hash},'-created_date',1),session=rows[0];
-  return !!session&&session.user_id===user.id&&!session.revoked&&Date.parse(session.started_at)>=Date.parse(__portalReauthAfter)&&Date.now()-Date.parse(session.last_activity_at)<13*60*60*1000;
- }catch{return false;}
-}
-
 Deno.serve(async (req) => {
   let stage = 'authentication';
   let savedVisibility: any = null;
@@ -20,13 +9,18 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     // Pending account identities cannot call operational service-role endpoints.
     const __portalCaller = await base44.auth.me().then(__portalAppIdentity).catch(()=>null);
-    if(__portalCaller&&!__portalCaller.is_service&&!await __portalLoginIsCurrent(req,base44,__portalCaller))return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
+    if(__portalCaller&&!__portalCaller.is_service){
+      const session=await portalSessionState(req,base44,__portalCaller);
+      if(session.state==='invalid')return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
+      if(session.state==='unknown')return Response.json({error:'Location privacy could not be verified. Retry shortly.'},{status:503});
+    }
     // A service token must prove service-only access via the ordinary caller client; an empty list is not authentication.
     const __portalService = !__portalCaller && Boolean(req.headers.get('Authorization')) && await (async()=>{try{const proof=await base44.entities.PortalAuthSession.list('-created_date',1);return Array.isArray(proof)&&proof.length===1&&Boolean(proof[0]?.id);}catch{return false;}})();
     if ((!__portalCaller && !__portalService) || (__portalCaller && ((__portalCaller.additional_roles||[]).includes('visitor') || __portalCaller.disabled || __portalCaller.termination_date || String(__portalCaller.employment_status||'').toLowerCase()==='terminated' || (!__portalCaller.is_service && __portalCaller.role!=='admin' && !(__portalCaller.additional_roles||[]).length && !['investigator','reviewer'].includes(__portalCaller.ps_role))))) return Response.json({error:'Approved portal access required'},{status:403});
     base44.auth.me = async () => __portalCaller;
 
-    const user = await base44.auth.me().then(__portalAppIdentity);
+    const identity = await base44.auth.me().then(__portalAppIdentity);
+    const user = identity ? await base44.asServiceRole.entities.User.get(identity.id) : null;
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
     const body = await req.json().catch(() => ({}));
     const eligible = canHideLiveLocation(user);
@@ -34,7 +28,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'You can only control your own live location' }, { status: 403 });
     }
     if ((body.action || 'get') === 'get') {
-      return Response.json({ success: true, eligible, hidden: await isLiveLocationHidden(base44, user), status: user.status, officer_id: user.id, email: user.email, last_updated: user.status_since || user.last_updated });
+      return Response.json({ success: true, eligible, hidden: await isLiveLocationHidden(base44, user), officer_id: user.id, email: user.email });
     }
     if (body.action !== 'set' || typeof body.hidden !== 'boolean') {
       return Response.json({ error: 'A boolean hidden setting is required' }, { status: 400 });
@@ -52,7 +46,7 @@ Deno.serve(async (req) => {
     if (!settings.length) await base44.asServiceRole.entities.LiveLocationPrivacy.create(patch);
     // Once committed, this is authoritative even if a secondary cleanup is
     // throttled. Return it in the error instead of forcing another queued read.
-    savedVisibility = { eligible, hidden: body.hidden, status: user.status, officer_id: user.id, email: user.email, last_updated: user.status_since || user.last_updated };
+    savedVisibility = { eligible, hidden: body.hidden, officer_id: user.id, email: user.email };
     stage = 'sync live visibility';
     const sessions = await base44.asServiceRole.entities.ActiveOfficer.filter({ officer_email: patch.officer_email }, '-last_update', 100);
     for (const row of sessions) {
@@ -90,7 +84,7 @@ Deno.serve(async (req) => {
         await base44.asServiceRole.entities.Unit.update(row.id, { current_latitude: null, current_longitude: null });
       }
     }
-    return Response.json({ success: true, cleanup_pending: false, eligible, hidden: body.hidden, status: user.status, officer_id: user.id, email: user.email, last_updated: user.status_since || user.last_updated });
+    return Response.json({ success: true, cleanup_pending: false, eligible, hidden: body.hidden, officer_id: user.id, email: user.email });
   } catch (error: any) {
     const throttled = error?.status === 429 || error?.response?.status === 429 || /rate limit|too many requests|\b429\b/i.test(String(error?.message || error));
     console.error('[manageLiveLocationPrivacy]', stage, error);

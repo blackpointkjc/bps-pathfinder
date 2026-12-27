@@ -95,7 +95,7 @@ export function applyOfficerLocationEvent(rows = [], event) {
       if (row?.status_source && !event?.directory_profile && ['status','current_call_id','current_call_info'].includes(field)) continue;
       if (record[field] === undefined) continue;
       if((oldPosition||event.directory_profile)&&['latitude','longitude','heading','speed','accuracy','gps_updated_at','gps_source'].includes(field))continue;
-      if(event?.directory_profile&&['status','status_since','current_call_id','current_call_info'].includes(field)){
+      if(event?.directory_profile&&['status','status_since','current_call_id','current_call_info','dispatch_duty_active','dispatch_duty_locked'].includes(field)){
         const incoming=Date.parse(record.status_since||record.last_updated||'')||0;
         const previous=Date.parse(row.status_since||'')||0;
         if(incoming&&previous&&incoming<previous)continue;

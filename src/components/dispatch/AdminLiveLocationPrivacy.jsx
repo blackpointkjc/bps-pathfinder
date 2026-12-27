@@ -11,11 +11,8 @@ const serverErrorText = error => {
   if (error?.response?.status === 429 || /rate limit|too many requests/i.test(data?.error || error?.message || '')) return 'Rate limit reached. Try again in one minute.';
   return data?.error || error?.message || 'Unable to save visibility.';
 };
-const syncCurrentStatus = data => {
-  if (data?.status) window.dispatchEvent(new CustomEvent('bps-officer-status-changed', {
-    detail: { status: data.status, officer_id: data.officer_id, email: data.email, source: 'live-visibility', last_updated: data.last_updated },
-  }));
-};
+export const canControlOwnLocationPrivacy = user => user?.id === HIERS_USER_ID && user?.role === 'admin' &&
+  String(user?.rank || '').trim().toLowerCase().replace(/\s*\([^)]*\)\s*$/, '') === 'colonel';
 
 export default function AdminLiveLocationPrivacy({ currentUser }) {
   const [setting, setSetting] = useState(() => readLastOwnLocationVisibility(currentUser?.id));
@@ -28,8 +25,7 @@ export default function AdminLiveLocationPrivacy({ currentUser }) {
   const loadPending = useRef(false);
   const retryTimer = useRef(null);
   const readRetryTimer = useRef(null);
-  const rank = String(currentUser?.rank || '').trim().toLowerCase().replace(/\s*\([^)]*\)\s*$/, '');
-  const eligible = currentUser?.id === HIERS_USER_ID && currentUser?.role === 'admin' && rank === 'colonel';
+  const eligible = canControlOwnLocationPrivacy(currentUser);
   const applyConfirmed = useCallback((data, restore = false) => {
     if (typeof data?.hidden !== 'boolean') return;
     const confirmed = data.cleanup_pending === undefined && settingRef.current?.cleanup_pending && settingRef.current.hidden === data.hidden
@@ -37,12 +33,11 @@ export default function AdminLiveLocationPrivacy({ currentUser }) {
     settingRef.current = confirmed;
     setSetting(confirmed);
     setError('');
-    syncCurrentStatus(data);
     announceOwnLocationVisibility(currentUser.id, data.hidden, currentUser.email, restore && data.hidden === false);
   }, [currentUser?.id, currentUser?.email]);
   const refresh = useCallback(async (force = false) => {
     if (!eligible || saving.current || loadPending.current) return;
-    if (Date.now() - lastLoad.current < 60000) return;
+    if (!force && Date.now() - lastLoad.current < 60000) return;
     const version = ++loadVersion.current;
     lastLoad.current = Date.now();
     loadPending.current = true;
@@ -98,7 +93,7 @@ export default function AdminLiveLocationPrivacy({ currentUser }) {
   }, [eligible, currentUser?.id, currentUser?.email, refresh]);
 
   const setHidden = async (hidden, retry = false) => {
-    if (saving.current || (settingRef.current?.hidden === hidden && !settingRef.current?.cached && !retry)) return;
+    if (!eligible || saving.current || (settingRef.current?.hidden === hidden && !settingRef.current?.cached && !retry)) return;
     clearTimeout(retryTimer.current);
     clearTimeout(readRetryTimer.current);
     saving.current = true;

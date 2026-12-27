@@ -2,7 +2,7 @@ import {createClientFromRequest} from 'npm:@base44/sdk';
 import {portalSessionState} from '../../shared/portalLoginGuard.ts';
 import {canManageDispatchDuty,hasDispatchRole,hasActiveFieldAssignments,linkedDutyRows} from '../../shared/dispatchDuty.ts';
 import {isOutOfOffice} from '../updateOfficerStatus/absencePolicy.ts';
-const view=(u:any)=>({id:u.id,email:u.email,rank:u.rank,last_name:u.last_name,full_name:u.full_name,unit_number:u.unit_number,status:u.status,dispatch_duty_active:u.dispatch_duty_active===true||String(u.status||'').toLowerCase()==='dispatch',dispatch_duty_locked:u.dispatch_duty_locked===true,field_role:[u.role,...(u.additional_roles||[])].some((r:any)=>String(r).toLowerCase()==='officer')});
+const view=(u:any)=>({id:u.id,email:u.email,rank:u.rank,last_name:u.last_name,full_name:u.full_name,unit_number:u.unit_number,status:u.status,status_since:u.status_since||u.last_updated,dispatch_duty_active:u.dispatch_duty_active===true||String(u.status||'').toLowerCase()==='dispatch',dispatch_duty_locked:u.dispatch_duty_locked===true,field_role:[u.role,...(u.additional_roles||[])].some((r:any)=>String(r).toLowerCase()==='officer')});
 Deno.serve(async(req)=>{
  try{
   const api=createClientFromRequest(req), raw=await api.auth.me().catch(()=>null);

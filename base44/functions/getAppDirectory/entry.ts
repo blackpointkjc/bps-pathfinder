@@ -107,6 +107,7 @@ function safeUser(entry: any, full = false, includePrivateSelf = false) {
     assigned_locations: entry.assigned_locations || [],
     assigned_location: entry.assigned_location || '',
     status: entry.status,
+    status_since: entry.status_since || entry.last_updated || '',
     last_updated: entry.last_updated || entry.updated_date || '',
     ...(includePrivateSelf ? {
       address: entry.address || '',
