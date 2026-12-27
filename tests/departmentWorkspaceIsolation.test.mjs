@@ -44,7 +44,9 @@ test('operational links exclude admin location and dispatch configuration',()=>{
    for(const item of operationalRouteLinks(u,p,true))assert.ok(canAccessPage(u,item.page));
   }
  }
- assert.deepEqual(operationalRouteLinks({role:'officer'},'OfficerDispatchQueue').map(x=>x.page),['OfficerDispatchQueue','CallsForService']);
+ assert.deepEqual(operationalRouteLinks({role:'officer'},'OfficerDispatchQueue').map(x=>x.page),['OfficerDispatchQueue']);
+ assert.deepEqual(operationalRouteLinks(owner,'CallsForService'),[]);
+ assert.deepEqual(operationalRouteLinks(owner,'ActiveTracker'),[]);
  assert.equal(operationalRouteLinks(owner,'BOLOAlerts',true)[0].page,'DispatchCenter');
  assert.equal(operationalRouteLinks(owner,'BOLOAlerts',false)[0].page,'CADCenter');
  assert.ok(!cadAdditionalTools(owner).some(t=>['AdminLocationTracker','AdminAutoDispatchControls'].includes(t.page)));

@@ -21,7 +21,7 @@ test('static page-content search works even when text is not part of the title',
  assert.match(pageCopy('AdminLocationTracker'),/detailed gps view/);
  assert.ok(results(owner,'detailed gps view').some(t=>t.page==='AdminLocationTracker'));
  assert.ok(results(owner,'historical tracking').some(t=>t.page==='AdminLocationTracker'));
- assert.ok(results(owner,'regional assignments').some(t=>t.page==='PersonnelCenter'));
+ assert.ok(results(owner,'regional assignments').some(t=>t.page==='AdminPlatoonAssignments'&&t.targetPage==='PersonnelCenter'));
 });
 test('access checks apply to both matched page and destination for every role',()=>{
  for(const user of [owner,staff('officer'),staff('dispatch'),staff('cad_access'),staff('hr'),staff('client'),staff('visitor'),{...owner,disabled:true}]){

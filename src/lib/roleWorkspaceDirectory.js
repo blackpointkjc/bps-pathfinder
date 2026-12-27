@@ -50,6 +50,7 @@ function groupsFor(user,role){
  const eligible=[...pages].filter(page=>registered.has(page)&&canAccessPage(user,page)&&!legacyHidden.has(page)&&!scopedPages[role]?.exclude?.has(page)&&(!adminOnly.has(page)||role==='admin'));
  const eligibleSet=new Set(eligible);
  const groupMap=new Map();
+ const destinations=new Map();
  for(const page of eligible){
   const canonical=canonicalAlias(page);
   if(canonical&&eligibleSet.has(canonical))continue; // true duplicate, not a distinct view
@@ -64,6 +65,11 @@ function groupsFor(user,role){
   if(!canAccessPage(user,dest.targetPage)||!registered.has(dest.targetPage))continue;
   const aliases=eligible.filter(p=>canonicalAlias(p)===page);
   const tool={page,label,icon:catalogItem?.[2]||m?.icon||cfg.icon,detail:m?.detail||'',...dest,memberPages:[page,...aliases],role,searchTerms:[PERSONNEL_LABELS[page],...aliases.map(p=>DUPLICATE_ROUTES[p][2])].filter(Boolean).join(' ')};
+  const params=new URLSearchParams(dest.query);params.sort();
+  const signature=dest.targetPage+"?"+params.toString();
+  const prior=destinations.get(signature);
+  if(prior){prior.memberPages=[...new Set([...prior.memberPages,...tool.memberPages])];prior.searchTerms=[prior.searchTerms,tool.label,tool.searchTerms].filter(Boolean).join(" ");continue;}
+  destinations.set(signature,tool);
   if(!groupMap.has(key))groupMap.set(key,{id:role+'-'+key,title:groupTitle,role,icon:catalogItem?.[2]||m?.module?.icon||cfg.icon,tools:[]});
   groupMap.get(key).tools.push(tool);
  }

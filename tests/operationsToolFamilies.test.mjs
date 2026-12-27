@@ -63,10 +63,8 @@ test('canonical routes preserve deep links and never widen role permissions',()=
 });
 test('actual duplicate workspaces launch the canonical editor and restore old favorites, search and access',()=>{
  const cases=[
-  ['AdminQRCheckpoints','AdminQRCenter','site_view=manage'],
   ['AdminQRPrintManager','AdminQRCenter','site_view=print'],
   ['AdminQRReports','AdminQRCenter','site_view=reports'],
-  ['AdminPropertyDutyRules','AdminQRCenter','site_view=manage'],
   ['AdminClientFeedback','AdminReports','report_view=feedback'],
   ['AdminClientReports','AdminReports','report_view=clientreports'],
   ['AdminEquipment','AdminAssets','asset_view=equipment'],

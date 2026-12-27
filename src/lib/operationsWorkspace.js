@@ -12,12 +12,11 @@ export const OPERATIONS_MODULES=[
   item('CommandDashboard','Command board',Activity,'Full incident detail and active calls','section=live&tool=command','CADCenter'),
   item('Navigation','Tactical navigation',MapPin,'Map and incident navigation','section=live&tool=map','CADCenter'),
   item('UnitStatus','Unit board',Users,'Detailed officer status','section=live&tool=units','CADCenter'),
-  item('CallsForService','Calls for service',Radio),
   item('BOLOAlerts','BOLO & alerts',AlertTriangle,'Be-on-the-lookout notices'),
   item('CallHistory','CAD call history',Clock3,'Search historical calls'),
-  item('ActiveTracker','Active unit tracker',MapPin),
  ]),
  group('patrol','Patrol & site checks','Post orders, patrol checkpoints, site checks and field shift handovers.',Shield,[
+  item('CallsForService','Calls for service',Radio),
   item('Dashboard','Duty dashboard',Activity,'Current duty and shift information'),
   item('PostOrders','Post orders',BookOpen,'Site-specific instructions'),
   item('QRPatrolScan','Patrol checkpoint scan',MapPin,'Record verified patrol checkpoints'),
@@ -53,6 +52,7 @@ export const OPERATIONS_MODULES=[
   item('PathfinderReports','Pathfinder reporting',FileText),
  ]),
  group('command','Command oversight','Field supervision, action items, coverage monitoring and command analytics.',Activity,[
+  item('ActiveTracker','Active unit tracker',MapPin),
   item('SupervisorOverview','Command overview',Activity),
   item('SupervisorFieldOversight','Field oversight',MapPin,'Monitor field coverage'),
   item('SupervisorCommandBoard','Supervisory command board',Activity),
