@@ -28,7 +28,9 @@ test('full-page home renders functional cards for combined roles, and the all-to
   globalThis.__testMobileField=mobile;
   const adminHome=render(admin);
   assert.equal((adminHome.match(/class="df-card"/g)||[]).length,14);
-  assert.equal((adminHome.match(/class="df-tool"/g)||[]).length,48);
+  assert.equal((adminHome.match(/class="df-tool"/g)||[]).length,50);
+  assert.match(adminHome,/href="\/AdminLocationTracker"/);
+  assert.match(adminHome,/href="\/AdminAutoDispatchControls"/);
   assert.doesNotMatch(adminHome,/tools across [0-9]+ functions/);
   assert.doesNotMatch(adminHome,/Filter department functions|Back to workspace/);
   assert.match(adminHome,/class="ops-favorites ops-favorites-band"/);
