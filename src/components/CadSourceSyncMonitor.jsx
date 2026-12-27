@@ -24,15 +24,14 @@ export default function CadSourceSyncMonitor({ user }) {
       // Continue a conservative best-effort sync while minimized. Browsers may
       // suspend an entire hidden tab, so the server checks for recently connected staff before polling.
       if (!active || running || !navigator.onLine || document.visibilityState !== 'visible') return;
-      const minimumInterval = 90_000;
+      const minimumInterval = 45_000;
       const health=getBase44RequestHealth();
       if(Date.parse(health.criticalRetryAt||'')>Date.now()||health.rateLimitedUntil||health.criticalQueuedReads>0)return;
       const source=getCadSourceSnapshot();
-      // On startup let the scheduled feed and initial CAD read establish their
-      // heartbeat before trying a rescue ingestion. No competing startup scan.
-      if(source&&/^success/.test(source.poll_status||'')&&Date.now()-Date.parse(source.poll_at||'')<120000)return;
-      if(!source || !cadSourceNeedsPoll(source))return;
-      if (Date.now() - Date.parse(source.poll_at || '') < 150000 && /^success/.test(source.poll_status || '')) return;
+      // A new page without a CAD health snapshot must still recover. The
+      // backend returns its latest heartbeat without another upstream fetch
+      // when a scheduled poll already succeeded.
+      if (source && !cadSourceNeedsPoll(source)) return;
       if (Date.now() - lastSyncAttemptAt < minimumInterval) return;
       // The CAD source has an independent backoff and a server lease.
       // An unrelated background 429 must NEVER postpone checking GRAC;
@@ -59,7 +58,7 @@ export default function CadSourceSyncMonitor({ user }) {
     // On returning from a suspended tab, recover promptly rather than waiting
     // for the next scheduled interval.
     const first = window.setTimeout(sync, 20000);
-    const timer = window.setInterval(sync, 30_000);
+    const timer = window.setInterval(sync, 15_000);
     const resume = () => {
       if (!navigator.onLine || document.visibilityState !== 'visible') return;
       if (Date.now() - lastResumeAt < 5_000) return;

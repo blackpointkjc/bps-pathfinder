@@ -21,11 +21,11 @@ export function sourceStatus(source,now=Date.now()){
  if(!at)return {label:'GRAC status unavailable',tone:'warning'};
  if(!/^success/.test(source?.poll_status||''))return {label:'GRAC retrying',tone:'warning'};
  if(now-at>120000)return {label:'GRAC delayed',tone:'warning'};
- if(now-at>75000)return {label:'GRAC check due',tone:'warning'};
+ if(now-at>65000)return {label:'GRAC check due',tone:'warning'};
  if(source?.website_rows===0||source?.api_rows===0)return {label:'GRAC partial source',tone:'warning'};
  return {label:'GRAC synced',tone:'ready',successAt};
 }
 export function cadSourceNeedsPoll(source,now=Date.now()){
  const at=stamp(source?.poll_at);
- return !at||!/^success/.test(source?.poll_status||'')||now-at>=75000;
+ return !at||!/^success/.test(source?.poll_status||'')||now-at>=65000;
 }

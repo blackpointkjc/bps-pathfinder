@@ -1012,15 +1012,20 @@ async function acquireIngestionLease(base44, serverRun = false) {
       ingestion_locked_until: (/* @__PURE__ */ new Date(0)).toISOString()
     });
   }
-  const lastServer = Date.parse(counter.last_server_poll_at || "");
-  if (!serverRun && Number.isFinite(lastServer) && now - lastServer < 95e3 && String(counter.last_source_poll_status||'').startsWith('success')) return { skip: true, reason: "server_source_sync_active", retry_after_ms: 95e3 - (now - lastServer),source_health:{poll_at:counter.last_source_poll_at,poll_status:counter.last_source_poll_status,last_success_at:counter.last_source_success_at||counter.last_source_poll_at,website_rows:counter.last_website_row_count,api_rows:counter.last_api_row_count,latest_received:counter.last_website_latest_received} };
-  const lastPollAt = new Date(counter.last_source_poll_at || 0).getTime();
+  const lastPollAt = gracUtc(counter.last_source_poll_at);
   const lastPollSucceeded = String(counter.last_source_poll_status || "").startsWith("success");
+  const lastPollAge=now-lastPollAt;
+  const sourceHealth={poll_at:counter.last_source_poll_at,poll_status:counter.last_source_poll_status,last_success_at:counter.last_source_success_at||counter.last_source_poll_at,website_rows:counter.last_website_row_count,api_rows:counter.last_api_row_count,latest_received:counter.last_website_latest_received};
+  // Browser watchdog should recover a missed server cycle after 65 seconds,
+  // regardless of when its last server request FINISHED. A current source check
+  // suppresses duplicate upstream fetches across all signed-in devices.
+  if(!serverRun&&lastPollSucceeded&&Number.isFinite(lastPollAt)&&lastPollAge>=0&&lastPollAge<65e3)
+    return {skip:true,reason:"server_source_sync_active",retry_after_ms:65e3-lastPollAge,source_health:sourceHealth};
   if (lastPollSucceeded && Number.isFinite(lastPollAt) && now - lastPollAt >= 0 && now - lastPollAt < GLOBAL_SOURCE_POLL_MIN_GAP_MS) {
     return {
       skip: true,
       reason: "recent_source_poll",
-      retry_after_ms: GLOBAL_SOURCE_POLL_MIN_GAP_MS - (now - lastPollAt)
+      retry_after_ms: GLOBAL_SOURCE_POLL_MIN_GAP_MS - (now - lastPollAt), source_health:sourceHealth
     };
   }
   const lockedUntil = new Date(counter.ingestion_locked_until || 0).getTime();
