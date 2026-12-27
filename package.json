@@ -14,8 +14,8 @@
     "prebuild": "node scripts/generatePageSearchIndex.mjs"
   },
   "dependencies": {
-    "@base44/sdk": "^0.8.71",
-    "@base44/vite-plugin": "^1.0.56",
+    "@base44/sdk": "^0.8.72",
+    "@base44/vite-plugin": "^1.0.57",
     "@capacitor/android": "8.7.2",
     "@capacitor/cli": "8.7.2",
     "@capacitor/core": "8.7.2",
@@ -91,6 +91,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@babel/parser": "^7.29.8",
     "@eslint/js": "^9.19.0",
     "@types/node": "^22.13.5",
     "@types/react": "^18.2.66",
@@ -107,8 +108,7 @@
     "postcss": "^8.5.3",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.8.2",
-    "vite": "6.4.6",
-    "@babel/parser": "^7.29.8"
+    "vite": "6.4.6"
   },
   "overrides": {
     "@capacitor/cli": {
