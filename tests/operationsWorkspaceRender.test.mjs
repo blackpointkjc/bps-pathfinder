@@ -23,33 +23,34 @@ test('full-page home renders functional cards for combined roles, and the all-to
  }}]});
  const mod={exports:{}};new Function('require','module','exports',result.outputFiles[0].text)(require,mod,mod.exports);
  const render=(user,entry='/Home')=>{globalThis.__testOperationsAuth={user,logout:()=>{}};return renderToStaticMarkup(React.createElement(MemoryRouter,{initialEntries:[entry]},React.createElement(mod.exports.default)))};
+ const hasRoute=(html,tool)=>html.includes('href="/'+tool+'"')||html.includes('href="/'+tool+'?');
  const admin={id:'6ae7d733d4b1a647cd3e6f38',role:'admin',additional_roles:['full_access','accounting','dispatch']};
  for(const mobile of [false,true]){
   globalThis.__testMobileField=mobile;
   const adminHome=render(admin);
   assert.ok(adminHome.includes('aria-label="Authorized workspaces"'));
   for(const label of ['Administration','Supervisor tools','Officer tools','Human Resources'])assert.ok(adminHome.includes(label),label);
-  for(const tool of ['AdminLocationTracker','AdminAutoDispatchControls','AdminQRCheckpoints','AdminPropertyDutyRules'])assert.ok(adminHome.includes('href="/'+tool+'"'),tool);
-  for(const tool of ['SupervisorPerformanceReview','IncidentReports','CallsForService','ActiveTracker'])assert.ok(!adminHome.includes('href="/'+tool+'"'),tool);
+  for(const tool of ['AdminLocationTracker','AdminAutoDispatchControls','AdminQRCheckpoints','AdminPropertyDutyRules'])assert.ok(hasRoute(adminHome,tool),tool);
+  for(const tool of ['SupervisorPerformanceReview','IncidentReports','CallsForService','ActiveTracker'])assert.ok(!hasRoute(adminHome,tool),tool);
   const sup=render(admin,'/Home?area=supervisor');
-  for(const tool of ['SupervisorPerformanceReview','SupervisorDailyCode','ActiveTracker','DutySupervisorScheduling'])assert.ok(sup.includes('href="/'+tool+'"'),tool);
+  for(const tool of ['SupervisorPerformanceReview','SupervisorDailyCode','ActiveTracker','DutySupervisorScheduling'])assert.ok(hasRoute(sup,tool),tool);
   assert.ok(sup.includes('source_page=OfficerRoster'));
-  assert.ok(!sup.includes('href="/AdminLocationTracker"'));
+  assert.ok(!hasRoute(sup,'AdminLocationTracker'));
   const field=render(admin,'/Home?area=officer');
-  for(const tool of ['IncidentReports','CallsForService','OfficerPerformanceReviews'])assert.ok(field.includes('href="/'+tool+'"'),tool);
-  for(const tool of ['AdminQRCheckpoints','SupervisorPerformanceReview','AdminLocationTracker'])assert.ok(!field.includes('href="/'+tool+'"'),tool);
+  for(const tool of ['IncidentReports','CallsForService','OfficerPerformanceReviews'])assert.ok(hasRoute(field,tool),tool);
+  for(const tool of ['AdminQRCheckpoints','SupervisorPerformanceReview','AdminLocationTracker'])assert.ok(!hasRoute(field,tool),tool);
   const hr=render(admin,'/Home?area=hr');
   assert.ok(hr.includes('source_page=HRManageCompanyEmployees'));
-  assert.ok(hr.includes('href="/ManageTimeEntries"'));
-  assert.ok(!hr.includes('href="/AdminLocationTracker"'));
+  assert.ok(hasRoute(hr,'ManageTimeEntries'));
+  assert.ok(!hasRoute(hr,'AdminLocationTracker'));
   const cad=render(admin,'/Home?area=cad');
-  assert.ok(cad.includes('href="/CADCenter"'));
-  for(const tool of ['AdminLocationTracker','CallsForService','ActiveTracker','SupervisorDailyCode'])assert.ok(!cad.includes('href="/'+tool+'"'),tool);
+  assert.ok(hasRoute(cad,'CADCenter'));
+  for(const tool of ['AdminLocationTracker','CallsForService','ActiveTracker','SupervisorDailyCode'])assert.ok(!hasRoute(cad,tool),tool);
  }
  delete globalThis.__testMobileField;
  const officer=render({id:'test',rank:'Officer',last_name:'Example',role:'user',additional_roles:['officer']});
  assert.ok(officer.includes('<h1>Officer workspace</h1>'));
- assert.ok(officer.includes('href="/CallsForService"'));
+ assert.ok(hasRoute(officer,'CallsForService'));
  assert.ok(!officer.includes('>Administration</button>'));
  assert.ok(!officer.includes('>Supervisor tools</button>'));
  const combined=render({id:'test',rank:'Sergeant',role:'user',additional_roles:['officer','cad_access','dispatch','hr']});
@@ -60,13 +61,13 @@ test('full-page home renders functional cards for combined roles, and the all-to
  const pinnedUser={id:'favorites-user',role:'user',additional_roles:['officer']};
  const page=render(pinnedUser);
  const favoriteSection=page.slice(page.indexOf('aria-label="Favorites"'),page.indexOf('</section>',page.indexOf('aria-label="Favorites"')));
- for(const path of ['TimeClock','Schedule','IncidentReports','OfficerAvailability'])assert.ok(favoriteSection.includes('href="/'+path+'"'),path);
- assert.ok(!favoriteSection.includes('href="/CADCenter"'));
+ for(const path of ['TimeClock','Schedule','IncidentReports','OfficerAvailability'])assert.ok(hasRoute(favoriteSection,path),path);
+ assert.ok(!hasRoute(favoriteSection,'CADCenter'));
  const adminFavorites=render({...admin,id:'favorites-user'},'/Home?area=admin');
  const adminSection=adminFavorites.slice(adminFavorites.indexOf('aria-label="Favorites"'),adminFavorites.indexOf('</section>',adminFavorites.indexOf('aria-label="Favorites"')));
- assert.ok(!adminSection.includes('href="/IncidentReports"'));
+ assert.ok(!hasRoute(adminSection,'IncidentReports'));
  const adminField=render({...admin,id:'favorites-user'},'/Home?area=officer');
- assert.ok(adminField.includes('Remove Incident report from favorites'));
+ assert.ok(hasRoute(adminField.slice(adminField.indexOf('aria-label="Favorites"'),adminField.indexOf('</section>',adminField.indexOf('aria-label="Favorites"'))),'IncidentReports'));
  // Preview tiles are live links with return context rather than inspection buttons.
  const roleChecks=[
   ['officer','Officer workspace','TimeClock'],
@@ -91,7 +92,7 @@ test('full-page home renders functional cards for combined roles, and the all-to
     assert.doesNotMatch(html,/Open CAD|Open Dispatch|data-preview-tool="AdminDashboard"|data-preview-tool="TimeClock"/);
     const identity=render({id:'actual-'+role,role:'user',additional_roles:[role]});
     assert.ok(identity.includes('<h1>'+title+'</h1>'));
-    assert.ok(identity.includes('href="/'+tool+'"'));
+    assert.ok(hasRoute(identity,tool));
     assert.doesNotMatch(identity,/Workspace roles|data-preview-tool=|Open CAD|Open Dispatch/);
    }
   }
