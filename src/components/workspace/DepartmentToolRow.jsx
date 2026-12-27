@@ -7,7 +7,8 @@ import WorkspaceFavoriteButton from './WorkspaceFavoriteButton.jsx';
 
 export default function DepartmentToolRow({tool,selected,onToggle}){
  const Icon=tool.icon;
- const target=createPageUrl(tool.targetPage||tool.page)+(tool.query?'?'+tool.query:'');
+ const params=new URLSearchParams(tool.query||'');if(tool.role)params.set('area',tool.role);
+ const target=createPageUrl(tool.targetPage||tool.page)+(params.size?'?'+params.toString():'');
  return <li className="df-tool" data-favorite={selected}>
   <WorkspaceDestination tool={tool} className="df-tool-link" to={target} title={tool.detail?tool.label+' · '+tool.detail:tool.label}>
    <Icon className="df-tool-icon" size={16} strokeWidth={1.8} aria-hidden="true"/>

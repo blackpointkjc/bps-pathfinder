@@ -16,7 +16,7 @@ const adminOnly=new Set(['AdminLocationTracker','AdminAutoDispatchControls']);
 const legacyHidden=new Set(['Home','OAuthConsent','RecordViewer','PersonnelCenter']);
 const centerLabels={admin:'Administration',supervisor:'Supervisor tools',officer:'Officer tools',hr:'Human Resources',training:'Training',accounting:'Accounting',support:'Support',standards:'Professional Standards',cad:'CAD',dispatch:'Dispatch',client:'Client portal',student:'Student portal',visitor:'Visitor portal'};
 const scopedPages={
- admin:{exclude:new Set(['OfficerRoster','DutySupervisorScheduling','AdminSupportStaffClock'])},
+ admin:{exclude:new Set(['OfficerRoster','DutySupervisorScheduling','AdminSupportStaffClock','ActiveTracker'])},
  supervisor:{include:personal,exclude:new Set([])},
  officer:{exclude:new Set([])},
  dispatch:{include:[],exclude:new Set([])},

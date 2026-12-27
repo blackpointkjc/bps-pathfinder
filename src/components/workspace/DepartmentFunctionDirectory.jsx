@@ -9,14 +9,14 @@ const order=['patrol','records','scheduling','enforcement','communications','com
 const rank=id=>{const i=order.indexOf(id);return i<0?order.length:i};
 const sortModules=modules=>[...modules].sort((a,b)=>rank(a.id)-rank(b.id));
 
-export default function DepartmentFunctionDirectory({modules,results,category,query,overview,starred,onToggle,onChoose,onClearSearch}){
+export default function DepartmentFunctionDirectory({title='Department functions',modules,results,category,query,overview,starred,onToggle,onChoose,onClearSearch}){
  const shown=query?results:sortModules(results);
  const focused=shown.length===1;
  const selected=modules.find(m=>m.id===category);
  return <section className={'department-directory '+(overview?'ops-functions':'ops-tool-directory')} aria-labelledby="department-functions-title">
   <div className="df-toolbar">
    <div className="df-heading">
-    <h2 id="department-functions-title">Department functions</h2>
+    <h2 id="department-functions-title">{query?'Search all authorized workspaces':title}</h2>
    </div>
    {!query&&selected&&<button className="df-return" type="button" onClick={()=>onChoose('overview')}><ArrowLeft size={16} aria-hidden="true"/> Back to workspace</button>}
   </div>

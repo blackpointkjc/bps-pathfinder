@@ -85,3 +85,8 @@ html:is([data-pf-text=large],[data-pf-text=extra-large]) .ops-workspace-compact 
 .cad-app[data-mobile-field=true] .ops-workspace-compact .ops-command-actions{max-width:none;grid-template-columns:repeat(2,minmax(0,1fr))}
 .cad-app[data-mobile-field=true] .ops-workspace-compact .ops-command-actions:has(a:only-child){grid-template-columns:minmax(0,1fr)}
 .cad-app[data-mobile-field=true] .ops-workspace-compact .ops-command-actions a{min-height:48px}
+
+.ops-role-directory{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border:1px solid #34465a;border-radius:10px;background:#0d1927}
+.ops-role-directory button{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid #43566c;border-radius:7px;background:#152338;font-size:13px;font-weight:600;color:#c9d8ea}
+.ops-role-directory button[aria-pressed=true]{border-color:#64b5df;background:#16445a;color:white}
+.ops-role-directory button:focus-visible{outline:2px solid #9ddfff;outline-offset:2px}

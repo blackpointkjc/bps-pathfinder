@@ -8,7 +8,7 @@ import {personnelAliasUrl} from '@/lib/personnelCenter';
 import WorkspaceDestination from './WorkspaceDestination';
 import './workspace-action-dashboard.css';
 const quickByRole={
- admin:[['AdminUsers','Review access requests'],['AdminReports','Review submitted reports'],['PersonnelCenter','Manage personnel'],['AdminScheduling','Prepare schedules']],
+ admin:[['AdminUsers','Review access requests'],['AdminReports','Review submitted reports'],['AdminOfficerManagement','Manage personnel'],['AdminScheduling','Prepare schedules']],
  supervisor:[['SupervisorOverview','Review assigned supervisor tasks'],['SupervisorTasks','Open task list'],['SupervisorInspections','Conduct site inspection'],['OfficerRoster','Review personnel']],
  officer:[['Schedule','Check upcoming shifts'],['TimeClock','Manage shift time'],['OfficerTraining','Review training'],['IncidentReports','Complete incident reports']],
  hr:[['ManageTimeEntries','Review employee time'],['PersonnelCenter','Manage personnel'],['AdminManualPTO','Review leave balances'],['AdminCertificationAlerts','Review certification alerts']],
@@ -79,12 +79,12 @@ function PersonalQueue({user,role,preview}){
  {tasks.length>5&&<WorkspaceDestination className="action-queue-all" tool={{page:tasks[0].page,label:'All assigned work'}} to={'/'+tasks[0].page}>View more assigned work <ArrowRight size={14}/></WorkspaceDestination>}
  </section>;
 }
-export default function WorkspaceActionDashboard({user,preview=false}){
- const centers=allowedCenters(user);const {counts}=useWorkspaceUnread();
+export default function WorkspaceActionDashboard({user,preview=false,area}){
+ const allowed=allowedCenters(user);const centers=area?allowed.filter(center=>center===area):allowed;const {counts}=useWorkspaceUnread();
  // Client accounts have their own property dashboard; keep staff action queues out of it.
  if(centers.includes('client'))return null;
  const roles=[];if(centers.includes('admin')&&valid(user,'AdminDashboard'))roles.push('admin');
- if(hasFullHrWorkspace(user)&&valid(user,'HROverview'))roles.push('hr');
+ if(centers.includes('hr')&&hasFullHrWorkspace(user)&&valid(user,'HROverview'))roles.push('hr');
  if(!roles.includes('admin')&&centers.includes('supervisor')&&valid(user,'SupervisorOverview'))roles.push('supervisor_reports');
  const personalRole=!roles.length&&['training','student','officer','support'].find(role=>centers.includes(role));
  const quick=[...new Map(centers.flatMap(center=>quickByRole[center]||[]).filter(([page])=>valid(user,page)).map(pair=>[pair[0],pair])).values()].sort((a,b)=>(Number(counts[b[0]])||0)-(Number(counts[a[0]])||0)).slice(0,5);
