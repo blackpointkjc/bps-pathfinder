@@ -82,3 +82,25 @@ const fast=source.slice(source.indexOf('async function ingestFastPublishedCalls(
 assert.match(fast,/closeIds.length\?await Promise.all/);
 assert.match(fast,/recentSaved.length>=500/);
 assert.match(fast,/const \[recentSaved, history, locations, alerts, cachedAssignments\]/);
+
+// Browser recovery is driven by the actual completed source check, not a stale
+// server finish timestamp, and cannot bypass a live ingestion lease.
+const leaseSource=source.slice(source.indexOf('var GLOBAL_SOURCE_POLL_MIN_GAP_MS'),source.indexOf('async function recordSourcePoll'));
+const utcSource=source.slice(source.indexOf('function gracUtc('),source.indexOf('function isTimelyPropertyDetection('));
+const leaseContext={Date,Number,String,crypto:{randomUUID:()=> 'recovery-token'},wait:async()=>{}};
+vm.createContext(leaseContext);vm.runInContext(utcSource+'\n'+leaseSource,leaseContext);
+let counter,writes;
+const sdk={asServiceRole:{entities:{CadCounter:{
+ filter:async()=>[counter],update:async(id,patch)=>{writes++;Object.assign(counter,patch);}
+}}}};
+const setup=(age,lockAge=-1)=>{writes=0;counter={id:'counter',last_source_poll_at:new Date(Date.now()-age).toISOString(),last_source_poll_status:'success',last_server_poll_at:new Date().toISOString(),ingestion_locked_until:new Date(Date.now()+lockAge).toISOString()};};
+setup(20_000);let lease=await leaseContext.acquireIngestionLease(sdk,false);assert.equal(lease.reason,'server_source_sync_active');assert.equal(writes,0);assert.equal(lease.source_health.poll_at,counter.last_source_poll_at);
+setup(70_000);lease=await leaseContext.acquireIngestionLease(sdk,false);assert.equal(lease.token,'recovery-token');assert.equal(writes,1,'recent server finish must not prevent recovery of a stale source check');
+setup(70_000,30_000);lease=await leaseContext.acquireIngestionLease(sdk,false);assert.equal(lease,null);assert.equal(writes,0,'another in-flight poll still owns the lease');
+setup(20_000);lease=await leaseContext.acquireIngestionLease(sdk,true);assert.equal(lease.reason,'recent_source_poll');assert.equal(writes,0);
+const workflow=JSON.parse(await readFile('base44/workflows/Ingest gractivecalls.com.jsonc','utf8'));
+assert.equal(workflow.trigger.config.interval_value,5);
+const waits=workflow.definition.do.map(step=>Object.values(step)[0].wait).filter(Boolean);
+assert.equal(waits.length,5);assert.ok(waits.every(wait=>wait==='PT35S'));
+assert.equal(waits.length*35,175,'50 seconds of additional cycle headroom');
+console.log('PASS: missed-cycle recovery, shared lease, fresh heartbeat skip, shortened workflow cadence');

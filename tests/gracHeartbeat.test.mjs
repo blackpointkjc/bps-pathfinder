@@ -22,3 +22,13 @@ test('failed or invalidated CAD read cannot erase the confirmed read or advance 
  assert.ok(dash.includes('if(confirmedReadAt)setLastRefresh'));assert.ok(!dash.includes('refreshCadIngestionIfStale(callsData)'));
  assert.ok(!readFileSync('src/components/dispatch/cad/CadStatusBar.jsx','utf8').includes('Awaiting sync'));
 });
+
+test('a missing or 65-second old poll is eligible for signed-in watchdog recovery',()=>{
+ assert.equal(cadSourceNeedsPoll(null,now),true);
+ const at={...source,poll_at:new Date(now-65000).toISOString()};
+ assert.equal(cadSourceNeedsPoll(at,now),true);
+ assert.equal(cadSourceNeedsPoll({...at,poll_at:new Date(now-64999).toISOString()},now),false);
+ const monitor=readFileSync('src/components/CadSourceSyncMonitor.jsx','utf8');
+ assert.match(monitor,/if \(source && !cadSourceNeedsPoll\(source\)\) return/);
+ assert.match(monitor,/setInterval\(sync, 15_000\)/);
+});
