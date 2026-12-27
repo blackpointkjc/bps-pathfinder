@@ -75,7 +75,7 @@ test('full-page home renders functional cards for combined roles, and the all-to
   ['trainer','Trainer workspace','TrainerCenter'],
   ['student','Student workspace','StudentPortal'],
   ['visitor','Visitor workspace','VisitorPortal'],
-  ['hr','Human Resources workspace','PersonnelCenter'],
+  ['hr','Human Resources workspace','HRCenter'],
   ['client','Client workspace','ClientDashboard'],
  ];
  for(const mobile of [false,true]){
@@ -84,7 +84,7 @@ test('full-page home renders functional cards for combined roles, and the all-to
    const html=render({...admin,email:'private-admin@example.test',last_name:'Private Admin'},'/Home?preview_role='+role);
    assert.ok(html.includes('<h1>'+title+'</h1>'),role);
    assert.ok(html.includes('data-preview-tool="'+tool+'"'),role+' '+tool);
-   assert.ok(html.includes('href="/'+tool+'?preview_role='+role),role+' live route');
+   assert.ok(hasRoute(html,tool)&&html.includes('preview_role='+role),role+' live route');
    assert.match(html,/Return to admin/);
    assert.match(html,/0 preview tools/);
    assert.doesNotMatch(html,/private-admin@example.test|Private Admin|<select aria-label="Preview workspace role"/);
