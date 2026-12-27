@@ -18,4 +18,4 @@ r=await call();assert.equal(r.decision,'assigned');assert.equal(tables.CallAssig
 reset();Object.assign(tables.DispatchCall[0],{source:'grac',agency:'RPD',incident:'WELFARE CHECK , INVESTIGATE',status:'On Scene',time_received:new Date(Date.now()-1003000).toISOString()});
 tables.Location=[{id:'armstrong-test',site_name:'Armstrong test',latitude:37.54,longitude:-77.43,active:true,auto_dispatch_enabled:true,auto_dispatch_mode:'live',auto_dispatch_live_approved_at:current,auto_dispatch_live_approved_by:'admin'}];
 tables.PropertyAlert=[{id:'alert-late',callId:'public-call',propertyId:'armstrong-test',created_date:current,lifecycle_status:'active'}];
-r=await call();assert.equal(r.decision,'assigned',JSON.stringify(r));assert.equal(tables.CallAssignment.length,1,'late active verified property call still auto-dispatches');
+r=await call();assert.equal(r.decision,'expired',JSON.stringify(r));assert.equal(tables.CallAssignment?.length||0,0,'late active verified GRAC property call stays manual-review only');assert.equal(tables.DispatchCall[0].status,'On Scene');assert.equal(tables.User[0].status,'Available');

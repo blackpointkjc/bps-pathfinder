@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
             property_alert_id: alert.id,
           }).catch(() => null);
           const payload = response?.data || response || {};
-          if (payload?.success) reevaluated += 1;
+          if (payload?.success && !payload?.skipped) reevaluated += 1;
         }
       }
 
@@ -142,6 +142,8 @@ Deno.serve(async (req) => {
           call_id: alert.callId,
           property_alert_id: alert.id,
           success: payload?.success === true,
+          skipped: payload?.skipped === true,
+          reason: payload?.reason || '',
           mode: payload?.mode || property.auto_dispatch_mode || 'disabled',
           decision: payload?.decision || '',
           recommendations: payload?.recommendations || [],
