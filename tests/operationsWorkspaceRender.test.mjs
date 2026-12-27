@@ -7,7 +7,7 @@ import {MemoryRouter} from 'react-router-dom';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 const require=createRequire(import.meta.url);
-test('one home uses the highest role and exposes all authorized pages with separate actual center links',async()=>{
+test('one home uses the highest role, exposes all authorized tools, and displays no legacy center links',async()=>{
  const result=await build({entryPoints:['src/pages/Home.jsx'],bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime','react-dom','react-router-dom'],plugins:[{name:'mock-auth',setup(builder){
   builder.onResolve({filter:/^@\/api\/base44Client$/},()=>({path:'base44',namespace:'mock'}));
   builder.onLoad({filter:/^base44$/,namespace:'mock'},()=>({contents:'export const base44={functions:{invoke:async()=>({data:{success:true,tasks:[]}})}};'}));
@@ -31,10 +31,8 @@ test('one home uses the highest role and exposes all authorized pages with separ
   assert.ok(adminHome.includes('<h1>Admin workspace</h1>'));
   assert.ok(!adminHome.includes('aria-label="Authorized workspaces"'));
   for(const tool of ['AdminLocationTracker','AdminAutoDispatchControls','AdminQRCheckpoints','AdminPropertyDutyRules','SupervisorPerformanceReview','IncidentReports','CallsForService','ActiveTracker','ManageTimeEntries'])assert.ok(hasRoute(adminHome,tool),tool);
-  const centers=adminHome.slice(adminHome.indexOf('aria-label="Workspace center links"'),adminHome.indexOf('</nav>',adminHome.indexOf('aria-label="Workspace center links"')));
-  for(const tool of ['SupervisorCenter','OfficerCenter','HRCenter','TrainerCenter','AccountingCenter'])assert.ok(hasRoute(centers,tool),tool);
-  const directory=adminHome.slice(adminHome.indexOf('aria-labelledby="department-functions-title"'));
-  for(const tool of ['SupervisorCenter','OfficerCenter','HRCenter','TrainerCenter','AccountingCenter'])assert.ok(!directory.includes('href="/'+tool+'"'),tool+' is a direct center link, not a directory row');
+  assert.ok(!adminHome.includes('aria-label="Workspace center links"'));
+  for(const tool of ["AdminCenter","SupervisorCenter","OfficerCenter","HRCenter","TrainerCenter","AccountingCenter"])assert.ok(!adminHome.includes('href="/'+tool+'"'),tool+" standalone landing must not display");
   const oldArea=render(admin,'/Home?area=supervisor');
   assert.ok(oldArea.includes('<h1>Admin workspace</h1>'));
   assert.ok(hasRoute(oldArea,'AdminLocationTracker')&&hasRoute(oldArea,'SupervisorPerformanceReview'));
@@ -48,13 +46,14 @@ test('one home uses the highest role and exposes all authorized pages with separ
  assert.ok(combined.includes('<h1>Human Resources workspace</h1>'));
  assert.ok(combined.includes('Open CAD')&&combined.includes('Open Dispatch'));
  assert.ok(hasRoute(combined,'ManageTimeEntries')&&hasRoute(combined,'SupervisorDailyCode')&&hasRoute(combined,'IncidentReports'));
- const saved=['TimeClock','Schedule','IncidentReports','DailyActivityReports','PostOrders','QRPatrolScan','OfficerDispatchQueue','VirginiaFieldLawAssistant','ParkingRecords','OfficerAvailability','CADCenter'];
+ const saved=['TimeClock','Schedule','IncidentReports','DailyActivityReports','PostOrders','QRPatrolScan','OfficerDispatchQueue','VirginiaFieldLawAssistant','ParkingRecords','OfficerAvailability','CADCenter','OfficerCenter','SupervisorCenter','AdminCenter'];
  globalThis.localStorage={getItem:key=>key==='pf-workspace-favorites:v1:favorites-user'?JSON.stringify(saved):null};
  const pinnedUser={id:'favorites-user',role:'user',additional_roles:['officer']};
  const page=render(pinnedUser);
  const favoriteSection=page.slice(page.indexOf('aria-label="Favorites"'),page.indexOf('</section>',page.indexOf('aria-label="Favorites"')));
  for(const path of ['TimeClock','Schedule','IncidentReports','OfficerAvailability'])assert.ok(hasRoute(favoriteSection,path),path);
  assert.ok(!hasRoute(favoriteSection,'CADCenter'));
+ assert.ok(!hasRoute(favoriteSection,'OfficerCenter'));
  const adminFavorites=render({...admin,id:'favorites-user'});
  const adminSection=adminFavorites.slice(adminFavorites.indexOf('aria-label="Favorites"'),adminFavorites.indexOf('</section>',adminFavorites.indexOf('aria-label="Favorites"')));
  assert.ok(hasRoute(adminSection,'IncidentReports'));
@@ -62,19 +61,19 @@ test('one home uses the highest role and exposes all authorized pages with separ
  const roleChecks=[
   ['officer','Officer workspace','TimeClock'],
   ['supervisor','Supervisor workspace','SupervisorOverview'],
-  ['trainer','Trainer workspace','TrainerCenter'],
+  ['trainer','Trainer workspace','TrainerOverview','TrainerCenter'],
   ['student','Student workspace','StudentPortal'],
   ['visitor','Visitor workspace','VisitorPortal'],
-  ['hr','Human Resources workspace','HRCenter'],
+  ['hr','Human Resources workspace','ManageTimeEntries'],
   ['client','Client workspace','ClientDashboard'],
  ];
  for(const mobile of [false,true]){
   globalThis.__testMobileField=mobile;
-  for(const [role,title,tool] of roleChecks){
+  for(const [role,title,tool,target=tool] of roleChecks){
    const html=render({...admin,email:'private-admin@example.test',last_name:'Private Admin'},'/Home?preview_role='+role);
    assert.ok(html.includes('<h1>'+title+'</h1>'),role);
    assert.ok(html.includes('data-preview-tool="'+tool+'"'),role+' '+tool);
-   assert.ok(hasRoute(html,tool)&&html.includes('preview_role='+role),role+' live route');
+   assert.ok(hasRoute(html,target)&&html.includes('preview_role='+role),role+' live route');
    assert.match(html,/Return to admin/);
    assert.match(html,/0 preview tools/);
    assert.doesNotMatch(html,/private-admin@example.test|Private Admin|<select aria-label="Preview workspace role"/);

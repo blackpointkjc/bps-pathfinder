@@ -41,15 +41,15 @@ test('admin, supervisor, and officer destinations stay distinct; CAD contains on
  assert.ok(!canAccessPage(staff('admin'),'AdminLocationTracker'));
 });
 
-test('one highest-role home covers all existing route grants; centers are independent links, not tabbed directories',async()=>{
- const {unifiedWorkspace}=await import('../src/lib/roleWorkspaceDirectory.js');
+test('one highest-role home covers all functional route grants without alternate center landings',async()=>{
+ const {unifiedWorkspace,isWorkspaceContainer}=await import('../src/lib/roleWorkspaceDirectory.js');
  const {primaryWorkspaceCenter}=await import('../src/lib/workspaceAccess.js');
  const users=[admin,{role:'admin'},...['officer','supervisor','cad_access','dispatch','hr','trainer','ia','support','client','student','visitor','accounting'].map(r=>({...staff(r),portal_approved:true})),staff('officer','supervisor','cad_access','dispatch','hr'),{...admin,disabled:true}];
  for(const user of users){
   const home=unifiedWorkspace(user);
   assert.equal(home.primary,primaryWorkspaceCenter(user));
   const pages=home.modules.flatMap(m=>m.tools);
-  const all=[...pages,...home.centers];
+  const all=pages;
   const signatures=new Set();
   const found=new Set();
   for(const t of all){
@@ -60,12 +60,13 @@ test('one highest-role home covers all existing route grants; centers are indepe
   }
   // Home and contextual record routes are not standalone destinations; CAD and
   // Dispatch have dedicated native launch links above the directory.
-  assert.deepEqual(registered.filter(p=>canAccessPage(user,p)&&!found.has(p)&&!['Home','RecordViewer','OAuthConsent','CADCenter','DispatchCenter'].includes(p)),[]);
-  for(const center of home.centers)assert.ok(!pages.some(t=>t.page===center.page),center.page);
+  assert.deepEqual(registered.filter(p=>canAccessPage(user,p)&&!found.has(p)&&!isWorkspaceContainer(p)&&!['Home','RecordViewer','OAuthConsent','CADCenter','DispatchCenter'].includes(p)),[]);
+  assert.ok(pages.every(t=>!isWorkspaceContainer(t.page)));
+  assert.ok(!Object.hasOwn(home,"centers"));
  }
  const home=unifiedWorkspace(admin);
  assert.equal(home.primary,'admin');
- for(const p of ['OfficerCenter','SupervisorCenter','HRCenter','TrainerCenter','AccountingCenter'])assert.ok(home.centers.some(t=>t.page===p));
+ for(const p of ['OfficerCenter','SupervisorCenter','HRCenter','TrainerCenter','AccountingCenter','AdminCenter'])assert.ok(!home.modules.flatMap(m=>m.tools).some(t=>t.page===p));
  assert.equal(unifiedWorkspace(staff('hr','supervisor','officer')).primary,'hr');
  assert.equal(unifiedWorkspace(staff('supervisor','officer')).primary,'supervisor');
  assert.equal(unifiedWorkspace(staff('officer')).primary,'officer');

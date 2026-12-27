@@ -43,3 +43,10 @@ test('Home exposes history search while CAD has no admin history menu',()=>{
  assert.match(read('src/pages/AdminLocationTracker.jsx'),/searchParams.get\('view'\) === 'history'/);
  assert.match(read('src/components/dispatch/cad/CadCommandPalette.jsx'),/command.searchTerms/);
 });
+
+test('search surfaces individual functions, never legacy role center landing pages',()=>{
+ for(const q of ['center','supervisor','officer','training','human resources','admin']){
+  assert.ok(results(owner,q).every(t=>!['AdminCenter','OfficerCenter','SupervisorCenter','HRCenter','TrainerCenter','AccountingCenter','ClientCenter'].includes(t.page)));
+ }
+ assert.ok(results(owner,'supervisor performance').some(t=>t.page==='SupervisorPerformanceReview'));
+});
