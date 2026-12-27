@@ -12,9 +12,9 @@ test('only verified active property alerts without BPS assignment are waiting; o
  assert.deepEqual(result.pending.map(x=>x.id),['p']);assert.deepEqual(result.active.map(x=>x.id),['e','a']);
  assert.ok(!isOperationalPropertyAlert({callId:'p',propertyId:'site',lifecycle_status:'resolved'}));assert.ok(!isOperationalPropertyAlert({callId:'p',propertyId:'public-helpme'}));
 });
-test('Armstrong late-publication alert passes active-notification gate; closed alerts cannot replay',()=>{
+test('Armstrong late-publication alert stays silent; closed alerts cannot replay',()=>{
  const row={callTime:'2026-11-28T01:22:00.000Z',created_date:'2026-11-28T01:38:43.829000',callStatus:'On Scene',lifecycle_status:'active'};
- assert.ok(propertyAlertUpstreamDelayMs(row)>15*60000);assert.ok(propertyAlertWasTimely(row));
+ assert.ok(propertyAlertUpstreamDelayMs(row)>15*60000);assert.ok(!propertyAlertWasTimely(row));assert.ok(propertyAlertWasTimely({...row,created_date:"2026-11-28T01:30:00Z"}));
  assert.ok(!propertyAlertWasTimely({...row,callStatus:'Cleared'}));assert.ok(!propertyAlertWasTimely({...row,lifecycle_status:'resolved'}));
 });
 test('history and analytics are admin-only; dispatcher and supervisory roles alone are insufficient',()=>{

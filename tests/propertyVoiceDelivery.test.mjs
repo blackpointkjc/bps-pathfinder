@@ -24,8 +24,8 @@ for(const scenario of ['normal','late-active','claim-retry','blocked-retry','his
  const row={id:'alert',callId:'call',propertyId:'property',propertyName:'Example Property',callIncident:'Service Call',callLocation:'100 Example Street',callStatus:scenario==='closed-history'?'Cleared':'new',callTime:new Date(now-(scenario==='late-active'?16*60000+43000:30000)).toISOString(),created_date:new Date(scenario==='history'?opened-1000:now-1000).toISOString()};
  await show(row,{realtimeCreate:true});await new Promise(resolve=>setImmediate(resolve));
  await show(row,{realtimeCreate:true});await new Promise(resolve=>setImmediate(resolve));
- assert.equal(spoken.length,['history','closed-history'].includes(scenario)?0:scenario==='blocked-retry'?2:1,scenario);
- assert.equal(banners.length,scenario==='closed-history'?0:1,'recovery must not duplicate visual alerts');
- if(!['history','closed-history'].includes(scenario))assert.equal(finalized.at(-1),'played');
+ assert.equal(spoken.length,['history','closed-history','late-active'].includes(scenario)?0:scenario==='blocked-retry'?2:1,scenario);
+ assert.equal(banners.length,['closed-history','late-active'].includes(scenario)?0:1,'recovery must not duplicate visual alerts');
+ if(!['history','closed-history','late-active'].includes(scenario))assert.equal(finalized.at(-1),'played');
 }
 console.log('PASS property voice: verified live alerts speak without duty lookups; failed/blocked attempts recover; successful delivery is not repeated; historical refresh stays silent; non-operational roles excluded');
