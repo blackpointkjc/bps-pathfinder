@@ -16,7 +16,7 @@ export default function DepartmentFunctionDirectory({title='Department functions
  return <section className={'department-directory '+(overview?'ops-functions':'ops-tool-directory')} aria-labelledby="department-functions-title">
   <div className="df-toolbar">
    <div className="df-heading">
-    <h2 id="department-functions-title">{query?'Search all authorized workspaces':title}</h2>
+    <h2 id="department-functions-title">{query?'Search authorized pages':title}</h2>
    </div>
    {!query&&selected&&<button className="df-return" type="button" onClick={()=>onChoose('overview')}><ArrowLeft size={16} aria-hidden="true"/> Back to workspace</button>}
   </div>

@@ -1,5 +1,5 @@
 import index from './pageSearchIndex.generated.js';
-import {roleWorkspaceDirectories} from './roleWorkspaceDirectory.js';
+import {roleWorkspaceDirectories,isWorkspaceContainer} from './roleWorkspaceDirectory.js';
 import {canAccessPage} from './workspaceAccess.js';
 
 export const searchWords=query=>String(query||'').toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -16,7 +16,7 @@ export function searchAuthorizedPages(user,query){
  const seen=new Set();
  // Search every authorized workspace, with each result labeled by its actual
  // role. Shared pages appear once, not under multiple unrelated categories.
- const all=roleWorkspaceDirectories(user).flatMap(area=>area.modules.map(module=>({...module,title:area.label+' · '+module.title,tools:module.tools.filter(t=>{if(seen.has(t.page))return false;seen.add(t.page);return true;})})));
+ const all=roleWorkspaceDirectories(user).flatMap(area=>area.modules.map(module=>({...module,title:area.label+' · '+module.title,tools:module.tools.filter(t=>{if(isWorkspaceContainer(t.page)||seen.has(t.page))return false;seen.add(t.page);return true;})})));
  const groups=all.map(module=>{
   const tools=module.tools.flatMap(tool=>{
    if(!canAccessPage(user,tool.page))return [];

@@ -87,14 +87,15 @@ export function roleDirectoryForPage(user,page,requested){
  return matches.find(a=>a.id===requested)?.id||matches[0]?.id||dirs[0]?.id||'';
 }
 
-// One home directory follows the highest authorized role. Actual center landing
-// pages are separate direct links, never tabs or duplicate tool rows.
-const centerPages={AdminCenter:'Admin Center',OfficerCenter:'Officer Center',SupervisorCenter:'Supervisor Center',HRCenter:'HR Center',TrainerCenter:'Training Center',AccountingCenter:'Accounting Center',ProfessionalStandards:'Professional Standards Center',ClientCenter:'Client Center',StudentPortal:'Student Portal',VisitorPortal:'Visitor Portal'};
+// Legacy landing containers are not independent work. The single Home is the
+// workspace for every role; individual deep links into a functional view remain.
+const workspaceContainers=new Set(['AdminCenter','OfficerCenter','SupervisorCenter','HRCenter','TrainerCenter','AccountingCenter','ClientCenter']);
+export const isWorkspaceContainer=page=>workspaceContainers.has(page);
 export function unifiedWorkspace(user){
  const primary=primaryWorkspaceCenter(user);
  const dirs=roleWorkspaceDirectories(user);
  const ordered=[...dirs].sort((a,b)=>Number(b.id===primary)-Number(a.id===primary));
- const seen=new Set(),centers=[],modules=[];
+ const seen=new Set(),modules=[];
  for(const area of ordered){
   for(const group of area.modules){
    const list=[];
@@ -104,9 +105,8 @@ export function unifiedWorkspace(user){
     const signature=tool.targetPage+'?'+query.toString();
     if(seen.has(signature))continue;
     seen.add(signature);
-    if(centerPages[tool.page]){
-     centers.push({...tool,label:centerPages[tool.page]});
-    }else if(['CADCenter','DispatchCenter'].includes(tool.page)){
+    if(isWorkspaceContainer(tool.page))continue;
+    if(['CADCenter','DispatchCenter'].includes(tool.page)){
      // The native operational launch buttons already link to these consoles.
      continue;
     }else{
@@ -116,5 +116,5 @@ export function unifiedWorkspace(user){
    if(list.length)modules.push({...group,title:area.id===primary||area.id==='shared'?group.title:area.label+' · '+group.title,tools:list});
   }
  }
- return {primary,modules,centers};
+ return {primary,modules};
 }

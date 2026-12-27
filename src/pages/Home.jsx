@@ -49,7 +49,7 @@ export default function Home(){
  const workspace=useMemo(()=>unifiedWorkspace(user),[user]);
  const modules=workspace.modules;
  const tools=useMemo(()=>modules.flatMap(m=>m.tools),[modules]);
- const allTools=useMemo(()=>[...tools,...workspace.centers],[tools,workspace.centers]);
+ const allTools=tools;
  const byPage=useMemo(()=>familyToolIndex(allTools),[allTools]);
  const liveFavorites=useWorkspaceFavorites(isPreview?null:signedInUser);
  const pins=isPreview?(previewPins[requestedRole]||[]):liveFavorites.pins;
@@ -96,7 +96,6 @@ export default function Home(){
       {frequent.length>0&&<div className="ops-frequent-tools" aria-label="Frequently used tools"><div className="ops-section-title"><h3><History size={15}/> Frequently used</h3></div><div className="ops-quick-grid">{frequent.map(renderTile)}</div></div>}
       {!favorites.length&&!frequent.length&&quick.length>0&&<div className="ops-frequent-tools"><div className="ops-section-title"><h3>Quick access</h3></div><div className="ops-quick-grid">{quick.map(renderTile)}</div></div>}
     </section>
-    {workspace.centers.length>0&&<nav className="ops-center-links" aria-label="Workspace center links"><h2>Open centers</h2><div>{workspace.centers.map(tool=><WorkspaceDestination key={tool.page} tool={tool} to={href(tool)}>{tool.label}<ArrowUpRight size={14}/></WorkspaceDestination>)}</div></nav>}
     <DepartmentFunctionDirectory title={'Authorized pages'} modules={modules} results={results} category={category} query={q} overview={overview} starred={starred} onToggle={pin} onChoose={choose} onClearSearch={()=>setSearch('')}/>
 
    </div>

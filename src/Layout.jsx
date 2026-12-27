@@ -202,9 +202,9 @@ function hasRole(user, role) {
 
 function roleName(user) {
   if (user?.role === 'admin') return 'SYSTEM ADMIN';
+  if (hasRole(user, 'hr') || String(user?.rank || '').toLowerCase() === 'human resources') return 'HUMAN RESOURCES';
   if (user?.role === 'dispatch') return 'DISPATCH';
   if (hasRole(user, 'supervisor') || ['corporal', 'sergeant', 'sgt', 'first sergeant', 'lieutenant', 'lt', 'lt colonel', 'lieutenant colonel', 'lt col', 'captain', 'major', 'colonel'].includes(String(user?.rank || '').trim().toLowerCase().replace(/[.]/g, '').replace(/\s+/g, ' '))) return 'SUPERVISOR';
-  if (hasRole(user, 'hr') || String(user?.rank || '').toLowerCase() === 'human resources') return 'HUMAN RESOURCES';
   if (hasRole(user, 'support_staff') || String(user?.rank || '').toLowerCase() === 'support staff') return 'SUPPORT STAFF';
   if (canAccessAccounting(user)) return 'ACCOUNTING';
   if (hasRole(user, 'trainer')) return 'TRAINER';

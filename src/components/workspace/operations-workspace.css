@@ -87,10 +87,3 @@ html:is([data-pf-text=large],[data-pf-text=extra-large]) .ops-workspace-compact 
 .cad-app[data-mobile-field=true] .ops-workspace-compact .ops-command-actions a{min-height:48px}
 
 /* Direct links to actual centers, not an alternate-home tab selector. */
-/* Actual center destinations; distinct from the home page directory. */
-.ops-center-links{padding:12px 14px;border:1px solid #34465a;border-radius:10px;background:#0d1927}
-.ops-center-links h2{font-size:14px;font-weight:700;color:#e1e9f5;margin:0 0 8px}
-.ops-center-links>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:4px 18px}
-.ops-center-links a{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;min-height:36px;padding:6px 0;font-size:13px;font-weight:600;color:#a4d9fb;text-decoration:none}
-.ops-center-links a:hover{text-decoration:underline}
-.ops-center-links a:focus-visible{outline:2px solid #9ddfff;outline-offset:2px}
