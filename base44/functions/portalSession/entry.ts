@@ -25,7 +25,7 @@ export default async function(req){
    if(locks.length)return Response.json({error:'Your account is locked. Contact administration.'},{status:403});
    const now=new Date().toISOString(),token_hash=await digest(result.access_token);
    const existing=await db.PortalAuthSession.filter({token_hash},'-created_date',1);
-   const value={user_id:user.id,token_hash,started_at:now,last_activity_at:now,revoked:false,revoked_at:''};
+   const value={user_id:user.id,token_hash,started_at:now,last_activity_at:now,last_connected_at:now,revoked:false,revoked_at:''};
    if(existing[0])await db.PortalAuthSession.update(existing[0].id,value);else await db.PortalAuthSession.create(value);
    return Response.json({access_token:result.access_token,user:{id:user.id},session_started_at:now});
   }
@@ -49,8 +49,12 @@ export default async function(req){
    return Response.json({success:true});
   }
   if(!['check','activity','bootstrap'].includes(body.action))return Response.json({error:'Unknown session action.'},{status:400});
-  if(body.action==='activity' && row.id && Date.now()-Date.parse(row.last_activity_at||'')>=120000)
-   await db.PortalAuthSession.update(row.id,{last_activity_at:new Date().toISOString()});
+  if(row.id){
+   const now=new Date().toISOString(),patch={};
+   if(body.action==='activity' && Date.now()-Date.parse(row.last_activity_at||'')>=120000)patch.last_activity_at=now;
+   if(!row.last_connected_at||Date.now()-Date.parse(row.last_connected_at)>=120000)patch.last_connected_at=now;
+   if(Object.keys(patch).length)await db.PortalAuthSession.update(row.id,patch);
+  }
   if(body.action==='bootstrap'){
    const saved=await db.User.get(user.id);
    if(!saved||String(saved.id)!==String(user.id))return temporarilyUnavailable();

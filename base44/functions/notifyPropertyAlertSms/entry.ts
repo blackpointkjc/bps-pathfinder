@@ -169,6 +169,10 @@ Deno.serve(async (req) => {
       base44.asServiceRole.entities.TimeEntry.list("-clock_in", 2e3).catch(() => []),
       base44.asServiceRole.entities.DutySupervisorAssignment.list("-assignment_date", 1e3).catch(() => [])
     ]);
+    const utc=(value)=>Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(value||''))?String(value):String(value||'')+'Z');
+    const detectionDelay=utc(alert.created_date)-utc(alert.callTime||alert.time_received||call?.time_received);
+    if(!Number.isFinite(detectionDelay)||detectionDelay< -60000||detectionDelay>15*60000)
+      return Response.json({success:true,skipped:"late_upstream_incident",sent:0});
     const propertyNames = [.../* @__PURE__ */ new Set([
       ...siteCandidates(alert.propertyName),
       ...siteCandidates(property?.site_name),

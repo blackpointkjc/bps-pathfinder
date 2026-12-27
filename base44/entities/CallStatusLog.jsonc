@@ -46,6 +46,7 @@
       "type": "string",
       "description": "Stable unique identity for announcement deduplication across refreshes, sessions, and devices"
     },
+    "call_received_at": {"type":"string","format":"date-time"},
     "event_type": {
       "type": "string",
       "enum": [

@@ -206,11 +206,30 @@ var CHESTERFIELD_PUBLIC_API_KEY = Deno.env.has("CHESTERFIELD_PUBLIC_API_KEY") ? 
 var ALLOWED_AGENCIES = /* @__PURE__ */ new Set(["RPD", "RFD", "HPD", "HFD", "CCPD", "CCFD"]);
 var AGENCY_SOURCE = { RPD: "richmond", RFD: "richmond", HPD: "henrico", HFD: "henrico", CCPD: "chesterfield", CCFD: "chesterfield" };
 var PROPERTY_MONITORING_EDGE_TOLERANCE_METERS = 100;
-// Called only when creating a new verified property alert. Agency receive
-// time is informational; a still-active call must not become silent history
-// simply because GRAC publishes late or a boundary match is recovered.
+// Active source rows remain visible regardless of age. Initial alerts use the agency receive time.
 function isFreshLivePropertyCall(call) {
   return !!call?.id && call.manual_dismissed!==true && !call.time_cleared && !call.time_closed && !['cleared','cancelled','canceled','closed','resolved','completed'].includes(String(call.status||'').trim().toLowerCase());
+}
+function gracUtc(value) {
+  const raw=String(value||'').trim();
+  return raw ? Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)?raw:raw+'Z') : NaN;
+}
+function isTimelyPropertyDetection(call, detectedAt=Date.now()) {
+  const received=gracUtc(call?.time_received);
+  return isFreshLivePropertyCall(call)&&Number.isFinite(received)&&Number.isFinite(detectedAt)&&detectedAt-received>=-60000&&detectedAt-received<=15*60000;
+}
+async function hasConnectedPortalStaff(base44) {
+  const db=base44.asServiceRole.entities;
+  const cutoff=new Date(Date.now()-7*60000).toISOString();
+  const sessions=await db.PortalAuthSession.filter({revoked:false,$or:[{last_connected_at:{$gte:cutoff}},{last_activity_at:{$gte:cutoff}}]},'-last_activity_at',100);
+  const ids=[...new Set((sessions||[]).filter(row=>!row.revoked&&gracUtc(row.last_connected_at||row.last_activity_at)>=Date.parse(cutoff)).map(row=>row.user_id).filter(Boolean))];
+  if(!ids.length)return false;
+  const users=await db.User.filter({id:{$in:ids}},'-created_date',100);
+  return (users||[]).some(user=>{
+    const roles=(user.additional_roles||[]).map(role=>String(role).toLowerCase());
+    const excluded=['client','student','pending','visitor'];
+    return ids.includes(user.id)&&!user.is_service&&!user.disabled&&!user.termination_date&&user.portal_approved!==false&&!['terminated','suspended','denied'].includes(String(user.employment_status||user.account_status||'').toLowerCase())&&!excluded.includes(String(user.role||'').toLowerCase())&&!excluded.includes(String(user.user_type||user.account_type||'').toLowerCase())&&!roles.some(role=>excluded.includes(role))&&(user.role==='admin'||roles.length>0||['investigator','reviewer'].includes(user.ps_role));
+  });
 }
 var normalizeStatus = (raw) => {
   const value = String(raw || "").trim().toUpperCase();
@@ -687,17 +706,7 @@ async function createImmediatePropertyAlerts(base44, call, monitored, existingCa
       acknowledged: false,
       description: match.relation === "inside" ? `Call is inside the ${location.site_name || "monitored"} property boundary.` : `Call is within ${Math.round(Number(match.distanceMeters || 0) / 0.3048)} feet of the ${location.site_name || "monitored"} property boundary.`
     });
-    if (!isFreshLivePropertyCall(call)) {
-      sideEffects.push(
-        base44.asServiceRole.functions.invoke("geofenceDispatchAssignment", {
-          call_id: call.id,
-          property_alert_id: propertyAlert.id
-        }).catch((error) => console.error("Automatic property-dispatch evaluation failed", {
-          call_id: call.id,
-          property_alert_id: propertyAlert.id,
-          error: error?.message || String(error)
-        }))
-      );
+    if (!isTimelyPropertyDetection(call)) {
       existingKeys.add(key);
       existingCallPropertyKeys.add(callPropertyKey);
       created += 1;
@@ -717,6 +726,7 @@ async function createImmediatePropertyAlerts(base44, call, monitored, existingCa
         longitude: call.longitude,
         event_key: propertyEventKey,
         event_type: "property_alert",
+        call_received_at: call.time_received,
         announcement_text: `Active call for service at ${location.site_name || location.address || "monitored property"}. ${call.incident || "Call for service"} at ${call.location || location.address || "address unavailable"}. CAD number ${cadNumber}.`,
         announcement_priority: ["critical", "high"].includes(String(call.priority || "").toLowerCase()) ? String(call.priority).toLowerCase() : "high",
         cad_number: String(cadNumber),
@@ -834,16 +844,7 @@ async function reconcilePropertyAlerts(base44) {
         acknowledged: false,
         description: match.relation === "inside" ? `Call is inside the ${location.site_name || "monitored"} property boundary.` : `Call is within ${Math.round(Number(match.distanceMeters || 0) / 0.3048)} feet of the ${location.site_name || "monitored"} property boundary.`
       });
-      const freshLivePropertyCall = isFreshLivePropertyCall(call);
-      if (!freshLivePropertyCall) {
-        await base44.asServiceRole.functions.invoke("geofenceDispatchAssignment", {
-          call_id: call.id,
-          property_alert_id: propertyAlert.id
-        }).catch((error) => console.error("Automatic property-dispatch evaluation failed", {
-          call_id: call.id,
-          property_alert_id: propertyAlert.id,
-          error: error?.message || String(error)
-        }));
+      if (!isTimelyPropertyDetection(call)) {
         existingKeys.add(key);
         existingCallPropertyKeys.add(callPropertyKey);
         propertyAlertsCreated += 1;
@@ -864,6 +865,7 @@ async function reconcilePropertyAlerts(base44) {
           longitude: call.longitude,
           event_key: propertyEventKey,
           event_type: "property_alert",
+        call_received_at: call.time_received,
           announcement_text: `Active call for service at ${location.site_name || location.address || "monitored property"}. ${call.incident || "Call for service"} at ${call.location || location.address || "address unavailable"}. CAD number ${cadNumber}.`,
           announcement_priority: ["critical", "high"].includes(String(call.priority || "").toLowerCase()) ? String(call.priority).toLowerCase() : "high",
           cad_number: String(cadNumber),
@@ -907,7 +909,9 @@ async function reconcilePropertyAlerts(base44) {
   for (const alert of existingAlerts || []) {
     const lifecycle = String(alert.lifecycle_status || "active").toLowerCase();
     if (!activeCallIds.has(String(alert.callId)) || ["resolved", "false_alarm", "test"].includes(lifecycle)) continue;
-    const alertAt = new Date(alert.created_date || 0).getTime();
+    const alertAt = gracUtc(alert.created_date);
+    const activeCall=activeCalls.find(call=>String(call.id)===String(alert.callId));
+    if(!isTimelyPropertyDetection(activeCall,alertAt)) continue;
     if (Number.isFinite(alertAt) && nowMs - alertAt >= 0 && nowMs - alertAt <= 15 * 60 * 1e3) {
       await base44.asServiceRole.functions.invoke("notifyPropertyAlertSms", {
         property_alert_id: alert.id
@@ -1045,7 +1049,7 @@ async function releaseIngestionLease(base44, lease) {
 async function repairRecentPropertyAnnouncementEvents(base44,alerts,calls,monitored,closedIds){
  const callById=new Map((calls||[]).filter(c=>isFreshLivePropertyCall(c)&&!closedIds.has(String(c.id))).map(c=>[String(c.id),c]));
  const siteById=new Map((monitored||[]).map(p=>[String(p.id),p]));
- const candidates=(alerts||[]).filter(a=>{const c=callById.get(String(a.callId)),p=siteById.get(String(a.propertyId));const at=new Date(a.created_date||0).getTime();return c&&p&&propertyMatch(c,p)&&a.is_test!==true&&!['resolved','false_alarm','test','inactive','closed'].includes(String(a.lifecycle_status||'').toLowerCase())&&Number.isFinite(at)&&Date.now()-at>=0&&Date.now()-at<=60*60*1000;});
+ const candidates=(alerts||[]).filter(a=>{const c=callById.get(String(a.callId)),p=siteById.get(String(a.propertyId));const at=new Date(a.created_date||0).getTime();return c&&p&&isTimelyPropertyDetection(c)&&isTimelyPropertyDetection(c,at)&&propertyMatch(c,p)&&a.is_test!==true&&!['resolved','false_alarm','test','inactive','closed'].includes(String(a.lifecycle_status||'').toLowerCase())&&Number.isFinite(at)&&Date.now()-at>=0&&Date.now()-at<=60*60*1000;});
  if(!candidates.length)return 0;
  const keys=candidates.map(a=>`property-alert:${a.id}:created`);
  const logs=await base44.asServiceRole.entities.CallStatusLog.filter({event_key:{$in:keys}},'-created_date',Math.min(1000,keys.length+1));
@@ -1054,7 +1058,7 @@ async function repairRecentPropertyAnnouncementEvents(base44,alerts,calls,monito
  for(const a of candidates.filter(a=>!published.has(`property-alert:${a.id}:created`)).slice(0,5)){
   const c=callById.get(String(a.callId)),p=siteById.get(String(a.propertyId));
   const cad=String(c.agency_cad_number||c.bps_reference||c.call_id||c.id);
-  await base44.asServiceRole.entities.CallStatusLog.create({call_id:c.id,incident_type:c.incident||'',location:c.location||'',old_status:'',new_status:c.status||'New',notes:'Recovered verified active property-alert announcement',event_key:`property-alert:${a.id}:created`,event_type:'property_alert',announcement_text:`Active call for service at ${p.site_name||p.address||'monitored property'}. ${c.incident||'Call for service'} at ${c.location||p.address||'address unavailable'}. CAD number ${cad}.`,announcement_priority:'high',cad_number:cad,triggering_action:'ingestGractivecalls.property_alert_recovery',audio_enabled:true,sensitive:false});
+  await base44.asServiceRole.entities.CallStatusLog.create({call_id:c.id,incident_type:c.incident||'',location:c.location||'',old_status:'',new_status:c.status||'New',notes:'Recovered verified active property-alert announcement',event_key:`property-alert:${a.id}:created`,event_type:'property_alert',call_received_at:c.time_received,announcement_text:`Active call for service at ${p.site_name||p.address||'monitored property'}. ${c.incident||'Call for service'} at ${c.location||p.address||'address unavailable'}. CAD number ${cad}.`,announcement_priority:'high',cad_number:cad,triggering_action:'ingestGractivecalls.property_alert_recovery',audio_enabled:true,sensitive:false});
   repaired++;
  }
  return repaired;
@@ -1255,6 +1259,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
     const property = properties.get(String(alert.propertyId));
     if (!property) return false;
     const call = currentCalls.get(String(alert.callId));
+    if(!isTimelyPropertyDetection(call,gracUtc(alert.created_date)))return false;
     const priorityFour = /\bOFFICER\b|(?:^|[^A-Z0-9])D\.?\s*O\.?\s*A\.?(?=$|[^A-Z0-9])/i.test(String(call?.incident || alert.callIncident || ""));
     return priorityFour || property.auto_dispatch_enabled === true && property.auto_dispatch_mode === "live";
   });
@@ -1317,6 +1322,12 @@ async function handleGracIngestion(req) {
     const isInternalUser = !restrictedRoles.has(primaryRole) && String(user.employment_status || "active").trim().toLowerCase() !== "terminated";
     const hasCadAccess = primaryRole === "admin" || primaryRole === "dispatch" || user.dispatch_role === true || roles.has("dispatch") || roles.has("cad_access") || roles.has("full_access");
     if (!isInternalUser && !hasCadAccess) return Response.json({ error: "Forbidden" }, { status: 403 });
+    if(scheduledRun) {
+      let connected=false;
+      try { connected=await hasConnectedPortalStaff(base44); }
+      catch(error){console.warn("GRAC presence check unavailable; source poll paused",error?.message);}
+      if(!connected)return Response.json({success:true,skipped:true,reason:"no_connected_portal_staff"});
+    }
     const lease = await acquireIngestionLease(base44, scheduledRun);
     if (!lease) {
       return Response.json({ success: true, skipped: true, reason: "GRAC synchronization already in progress" });

@@ -12,6 +12,7 @@
       "type": "string",
       "format": "date-time"
     },
+    "last_connected_at": {"type":"string","format":"date-time"},
     "last_activity_at": {
       "type": "string",
       "format": "date-time"

@@ -534,17 +534,14 @@ export default function GlobalMessageBanner({ user }) {
       const key = `PropertyAlert:${record.id}`;
       if (knownIds.current.has(key) && (!allowAudio || announcedPropertySpeech.current.has(`property-alert:${record.id}:created`))) return;
       const alertCreatedAt = parseCadUtcTime(record.created_date);
-      // The public CAD source can expose a call several minutes after its reported
-      // receive time. PropertyAlert.created_date is the moment Pathfinder verified
-      // the monitored-property event, so live audio freshness must use that event.
+      // Both the detection age and upstream received time must be timely.
       const liveReferenceAt = alertCreatedAt;
       const liveAgeMs = Date.now() - liveReferenceAt;
       const isFreshLivePropertyAlert = Number.isFinite(liveReferenceAt)
         && liveAgeMs >= 0
         && (liveAgeMs <= LIVE_PROPERTY_ALERT_MAX_AGE_MS || (options.recovery===true && liveAgeMs <= PROPERTY_RECOVERY_MAX_AGE_MS));
       if (!isFreshLivePropertyAlert || !propertyAlertWasTimely(record)) {
-        // Closed/historical alerts must not replay. A late upstream timestamp
-        // alone never suppresses a newly verified active property alert.
+        // Historical or late upstream calls stay visible in CAD without replaying audio.
         knownIds.current.add(key);
         return;
       }
@@ -771,7 +768,17 @@ export default function GlobalMessageBanner({ user }) {
         // remain enabled here as the durable fallback when the raw PropertyAlert
         // realtime create is missed. Both paths share the same claim/event key.
         if (record.event_type === 'bolo_published') return;
-        if (record.event_type === 'property_alert' && !canHearPropertyAlerts(user)) return;
+        if (record.event_type === 'property_alert') {
+          if (!canHearPropertyAlerts(user)) return;
+          // Legacy durable logs lack received time; verify the alert before speaking.
+          let snapshot=record.call_received_at?{callTime:record.call_received_at,created_date:record.created_date,callStatus:record.new_status}:null;
+          if(!snapshot){
+            const id=String(record.event_key||'').match(/^property-alert:([^:]+):created$/)?.[1];
+            if(!id)return;
+            snapshot=await base44.entities.PropertyAlert.get(id).catch(()=>null);
+          }
+          if(!snapshot||!propertyAlertWasTimely(snapshot))return;
+        }
         if (record.sensitive === true && !cadAuthorized) return;
         const settings = audioSettings.current;
         const enabledTypes = Array.isArray(settings.enabled_event_types) ? settings.enabled_event_types : [];

@@ -139,6 +139,11 @@ Deno.serve(async (req) => {
     if (!simulation && (call.manual_dismissed===true||call.time_cleared|| (publicCall&&(!Number.isFinite(incidentAt)||incidentAt<=0||incidentAgeMs < -60_000||incidentAgeMs>15*60_000)))) {
       return Response.json({ success: true, skipped: true, reason: 'Closed incident or expired public assistance request' });
     }
+    const isExternalAgency=['richmond','henrico','chesterfield'].includes(lower(call.source));
+    const utc=(value)=>Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(value||''))?String(value):String(value||'')+'Z');
+    const detectionDelay=utc(alert.created_date)-utc(call.time_received||alert.callTime||alert.time_received);
+    if(!simulation&&isExternalAgency&&(!Number.isFinite(detectionDelay)||detectionDelay< -60000||detectionDelay>15*60000))
+      return Response.json({success:true,skipped:true,reason:'Late upstream incident; manual review only'});
     // Conditional update of the existing alert is the cross-worker claim. A
     // failed claim/read must never be interpreted as permission to dispatch.
     const token = crypto.randomUUID();

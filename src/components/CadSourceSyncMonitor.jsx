@@ -22,7 +22,7 @@ export default function CadSourceSyncMonitor({ user }) {
     let lastResumeAt = 0;
     const sync = async () => {
       // Continue a conservative best-effort sync while minimized. Browsers may
-      // suspend an entire hidden tab, so server scheduling still owns 24/7 work.
+      // suspend an entire hidden tab, so the server checks for recently connected staff before polling.
       if (!active || running || !navigator.onLine || document.visibilityState !== 'visible') return;
       const minimumInterval = 90_000;
       const health=getBase44RequestHealth();
