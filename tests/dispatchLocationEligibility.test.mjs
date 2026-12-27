@@ -26,12 +26,13 @@ console.log('PASS: closest online officer; no payroll or existing-call blocker; 
 function propertyReset(){
  reset();tables.DispatchCall[0].source='richmond';
  tables.Location=[{id:'armstrong',site_name:'Armstrong',address:'100 Test Street',latitude:37.54,longitude:-77.43,active:true,auto_dispatch_enabled:true,auto_dispatch_mode:'live',auto_dispatch_live_approved_at:current,auto_dispatch_live_approved_by:'admin'}];
- tables.PropertyAlert=[{id:'alert-property',callId:'public-call',propertyId:'armstrong',lifecycle_status:'active'}];
+ tables.PropertyAlert=[{id:'alert-property',callId:'public-call',propertyId:'armstrong',lifecycle_status:'active',created_date:current}];
  tables.TimeEntry[0].location='Armstrong - 100 Test Street';tables.TimeEntry[0].clock_in_latitude=37.541;tables.TimeEntry[0].clock_in_longitude=-77.43;
  tables.User.push({id:'closer',email:'closer@example.test',rank:'Officer',additional_roles:['officer'],status:'Available'});
  tables.ActiveOfficer.push({...tables.ActiveOfficer[0],id:'closer-live',officer_email:'closer@example.test',latitude:37.54001});
  tables.TimeEntry.push({officer_email:'closer@example.test',clock_in:clockIn,location:'Armstrong Annex - 200 Test Street'});
 }
+propertyReset();tables.DispatchCall[0].time_received=new Date(Date.now()-103*60000).toISOString();r=await call();assert.equal(assignmentCount(),0,'late upstream call cannot create a new automatic assignment');assert.match(r.reason,/Late upstream/);
 propertyReset();r=await call();assert.equal(r.status,200,JSON.stringify(r));assert.equal(tables.CallAssignment[0].unit_id,'eligible');assert.equal(tables.CallAssignment[0].role,'primary');
 propertyReset();tables.ActiveOfficer[0].latitude=null;tables.ActiveOfficer[0].longitude=null;r=await call();assert.equal(tables.CallAssignment[0].unit_id,'eligible','on-site open clock-in is adequate for site preference even without a fresh GPS fix');
 propertyReset();tables.ActiveOfficer[0].status='Out of Service';r=await call();assert.equal(tables.CallAssignment[0].unit_id,'closer','OOS site officer never wins');

@@ -15,7 +15,7 @@ test('only verified active property alerts without BPS assignment are waiting; o
 test('Armstrong late-publication alert stays silent; closed alerts cannot replay',()=>{
  const row={callTime:'2026-11-28T01:22:00.000Z',created_date:'2026-11-28T01:38:43.829000',callStatus:'On Scene',lifecycle_status:'active'};
  assert.ok(propertyAlertUpstreamDelayMs(row)>15*60000);assert.ok(!propertyAlertWasTimely(row));assert.ok(propertyAlertWasTimely({...row,created_date:"2026-11-28T01:30:00Z"}));
- assert.ok(!propertyAlertWasTimely({...row,callStatus:'Cleared'}));assert.ok(!propertyAlertWasTimely({...row,lifecycle_status:'resolved'}));
+ assert.ok(!propertyAlertWasTimely({...row,callTime:'2026-12-26T22:35:00Z',created_date:'2026-12-27T00:18:07.893000'}));assert.ok(!propertyAlertWasTimely({...row,callTime:null}));assert.ok(!propertyAlertWasTimely({...row,callStatus:'Cleared'}));assert.ok(!propertyAlertWasTimely({...row,lifecycle_status:'resolved'}));
 });
 test('history and analytics are admin-only; dispatcher and supervisory roles alone are insufficient',()=>{
  assert.ok(canAccessCadAdminPages({role:'admin'}));for(const user of [{role:'dispatch'},{additional_roles:['supervisor']},{role:'admin',disabled:true},{role:'admin',additional_roles:['client']}])assert.ok(!canAccessCadAdminPages(user));
