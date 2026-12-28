@@ -20,7 +20,18 @@ const numericFields=['defendant_height_ft','defendant_height_in','defendant_weig
 export async function saveSummonsRecord({data,editingSummons,generateNumber,create,update,getIP=lookupSummonsAuditIP}){
  const ipAddress=await Promise.resolve().then(()=>getIP()).catch(()=> 'Unknown');
  const payload={...data,officer_ip_address:ipAddress||'Unknown'};
+ const clock=String(payload.offense_time||'').match(/^(\d{1,2}):\d{2}$/);
+ if(clock && Number(clock[1])<24)payload.offense_time_period=Number(clock[1])>=12?'PM':'AM';
+ for(const field of numericFields){
+  if(!(field in data))continue;
+  const value=data[field];
+  payload[field]=value===''||value==null?undefined:Number(value);
+  if(payload[field]!==undefined&&!Number.isFinite(payload[field]))throw new Error('Invalid numeric summons field: '+field);
+ }
+ // Blank optional enum/date values are not sent as invalid options. Existing fields not shown are untouched.
+ for(const field of ['court_type','defendant_sex','defendant_dl_holder','violation_county_city_town','accident_yes_no','offense_time_period','hearing_date','defendant_dob','arrest_date','summons_date']){
+  if(payload[field]==='')delete payload[field];
+ }
  if(editingSummons?.id)return update(editingSummons.id,{...payload,summons_number:editingSummons.summons_number});
- for(const field of numericFields)payload[field]=data[field]?parseFloat(data[field]):undefined;
  return create({...payload,summons_number:generateNumber()});
 }

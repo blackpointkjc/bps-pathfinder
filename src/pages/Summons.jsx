@@ -19,11 +19,7 @@ import { listDirectoryUsers } from '@/lib/appDirectory';
 import SummonsSupplementalFields, { supplementalDefaults } from "@/components/reports/SummonsSupplementalFields";
 import ActiveCallLinkField from '@/components/reports/ActiveCallLinkField';
 
-export default function Summons({ sharedSearch, onSharedSearchChange }) {
-  const [showForm, setShowForm] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [editingSummons, setEditingSummons] = useState(null);
-  const [formData, setFormData] = useState({
+const createSummonsDefaults = (officerName = "", badge = "") => ({
     ...supplementalDefaults,
     summons_date: new Date().toISOString(),
     linked_call_id: "",
@@ -61,7 +57,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
     jurisdiction: "",
     offense_date: format(new Date(), 'yyyy-MM-dd'),
     offense_time: format(new Date(), 'HH:mm'),
-    offense_time_period: "AM",
+    offense_time_period: new Date().getHours() >= 12 ? "PM" : "AM",
     offense_county_city: "",
     violation_code: "",
     violation_law_section: "",
@@ -75,8 +71,8 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
     location_of_offense: "",
     arrest_date: "",
     arrest_location: "",
-    officer_name: "",
-    officer_code_badge: "",
+    officer_name: officerName,
+    officer_code_badge: badge,
     mailing_address_same_above: true,
     mailing_address_change_from_dl: false,
     mailing_address_po_box: "",
@@ -84,15 +80,21 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
     mailing_state: "",
     mailing_zip: "",
     cmv_yes: false,
-    cmv_no: true,
+    cmv_no: false,
     highway_safety_corridor_yes: false,
-    highway_safety_corridor_no: true,
+    highway_safety_corridor_no: false,
     fine_110_201: "",
     fine_114_129_237_civil: "",
     fine_460_fixed_traffic: "",
     fine_461_misdemeanor: "",
     fine_462_drugs: "",
   });
+
+export default function Summons({ sharedSearch, onSharedSearchChange }) {
+  const [showForm, setShowForm] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [editingSummons, setEditingSummons] = useState(null);
+  const [formData, setFormData] = useState(() => createSummonsDefaults());
 
   const queryClient = useQueryClient();
 
@@ -165,7 +167,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
   });
 
   useEffect(() => {
-    if (user) {
+    if (user && !editingSummons) {
       const officerFullName = `${user.first_name || ''} ${user.last_name || ''}`.trim();
       const badgeNumber = user.badge_number || user.unit_number || '';
       setFormData(prev => ({ 
@@ -174,7 +176,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
         officer_code_badge: badgeNumber
       }));
     }
-  }, [user]);
+  }, [user, editingSummons]);
 
   const generateSummonsNumber = () => {
     const formDate = String(formData.offense_date).slice(0, 10).replace(/-/g, '');
@@ -198,24 +200,25 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
     },
     onError: (error) => {
       console.error('Error creating summons:', error);
-      alert('❌ Failed to issue summons. Please try again. Error: ' + error.message);
+      alert('❌ Failed to save summons record. Please try again. Error: ' + error.message);
     },
   });
 
   const editSummons = (summons) => {
     setEditingSummons(summons);
-    setFormData(current => ({
-      ...Object.fromEntries(Object.keys(current).map(key => [key, typeof current[key] === "boolean" ? false : ""])),
-      ...supplementalDefaults,
-      ...summons,
-      summons_date: summons.summons_date || new Date().toISOString(),
-      offense_date: summons.offense_date ? String(summons.offense_date).slice(0, 10) : format(new Date(), 'yyyy-MM-dd'),
-      offense_time: summons.offense_time || format(new Date(), 'HH:mm'),
-      linked_call_id: summons.linked_call_id || '',
-      linked_call_number: summons.linked_call_number || '',
-      linked_call_type: summons.linked_call_type || '',
-      linked_call_location: summons.linked_call_location || '',
-    }));
+    const defaults = createSummonsDefaults();
+    const fields = Object.fromEntries(Object.keys(defaults).map(key => [
+      key, summons[key] ?? (typeof defaults[key] === 'boolean' ? false : '')
+    ]));
+    setFormData({
+      ...fields,
+      summons_date: summons.summons_date || '',
+      offense_date: String(summons.offense_date || '').slice(0, 10),
+      offense_time: summons.offense_time || '',
+      // Historical combined value is shown as a warning, never split into new facts.
+      hazmat_resulted_fatality_yes: summons.hazmat_resulted_fatality_yes,
+      hazmat_resulted_fatality_no: summons.hazmat_resulted_fatality_no,
+    });
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -226,76 +229,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
     const officerFullName = user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : '';
     const badgeNumber = user?.badge_number || user?.unit_number || '';
     
-    setFormData({
-      ...supplementalDefaults,
-    summons_date: new Date().toISOString(),
-    linked_call_id: "",
-    linked_call_number: "",
-    linked_call_type: "",
-    linked_call_location: "",
-      case_number: "",
-      hearing_date: "",
-      hearing_time: "",
-      court_type: "general_district",
-      court_other: "",
-      defendant_name_last: "",
-      defendant_name_first: "",
-      defendant_name_middle: "",
-      defendant_address: "",
-      defendant_city_town: "",
-      defendant_state: "VA",
-      defendant_zip: "",
-      defendant_race: "",
-      defendant_sex: "M",
-      defendant_dob: "",
-      defendant_height_ft: "",
-      defendant_height_in: "",
-      defendant_weight: "",
-      defendant_eyes: "",
-      defendant_hair: "",
-      defendant_dl_state: "VA",
-      defendant_dl_holder: "D",
-      defendant_dl_year: "",
-      defendant_dl_make: "",
-      defendant_dl_type: "",
-      defendant_license_no: "",
-      defendant_license_year: "",
-      defendant_license_state: "VA",
-      jurisdiction: "",
-      offense_date: format(new Date(), 'yyyy-MM-dd'),
-      offense_time: format(new Date(), 'HH:mm'),
-      offense_time_period: "AM",
-      offense_county_city: "",
-      violation_code: "",
-      violation_law_section: "",
-      violation_charge_description: "",
-      violation_county_city_town: "city",
-      day_of_week: "",
-      direction: "",
-      accident_yes_no: "no",
-      weather: "",
-      route_street: "",
-      location_of_offense: "",
-      arrest_date: "",
-      arrest_location: "",
-      officer_name: officerFullName,
-      officer_code_badge: badgeNumber,
-      mailing_address_same_above: true,
-      mailing_address_change_from_dl: false,
-      mailing_address_po_box: "",
-      mailing_city_town: "",
-      mailing_state: "",
-      mailing_zip: "",
-      cmv_yes: false,
-      cmv_no: true,
-      highway_safety_corridor_yes: false,
-      highway_safety_corridor_no: true,
-      fine_110_201: "",
-      fine_114_129_237_civil: "",
-      fine_460_fixed_traffic: "",
-      fine_461_misdemeanor: "",
-      fine_462_drugs: "",
-    });
+    setFormData(createSummonsDefaults(officerFullName, badgeNumber));
   };
 
   const handleSubmit = (e) => {

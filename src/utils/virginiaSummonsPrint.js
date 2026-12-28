@@ -4,7 +4,7 @@ const dateValue = (value) => {
   const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
   return match ? match[2] + '/' + match[3] + '/' + match[1] : String(value);
 };
-const timeValue = (value, period) => {
+const timeValue = (value) => {
   if (!value) return '';
   const m = String(value).match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
   if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return String(value);
