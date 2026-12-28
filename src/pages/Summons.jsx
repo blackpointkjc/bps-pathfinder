@@ -16,6 +16,7 @@ import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { saveSummonsRecord } from '@/lib/summonsSubmission';
 import { listDirectoryUsers } from '@/lib/appDirectory';
+import SummonsSupplementalFields, { supplementalDefaults } from "@/components/reports/SummonsSupplementalFields";
 import ActiveCallLinkField from '@/components/reports/ActiveCallLinkField';
 
 export default function Summons({ sharedSearch, onSharedSearchChange }) {
@@ -23,6 +24,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [editingSummons, setEditingSummons] = useState(null);
   const [formData, setFormData] = useState({
+    ...supplementalDefaults,
     summons_date: new Date().toISOString(),
     linked_call_id: "",
     linked_call_number: "",
@@ -83,8 +85,6 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
     mailing_zip: "",
     cmv_yes: false,
     cmv_no: true,
-    hazmat_resulted_fatality_yes: false,
-    hazmat_resulted_fatality_no: true,
     highway_safety_corridor_yes: false,
     highway_safety_corridor_no: true,
     fine_110_201: "",
@@ -177,7 +177,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
   }, [user]);
 
   const generateSummonsNumber = () => {
-    const formDate = format(new Date(formData.offense_date), 'yyyyMMdd');
+    const formDate = String(formData.offense_date).slice(0, 10).replace(/-/g, '');
     const existingToday = allSummons?.filter(s => s.summons_number?.includes(formDate)) || [];
     const nextNum = (existingToday.length + 1).toString().padStart(4, '0');
     return `VS-${formDate}-${nextNum}`;
@@ -194,7 +194,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['allSummons'] });
       resetForm();
-      alert(editingSummons ? '✅ Summons updated successfully!' : '✅ Summons issued successfully!');
+      alert(editingSummons ? '✅ Summons updated successfully!' : '✅ Summons record saved successfully!');
     },
     onError: (error) => {
       console.error('Error creating summons:', error);
@@ -205,7 +205,8 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
   const editSummons = (summons) => {
     setEditingSummons(summons);
     setFormData(current => ({
-      ...current,
+      ...Object.fromEntries(Object.keys(current).map(key => [key, typeof current[key] === "boolean" ? false : ""])),
+      ...supplementalDefaults,
       ...summons,
       summons_date: summons.summons_date || new Date().toISOString(),
       offense_date: summons.offense_date ? String(summons.offense_date).slice(0, 10) : format(new Date(), 'yyyy-MM-dd'),
@@ -226,7 +227,8 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
     const badgeNumber = user?.badge_number || user?.unit_number || '';
     
     setFormData({
-      summons_date: new Date().toISOString(),
+      ...supplementalDefaults,
+    summons_date: new Date().toISOString(),
     linked_call_id: "",
     linked_call_number: "",
     linked_call_type: "",
@@ -286,8 +288,6 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
       mailing_zip: "",
       cmv_yes: false,
       cmv_no: true,
-      hazmat_resulted_fatality_yes: false,
-      hazmat_resulted_fatality_no: true,
       highway_safety_corridor_yes: false,
       highway_safety_corridor_no: true,
       fine_110_201: "",
@@ -351,7 +351,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
         <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
             <h1 className="mb-2 text-2xl font-black text-white md:text-3xl">VA Uniform Summons</h1>
-            <p className="text-sm md:text-base text-slate-600">Issue Virginia uniform traffic summons</p>
+            <p className="text-sm md:text-base text-slate-600">Record summons details and review the printable worksheet</p>
           </div>
           <Button
             onClick={() => {
@@ -375,6 +375,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
             </CardHeader>
             <CardContent className="p-6">
               <form onSubmit={handleSubmit} className="space-y-6">
+                <div className="rounded border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">Record details here; the printable output is a review worksheet, not an approved Virginia Uniform Summons. Transfer to the current agency-approved form before issuance.</div>
                 <ActiveCallLinkField formData={formData} setFormData={setFormData} />
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                   <p className="text-sm text-blue-900 font-medium">
@@ -469,6 +470,8 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                     )}
                   </div>
                 </div>
+
+                <SummonsSupplementalFields group="court" data={formData} onChange={setFormData} />
 
                 {/* Defendant Information */}
                 <div className="space-y-4">
@@ -621,21 +624,23 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                   </div>
                 </div>
 
+                <SummonsSupplementalFields group="residence" data={formData} onChange={setFormData} />
+
                 {/* License Information */}
                 <div className="space-y-4">
                   <h3 className="font-semibold text-lg border-b pb-2">License Information</h3>
                   <div className="grid md:grid-cols-3 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="defendant_license_no">License Number</Label>
+                      <Label htmlFor="defendant_license_no">Driver License / CDL Number</Label>
                       <Input
                         id="defendant_license_no"
                         value={formData.defendant_license_no}
                         onChange={(e) => setFormData({...formData, defendant_license_no: e.target.value})}
-                        placeholder="DL/CDL# or SSN"
+                        placeholder="DL/CDL number (if applicable)"
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="defendant_license_state">License State</Label>
+                      <Label htmlFor="defendant_license_state">Driver License State</Label>
                       <Input
                         id="defendant_license_state"
                         value={formData.defendant_license_state}
@@ -680,7 +685,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="defendant_dl_type">License Type</Label>
+                      <Label htmlFor="defendant_dl_type">Legacy license type (if recorded)</Label>
                       <Input
                         id="defendant_dl_type"
                         value={formData.defendant_dl_type}
@@ -689,6 +694,8 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                     </div>
                   </div>
                 </div>
+
+                <SummonsSupplementalFields group="vehicle" data={formData} onChange={setFormData} />
 
                 {/* Offense Information */}
                 <div className="space-y-4">
@@ -732,31 +739,16 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                         id="offense_time"
                         type="time"
                         value={formData.offense_time}
-                        onChange={(e) => setFormData({...formData, offense_time: e.target.value})}
+                        onChange={(e) => setFormData({...formData, offense_time: e.target.value, offense_time_period: Number(e.target.value.split(':')[0]) >= 12 ? 'PM' : 'AM'})}
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>AM/PM</Label>
-                      <Select
-                        value={formData.offense_time_period}
-                        onValueChange={(value) => setFormData({...formData, offense_time_period: value})}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="AM">AM</SelectItem>
-                          <SelectItem value="PM">PM</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="violation_code">VCC (Violation Code) *</Label>
+                      <Label htmlFor="violation_code">Virginia Crime Code / recorded violation code *</Label>
                       <Input
                         id="violation_code"
                         value={formData.violation_code}
                         onChange={(e) => setFormData({...formData, violation_code: e.target.value})}
-                        placeholder="e.g., 46.2-862"
+                        placeholder="Enter the applicable recorded code"
                         required
                       />
                     </div>
@@ -885,6 +877,8 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                   </div>
                 </div>
 
+                <SummonsSupplementalFields group="offense" data={formData} onChange={setFormData} />
+
                 {/* Officer Information */}
                 <div className="space-y-4">
                   <h3 className="font-semibold text-lg border-b pb-2">Officer Information</h3>
@@ -909,6 +903,8 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                     </div>
                   </div>
                 </div>
+
+                <SummonsSupplementalFields group="officer" data={formData} onChange={setFormData} />
 
                 {/* Mailing Address */}
                 <div className="space-y-4">
@@ -1002,28 +998,6 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                     </div>
 
                     <div>
-                      <Label className="mb-2 block">Hazardous Materials Resulted In Fatality</Label>
-                      <div className="flex gap-4">
-                        <div className="flex items-center gap-2">
-                          <Checkbox
-                            id="hazmat_yes"
-                            checked={formData.hazmat_resulted_fatality_yes}
-                            onCheckedChange={(checked) => setFormData({...formData, hazmat_resulted_fatality_yes: checked, hazmat_resulted_fatality_no: !checked})}
-                          />
-                          <Label htmlFor="hazmat_yes" className="cursor-pointer font-normal">Yes</Label>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Checkbox
-                            id="hazmat_no"
-                            checked={formData.hazmat_resulted_fatality_no}
-                            onCheckedChange={(checked) => setFormData({...formData, hazmat_resulted_fatality_no: checked, hazmat_resulted_fatality_yes: !checked})}
-                          />
-                          <Label htmlFor="hazmat_no" className="cursor-pointer font-normal">No</Label>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
                       <Label className="mb-2 block">Highway Safety Corridor</Label>
                       <div className="flex gap-4">
                         <div className="flex items-center gap-2">
@@ -1046,6 +1020,8 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                     </div>
                   </div>
                 </div>
+
+                <SummonsSupplementalFields group="flags" data={formData} onChange={setFormData} />
 
                 {/* Fines */}
                 <div className="space-y-4">
@@ -1112,7 +1088,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                     disabled={createSummonsMutation.isPending}
                     className="bg-blue-600 hover:bg-blue-700"
                   >
-                    {createSummonsMutation.isPending ? (editingSummons ? 'Updating...' : 'Issuing...') : (editingSummons ? 'Update Summons' : 'Issue Summons')}
+                    {createSummonsMutation.isPending ? (editingSummons ? 'Updating...' : 'Saving...') : (editingSummons ? 'Update Summons' : 'Save Summons Record')}
                   </Button>
                 </div>
               </form>
@@ -1188,7 +1164,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                       onClick={() => printSummons(summons)}
                     >
                       <Printer className="w-4 h-4 mr-2" />
-                      Print/View
+                      Print / Review Draft
                     </Button>
                   </div>
                 </div>

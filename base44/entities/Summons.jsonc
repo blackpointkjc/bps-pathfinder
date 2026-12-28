@@ -612,6 +612,124 @@
     "team_window_end": {
       "type": "string",
       "format": "date-time"
+    },
+    "court_name": {
+      "type": "string",
+      "description": "Court jurisdiction/name"
+    },
+    "court_address": {
+      "type": "string",
+      "description": "Court street address, city, state and ZIP"
+    },
+    "court_room": {
+      "type": "string",
+      "description": "Courtroom"
+    },
+    "court_phone": {
+      "type": "string",
+      "description": "Court contact telephone"
+    },
+    "residential_jurisdiction": {
+      "type": "string",
+      "description": "Defendant residence jurisdiction",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
+    },
+    "vehicle_plate": {
+      "type": "string",
+      "description": "Vehicle registration plate number",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
+    },
+    "vehicle_plate_state": {
+      "type": "string",
+      "description": "Vehicle registration state"
+    },
+    "vehicle_registration_year": {
+      "type": "string",
+      "description": "Vehicle registration year"
+    },
+    "vehicle_type": {
+      "type": "string",
+      "description": "Vehicle body type"
+    },
+    "cdl_holder": {
+      "type": "string",
+      "description": "Commercial driver license holder: yes, no, or unknown"
+    },
+    "violation_jurisdiction": {
+      "type": "string",
+      "description": "Law jurisdiction: state, county, city, town, or unknown"
+    },
+    "state_code_section": {
+      "type": "string",
+      "description": "Verified Virginia Code section"
+    },
+    "local_code_section": {
+      "type": "string",
+      "description": "Verified local ordinance section"
+    },
+    "hazmat_status": {
+      "type": "string",
+      "description": "Hazardous materials: yes, no, or unknown"
+    },
+    "fatality_status": {
+      "type": "string",
+      "description": "Resulted in fatality: yes, no, or unknown"
+    },
+    "offense_zone": {
+      "type": "string",
+      "description": "Offense zone"
+    },
+    "officer_precinct": {
+      "type": "string",
+      "description": "Officer precinct / assignment"
+    },
+    "appearance_requirement": {
+      "type": "string",
+      "description": "Recorded court appearance instruction: required, prepayment authorized, or unknown"
     }
   },
   "required": [
