@@ -6,6 +6,7 @@ export function installSummonsPrintWizard() {
   const byId = id => document.getElementById(id);
   const printButton = byId('print-copies');
   const nextButton = byId('confirm-next');
+  const cancelButton = byId('cancel-confirmation');
   const progress = byId('print-progress');
   const warning = byId('fit-warning');
   const confirmed = new Set();
@@ -47,7 +48,9 @@ export function installSummonsPrintWizard() {
     printButton.textContent = busy ? 'Opening print dialog…' : (awaitingConfirmation ? 'Print again: ' : 'Print: ') + name();
     nextButton.hidden = !awaitingConfirmation;
     nextButton.disabled = busy;
-    nextButton.textContent = current === sheets.length - 1 ? 'Confirm printed & finish' : 'Confirm printed → Next copy';
+    cancelButton.hidden = !awaitingConfirmation;
+    cancelButton.disabled = busy;
+    nextButton.textContent = sheets.every((_,i) => i===current || confirmed.has(i)) ? 'Confirm printed & finish' : 'Confirm printed → Next copy';
     progress.textContent = awaitingConfirmation
       ? 'Check the paper. Confirm only if this copy printed successfully. If canceled or failed, print again.'
       : confirmed.size === sheets.length ? 'All copies confirmed printed. Select any copy to reprint.'
@@ -90,6 +93,9 @@ export function installSummonsPrintWizard() {
   tabs.forEach((tab, i) => tab.addEventListener('click', () => select(i)));
   printButton.addEventListener('click', printCopy);
   nextButton.addEventListener('click', confirmNext);
+  cancelButton.addEventListener('click', () => {
+    if (!busy) { awaitingConfirmation = false; refresh(); }
+  });
   window.addEventListener('resize', fitVisible);
   if (document.fonts) document.fonts.ready.then(fitVisible);
   refresh();

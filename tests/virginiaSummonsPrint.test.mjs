@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {buildVirginiaSummonsHtml,getSummonsPlacements} from '../src/utils/virginiaSummonsPrint.js';
+import {buildVirginiaSummonsHtml,getSummonsPlacements,abbreviatedOfficerName} from '../src/utils/virginiaSummonsPrint.js';
 import {saveSummonsRecord} from '../src/lib/summonsSubmission.js';
 
 const data={issuing_agency_name:'Example Agency',case_number:'CASE-123',summons_number:'INTERNAL-999',court_name:'Example court',court_address:'123 Example Street',court_type:'traffic',hearing_date:'2026-12-28',hearing_time:'14:05',defendant_name_first:'First',defendant_name_middle:'Middle',defendant_name_last:'Last',defendant_license_no:'DL-123',defendant_license_state:'VA',vehicle_plate:'PLATE-789',vehicle_plate_state:'NC',vehicle_registration_year:'2027',vehicle_type:'Sedan',violation_jurisdiction:'state',state_code_section:'46.2-1000',local_code_section:'LOCAL-2',violation_charge_description:'Test <charge>',hazmat_status:'yes',fatality_status:'no',mailing_address_same_above:false,mailing_address_po_box:'PO Box 31',mailing_city_town:'Test City',offense_date:'2026-12-28',offense_time:'17:34',offense_time_period:'AM',officer_name:'Test Officer',officer_code_badge:'TEST-1',agency_incident_number:'AGENCY-INCIDENT',agency_ucr_code:'RESTRICTED-CODE',fine_110_201:100};
@@ -13,12 +13,13 @@ test('print preview uses supplied court artwork and distinct common art for the 
  for(const copy of ['defendant front','agency front','officer front'])assert.match(section(doc,copy),/vus-2014-core\.png/);
  assert.ok(existsSync('public/summons-templates/vus-2014-court.png'));
  assert.ok(existsSync('public/summons-templates/vus-2014-core.png'));
- assert.match(doc,/2014 REFERENCE \/ NOT FOR SERVICE OR FILING/);
+ assert.match(doc,/UNVERIFIED FORM — NOT FOR SERVICE OR FILING/);
+ assert.doesNotMatch(doc,/2014 REFERENCE|Reference layout from 2014 artwork/);
  assert.equal((doc.match(/<main class="sheet"/g)||[]).length,4);
  assert.doesNotMatch(doc,/Additional recorded details|Legacy combined|See addendum|data-copy="defendant reverse"|Black Point/i);
  for(const copy of ['court front','defendant front','agency front','officer front']){assert.match(section(doc,copy),/Example Agency/);assert.match(section(doc,copy),/agency-line/);}
  assert.match(doc,/size:letter landscape/);
- assert.match(doc,/Print selected copies/);assert.match(doc,/data-select="defendant"/);
+ assert.match(doc,/Print current copy/);assert.match(doc,/data-select="defendant"/);
  assert.doesNotMatch(doc,/window.onload/);
 });
 test('copy-specific court and agency info never leaks onto defendant or officer copy',()=>{
@@ -48,7 +49,7 @@ test('historical records keep missing fields blank and long charges remain intac
  assert.equal(map.charge,long);assert.equal(map.agency,'');
  const doc=buildVirginiaSummonsHtml({hazmat_resulted_fatality_yes:true,violation_charge_description:long});
  assert.doesNotMatch(doc,/Legacy combined|Additional recorded details|See addendum/);
- assert.match(doc,/fitVisible/);assert.match(doc,/btn.disabled=!!issues.size/);
+ assert.match(doc,/fitVisible/);assert.match(doc,/printButton.disabled = busy \|\| !!issues.size/);
  assert.equal((doc.match(/<main class="sheet"/g)||[]).length,4);
  assert.match(buildVirginiaSummonsHtml({violation_charge_description:long}),new RegExp(long));
 });
@@ -63,4 +64,23 @@ test('supplemental and agency-only reporting fields persist without modifying ex
   for(const k of ['issuing_agency_name','court_address','vehicle_plate','state_code_section','local_code_section','hazmat_status','fatality_status','agency_incident_number','agency_ucr_code'])assert.equal(result[k],data[k]);
   assert.equal(result.offense_time_period,'PM');
  }
+});
+
+test('only issuing officer is abbreviated on external defendant and court copies',()=>{
+ const doc=buildVirginiaSummonsHtml({...data,officer_name:'Colonel Kavon Hiers',officer_precinct:'HQ'});
+ for(const copy of ['court front','defendant front']){
+  const html=section(doc,copy);
+  assert.match(html,/K\. Hiers · Precinct HQ/);
+  assert.doesNotMatch(html,/Kavon|Colonel/);
+  assert.match(html,/>First<\/div>/);
+  assert.match(html,/>Middle<\/div>/);
+  assert.match(html,/>Last<\/div>/);
+  assert.match(html,/TEST-1/);
+ }
+ for(const copy of ['agency front','officer front'])assert.match(section(doc,copy),/Colonel Kavon Hiers/);
+ assert.equal(abbreviatedOfficerName('Lt. Col. Test Officer'),'T. Officer');
+ assert.equal(abbreviatedOfficerName('Officer, Test'),'T. Officer');
+ assert.equal(abbreviatedOfficerName('Test Officer Jr.'),'T. Officer Jr.');
+ assert.equal(abbreviatedOfficerName('K. Hiers'),'K. Hiers');
+ assert.equal(abbreviatedOfficerName(''),'');
 });
