@@ -1,3 +1,4 @@
+import { installSummonsPrintWizard } from './summonsPrintWizard.js';
 // Source artwork: user-provided Virginia Uniform Summons court copy, VUS REV. 7-01-14.
 // This is a historical print reference, not the unavailable current 2021 printing proof.
 // Only the shared identity / charge / appearance area is reused for the other reference copies.
@@ -17,6 +18,21 @@ const dateDay = value => {
 const yesNo = (yes,no) => yes===true&&no!==true?'yes':no===true&&yes!==true?'no':'';
 const rect = (x,y,w,h) => 'left:'+((x-46)/1104*100).toFixed(4)+'%;top:'+((y-100)/850*100).toFixed(4)+'%;width:'+(w/1104*100).toFixed(4)+'%;height:'+(h/850*100).toFixed(4)+'%';
 const agencyFields=[['Agency incident number','agency_incident_number'],['Arrestee number','agency_arrestee_number'],['Arrest type','agency_arrest_type'],['Arrest weapon classification','agency_weapon_classification'],['Criminal activity code','agency_criminal_activity'],['Drug category','agency_drug_category'],['Multiple clearances / indictments','agency_multiple_clearances'],['Ethnicity code','agency_ethnicity'],['Residence status','agency_residence_status'],['Disposition if under 18','agency_under18_disposition'],['UCR offense code','agency_ucr_code']];
+// The original name is retained in the record and on internal copies.
+export function abbreviatedOfficerName(value) {
+  let name = String(value ?? '').trim().replace(/\s+/g, ' ');
+  name = name.replace(/^(?:(?:lieutenant|lt\.?)\s+(?:colonel|col\.?)|(?:first|1st)\s+(?:sergeant|sgt\.?)|colonel|col\.?|lieutenant|lt\.?|captain|cpt\.?|capt\.?|sergeant|sgt\.?|corpor(al|al\.)|cpl\.?|officer|ofc\.?|chief|major|maj\.?)\s+(?=\S+\s+\S+)/i, '');
+  const comma = name.indexOf(',');
+  if (comma >= 0) {
+    const last = name.slice(0, comma).trim();
+    const first = name.slice(comma+1).trim();
+    if (last && first && !/^(?:jr\.?|sr\.?|ii|iii|iv)$/i.test(first)) return [...first][0].toUpperCase()+'. '+last;
+  }
+  const parts = name.split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return name;
+  const suffix = /^(?:jr\.?|sr\.?|ii|iii|iv)$/i.test(parts.at(-1)) && parts.length > 2 ? ' '+parts.pop() : '';
+  return [...parts[0]][0].toUpperCase()+'. '+parts.at(-1)+suffix;
+}
 export function getSummonsPlacements(s, options={}) {
   const entries=[];
   function add(key,label,value,x,y,w,h=14,size=9,lines=1) {
@@ -104,7 +120,9 @@ export function getSummonsPlacements(s, options={}) {
   add('location','Location of offense',[s.location_of_offense||s.location,s.offense_zone?'Zone '+s.offense_zone:''].filter(Boolean).join(' · '),652,515,407,28,9,2);
   add('arrest_date','Arrest date',dateValue(s.arrest_date),652,558,107,27,9);
   add('arrest_location','Arrest location',s.arrest_location,764,558,294,27,9,2);
-  add('officer','Officer',[s.officer_name||options.officerName,s.officer_precinct?'Precinct '+s.officer_precinct:''].filter(Boolean).join(' · '),651,602,305,36,10,2);
+  const recordedOfficer = s.officer_name||options.officerName;
+  const publicCopy = options.copy==='court'||options.copy==='defendant';
+  add('officer','Officer',[publicCopy?abbreviatedOfficerName(recordedOfficer):recordedOfficer,s.officer_precinct?'Precinct '+s.officer_precinct:''].filter(Boolean).join(' · '),651,602,305,36,10,2);
   add('badge','Badge / code',s.officer_code_badge||options.badge,964,602,97,35,9,2);
   return {entries};
 }
@@ -112,34 +130,13 @@ const field = (label,value='') => '<div class="panel-field"><b>'+esc(label)+'</b
 const panel = (title,body,x,y,w,h) => '<section class="panel" style="'+rect(x,y,w,h)+'"><h2>'+esc(title)+'</h2>'+body+'</section>';
 const renderField = f => '<div class="overlay fit-text" data-fit-label="'+esc(f.label)+'" data-field="'+esc(f.key)+'" aria-label="'+esc(f.label)+'" style="'+rect(f.x,f.y,f.w,f.h)+';font-size:'+f.size+'px;line-height:1.1">'+esc(f.value)+'</div>';
 const copyNames={court:'COURT COPY',defendant:'DEFENDANT COPY',agency:'AGENCY COPY',officer:'OFFICER COPY'};
-const sourceNote='2014 REFERENCE / NOT FOR SERVICE OR FILING';
-const footer = copy => '<div class="ref-caption">'+esc(copy)+' • '+sourceNote+'</div>';
-const stylesheet = '@page{size:letter landscape;margin:.24in .28in}*{box-sizing:border-box}body{margin:0;background:#e9edf2;color:#000;font-family:Arial,Helvetica,sans-serif}.toolbar{position:sticky;top:0;z-index:20;background:#162a3e;color:white;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font:14px Arial}.toolbar button{border:1px solid #98a9b6;border-radius:4px;background:white;color:#182b3e;padding:7px 12px;cursor:pointer;font-weight:700}.toolbar button[aria-pressed=true]{background:#b8d7f0}.toolbar .warning{flex-basis:100%;font-size:12px;color:#f6d38e}.sheet{width:10in;margin:14px auto;background:white;break-after:page;page-break-after:always;overflow:hidden}.sheet[hidden]{display:none!important}.sheet.last-selected{break-after:auto;page-break-after:auto}.art{position:relative;width:100%;aspect-ratio:1104/850;isolation:isolate}.art>img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:-1}.overlay{position:absolute;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;font-weight:600;padding:0 1px;color:#112334}.panel{position:absolute;border:1px solid #000;color:black;background:white;padding:5px;font:9px/1.17 Arial;overflow:visible}.panel h2{font-size:10px;text-align:center;text-transform:uppercase;line-height:1.1;padding:3px 0;margin:0 0 4px;border-bottom:1px solid black}.panel-field{padding:3px 0;border-bottom:1px solid #888;min-height:26px;overflow-wrap:anywhere}.panel-field b{display:block;font-size:8px;text-transform:uppercase}.panel-field span{display:block;height:23px;overflow:hidden;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}.panel p{margin:5px 0;line-height:1.2}.agency-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 8px}.agency-grid .panel-field{min-height:42px}.agency-label{position:absolute;font:bold 9px Arial;text-align:right}.agency-line{position:absolute;border-bottom:1px solid #111}.fit-error{outline:1px solid #b91c1c;outline-offset:-1px}.toolbar .fit-warning{flex-basis:100%;color:#ffcfaa;font-size:12px}.toolbar button:disabled{cursor:not-allowed;opacity:.55}.ref-caption{text-align:center;font:700 9px/18px Arial;letter-spacing:.25px;color:#444}.vertical{position:absolute;writing-mode:vertical-rl;text-orientation:mixed;display:flex;justify-content:center;align-items:center;border:1px solid black;font:bold 12px Arial;text-align:center}.copy-heading{position:absolute;font:700 11px Arial;text-align:center}.reference-footer{position:absolute;font:700 9px Arial;text-align:center}.notice-title{font-weight:700} @media print{body{background:white!important}.toolbar{display:none!important}.sheet{margin:0 auto}.art img{print-color-adjust:exact;-webkit-print-color-adjust:exact}.overlay{color:black}.panel{background:white}.ref-caption{color:black}.sheet:not([hidden]){break-inside:avoid}}';
-const scripts = `
-function fitVisible(){
-  const issues=new Set();
-  document.querySelectorAll(".sheet:not([hidden]) .fit-text").forEach(el=>{
-    el.classList.remove("fit-error");
-    if(!el.dataset.baseSize)el.dataset.baseSize=String(parseFloat(getComputedStyle(el).fontSize));
-    let size=Number(el.dataset.baseSize);
-    el.style.fontSize=size+"px";
-    while((el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)&&size>6){size=Math.max(6,size-.25);el.style.fontSize=size+"px";}
-    if(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1){el.classList.add("fit-error");issues.add(el.dataset.fitLabel||"Recorded field");}
-  });
-  const warn=document.getElementById("fit-warning"),btn=document.getElementById("print-copies");
-  warn.textContent=issues.size?"These fields are too long for one page. Shorten the entered wording before printing: "+[...issues].join(", "):"";
-  warn.hidden=!issues.size;btn.disabled=!!issues.size;
-  return issues.size===0;
-}
-function setCopy(key){document.querySelectorAll(".sheet").forEach(el=>{el.hidden=key!=="all"&&el.dataset.group!==key;el.classList.remove("last-selected")});const visible=[...document.querySelectorAll(".sheet:not([hidden])")];visible[visible.length-1]?.classList.add("last-selected");document.querySelectorAll("[data-select]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.select===key)));fitVisible();}
-async function printCopies(){try{await Promise.all([...document.querySelectorAll(".sheet:not([hidden]) img")].map(img=>img.decode()));if(fitVisible())window.print();}catch(e){alert("The source artwork did not load. Reload the preview before printing.")}}
-setCopy("all");window.addEventListener("resize",fitVisible);if(document.fonts)document.fonts.ready.then(fitVisible);`;
-
+const sourceNote='UNVERIFIED FORM — NOT FOR SERVICE OR FILING';
+const footer = () => '<div class="ref-caption">'+sourceNote+'</div>';
+const stylesheet = '@page{size:letter landscape;margin:.24in .28in}*{box-sizing:border-box}body{margin:0;background:#e9edf2;color:#000;font-family:Arial,Helvetica,sans-serif}.toolbar{position:sticky;top:0;z-index:20;background:#162a3e;color:white;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font:14px Arial}.toolbar button{border:1px solid #98a9b6;border-radius:4px;background:white;color:#182b3e;padding:7px 12px;cursor:pointer;font-weight:700}.toolbar button[aria-pressed=true]{background:#b8d7f0}.toolbar [hidden]{display:none!important}.toolbar .print-progress{flex-basis:100%;font-weight:600}.toolbar #print-copies{background:#b8d7f0}.toolbar #confirm-next{background:#d6f5dd}.toolbar .warning{flex-basis:100%;font-size:12px;color:#f6d38e}.sheet{width:10in;margin:14px auto;background:white;break-after:page;page-break-after:always;overflow:hidden}.sheet[hidden]{display:none!important}.sheet.last-selected{break-after:auto;page-break-after:auto}.art{position:relative;width:100%;aspect-ratio:1104/850;isolation:isolate}.art>img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:-1}.overlay{position:absolute;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;font-weight:600;padding:0 1px;color:#112334}.panel{position:absolute;border:1px solid #000;color:black;background:white;padding:5px;font:9px/1.17 Arial;overflow:visible}.panel h2{font-size:10px;text-align:center;text-transform:uppercase;line-height:1.1;padding:3px 0;margin:0 0 4px;border-bottom:1px solid black}.panel-field{padding:3px 0;border-bottom:1px solid #888;min-height:26px;overflow-wrap:anywhere}.panel-field b{display:block;font-size:8px;text-transform:uppercase}.panel-field span{display:block;height:23px;overflow:hidden;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}.panel p{margin:5px 0;line-height:1.2}.agency-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 8px}.agency-grid .panel-field{min-height:42px}.agency-label{position:absolute;font:bold 9px Arial;text-align:right}.agency-line{position:absolute;border-bottom:1px solid #111}.fit-error{outline:1px solid #b91c1c;outline-offset:-1px}.toolbar .fit-warning{flex-basis:100%;color:#ffcfaa;font-size:12px}.toolbar button:disabled{cursor:not-allowed;opacity:.55}.ref-caption{text-align:center;font:700 9px/18px Arial;letter-spacing:.25px;color:#444}.vertical{position:absolute;writing-mode:vertical-rl;text-orientation:mixed;display:flex;justify-content:center;align-items:center;border:1px solid black;font:bold 12px Arial;text-align:center}.copy-heading{position:absolute;font:700 11px Arial;text-align:center}.reference-footer{position:absolute;font:700 9px Arial;text-align:center}.notice-title{font-weight:700} @media print{body{background:white!important}.toolbar{display:none!important}.sheet{margin:0 auto}.art img{print-color-adjust:exact;-webkit-print-color-adjust:exact}.overlay{color:black}.panel{background:white}.ref-caption{color:black}.sheet:not([hidden]){break-inside:avoid}}';
+const scripts = '('+installSummonsPrintWizard.toString()+')();';
 
 export function buildVirginiaSummonsHtml(s, options={}) {
-  const {entries}=getSummonsPlacements(s,options);
   const origin=options.assetBase||'';
-  const common=entries.map(renderField).join('');
   const source=(name)=>esc(origin+'/summons-templates/vus-2014-'+name+'.png');
   const defendantLeft=panel('Waiver of trial / plea', '<p>Current approved waiver language not supplied.</p>'+field('Defendant signature')+field('Date')+'<h2>Juvenile / guardian</h2>'+field('Parent / legal guardian')+field('Date')+field('Clerk / notary / magistrate')+field('Commission expiration'),49,151,173,520);
   const defendantBottom=panel('Pretrial waiver and prepayment instructions','<p>The authorized defendant instructions and reverse-side notices must be taken from the current approved original. This reference does not establish prepayment eligibility or a payment amount.</p>'+field('Court contact',s.court_phone)+field('Appearance instruction as recorded',s.appearance_requirement==='required'?'Appearance required':s.appearance_requirement==='prepayment_authorized'?'Prepayment recorded as authorized':''),230,691,832,231);
@@ -151,10 +148,11 @@ export function buildVirginiaSummonsHtml(s, options={}) {
   const copyHeader = copy => copy==='court'?'':'<div class="copy-heading" style="'+rect(48,107,175,31)+'">'+copyNames[copy]+'</div>';
   const rightNotice='<div class="vertical" style="'+rect(1074,151,69,531)+'">READ THE APPROVED NOTICE ON REVERSE</div>';
   const make=(copy,side='',bottom='')=>{
-    const art='<main class="sheet" data-group="'+copy+'" data-copy="'+copy+' front"><div class="art"><img alt="2014 Virginia Uniform Summons reference artwork" src="'+source(copy==='court'?'court':'core')+'">'+agencyLine+common+copyHeader(copy)+side+bottom+(copy==='defendant'?rightNotice:'')+(copy==='court'?'':'<div class="reference-footer" style="'+rect(230,927,832,15)+'">'+copyNames[copy]+' · Reference layout from 2014 artwork</div>')+'</div>'+footer(copyNames[copy])+'</main>';
+    const common=getSummonsPlacements(s,{...options,copy}).entries.map(renderField).join('');
+    const art='<main class="sheet" data-label="'+copyNames[copy]+'" data-group="'+copy+'" data-copy="'+copy+' front"'+(copy==='court'?'':' hidden')+'><div class="art"><img alt="2014 Virginia Uniform Summons reference artwork" src="'+source(copy==='court'?'court':'core')+'">'+agencyLine+common+copyHeader(copy)+side+bottom+(copy==='defendant'?rightNotice:'')+(copy==='court'?'':'<div class="reference-footer" style="'+rect(230,927,832,15)+'">'+copyNames[copy]+'</div>')+'</div>'+footer(copyNames[copy])+'</main>';
     return art;
   };
-  return '<!doctype html><html><head><meta charset="utf-8"><title>Summons print preview — '+esc(s.case_number||s.summons_number)+'</title><style>'+stylesheet+'</style></head><body data-no-company-footer="true"><div class="toolbar"><strong>Print preview</strong>'+[['all','All copies'],['court','Court'],['defendant','Defendant'],['agency','Agency'],['officer','Officer']].map(([key,name])=>'<button data-select="'+key+'" aria-pressed="false" onclick="setCopy(\''+key+'\')">'+esc(name)+'</button>').join('')+'<button id="print-copies" onclick="printCopies()">Print selected copies</button><span id="fit-warning" class="fit-warning" hidden></span><button onclick="window.close()">Close</button><span class="warning">Uses the supplied 2014 court artwork. Current approved copies and defendant reverse are not verified; reference only, not for service or filing.</span></div>'+make('court')+make('defendant',defendantLeft,defendantBottom)+make('agency',agencyLeft,agencyBottom)+make('officer',officerLeft,officerBottom)+'<script>'+scripts+'</script></body></html>';
+  return '<!doctype html><html><head><meta charset="utf-8"><title>Summons print preview — '+esc(s.case_number||s.summons_number)+'</title><style>'+stylesheet+'</style></head><body data-no-company-footer="true"><div class="toolbar"><strong>Summons print queue</strong>'+[['court','Court copy'],['defendant','Defendant copy'],['agency','Agency copy'],['officer','Officer copy']].map(([key,name])=>'<button type="button" data-select="'+key+'" aria-pressed="false">'+esc(name)+'</button>').join('')+'<div id="print-progress" class="print-progress" role="status"></div><button id="print-copies" type="button">Print current copy</button><button id="confirm-next" type="button" hidden>Confirm printed → Next copy</button><button onclick="window.close()">Close</button><span id="fit-warning" class="fit-warning" hidden></span><span class="warning">Current approved Virginia form and defendant reverse have not been verified. Do not serve or file this template. For Brother PocketJet or similar thermal printer: select Letter, Landscape, one copy, actual size (or fit to printable area if necessary), and turn off browser headers and footers.</span></div>'+make('court')+make('defendant',defendantLeft,defendantBottom)+make('agency',agencyLeft,agencyBottom)+make('officer',officerLeft,officerBottom)+'<script>'+scripts+'</script></body></html>';
 }
 export function openVirginiaSummonsPrint(summons,options={}) {
   const printWindow=window.open('','','width=1250,height=960');
