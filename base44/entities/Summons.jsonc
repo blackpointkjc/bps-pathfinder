@@ -1027,6 +1027,10 @@
           ]
         }
       }
+    },
+    "issuing_agency_name": {
+      "type": "string",
+      "description": "Issuing agency name as entered; blank if not specified."
     }
   },
   "required": [
