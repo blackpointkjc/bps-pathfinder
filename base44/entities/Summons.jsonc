@@ -730,6 +730,303 @@
     "appearance_requirement": {
       "type": "string",
       "description": "Recorded court appearance instruction: required, prepayment authorized, or unknown"
+    },
+    "agency_incident_number": {
+      "type": "string",
+      "description": "Agency incident number",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
+    },
+    "agency_arrestee_number": {
+      "type": "string",
+      "description": "Agency arrestee number",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
+    },
+    "agency_arrest_type": {
+      "type": "string",
+      "description": "Agency arrest type code",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
+    },
+    "agency_weapon_classification": {
+      "type": "string",
+      "description": "Agency arrest weapon classification code",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
+    },
+    "agency_criminal_activity": {
+      "type": "string",
+      "description": "Agency criminal activity reporting code",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
+    },
+    "agency_drug_category": {
+      "type": "string",
+      "description": "Agency drug category code",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
+    },
+    "agency_multiple_clearances": {
+      "type": "string",
+      "description": "Agency multiple clearances / indictments code",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
+    },
+    "agency_ethnicity": {
+      "type": "string",
+      "description": "Agency ethnicity reporting code",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
+    },
+    "agency_residence_status": {
+      "type": "string",
+      "description": "Agency residence status code",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
+    },
+    "agency_under18_disposition": {
+      "type": "string",
+      "description": "Agency disposition for under-18 arrestee",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
+    },
+    "agency_ucr_code": {
+      "type": "string",
+      "description": "Agency UCR offense code",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user",
+                "data.pathfinder_command_access": true
+              }
+            },
+            {
+              "data.officer_email": "{{user.email}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        }
+      }
     }
   },
   "required": [

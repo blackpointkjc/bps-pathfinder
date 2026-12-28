@@ -957,6 +957,8 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
 
                 <SummonsSupplementalFields group="flags" data={formData} onChange={setFormData} />
 
+                <SummonsSupplementalFields group="agency" data={formData} onChange={setFormData} />
+
                 {/* Fines */}
                 <div className="space-y-4">
                   <h3 className="font-semibold text-lg border-b pb-2">Fine Amounts (Optional)</h3>

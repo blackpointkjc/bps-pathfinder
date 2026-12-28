@@ -10,6 +10,7 @@ const sections = {
   vehicle: ['Vehicle registration', [['vehicle_plate','Vehicle registration plate'],['vehicle_plate_state','Plate state'],['vehicle_registration_year','Registration year'],['vehicle_type','Vehicle body type'],['cdl_holder','CDL holder',choices]]],
   offense: ['Applicable law and additional offense details', [['violation_jurisdiction','Law jurisdiction',[['state','State'],['county','County'],['city','City'],['town','Town']]],['state_code_section','Virginia Code section'],['local_code_section','Local ordinance section'],['offense_zone','Offense zone']]],
   officer: ['Officer assignment', [['officer_precinct','Precinct / assignment']]],
+  agency: ["Agency reporting (when applicable)", [["agency_incident_number", "Agency incident number"], ["agency_arrestee_number", "Agency arrestee number"], ["agency_arrest_type", "Agency arrest type code"], ["agency_weapon_classification", "Agency arrest weapon classification code"], ["agency_criminal_activity", "Agency criminal activity reporting code"], ["agency_drug_category", "Agency drug category code"], ["agency_multiple_clearances", "Agency multiple clearances / indictments code"], ["agency_ethnicity", "Agency ethnicity reporting code"], ["agency_residence_status", "Agency residence status code"], ["agency_under18_disposition", "Agency disposition for under-18 arrestee"], ["agency_ucr_code", "Agency UCR offense code"]]],
   flags: ['Separate offense classifications', [['hazmat_status','Hazardous materials',choices],['fatality_status','Resulted in fatality',choices]]],
 };
 
@@ -29,6 +30,7 @@ export default function SummonsSupplementalFields({ group, data, onChange }) {
         </Select> : <Input id={key} value={data[key] ?? ''} onChange={event => change(key,event.target.value)} />}
       </div>)}
     </div>
+    {group === 'agency' && <p className="text-sm text-slate-600">Use the validated agency reporting codes only. These fields are printed on the agency copy, not the defendant copy.</p>}
     {group === 'flags' && (data.hazmat_resulted_fatality_yes === true || data.hazmat_resulted_fatality_no === true) && <p className="text-sm text-amber-700">This older record contains a combined hazardous-materials/fatality answer. Verify the two independent answers; the previous answer cannot establish either separately.</p>}
   </section>;
 }
