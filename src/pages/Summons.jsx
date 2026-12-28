@@ -14,7 +14,7 @@ import { FileText, Plus, Clock, Printer, Pencil } from "lucide-react";
 import { openVirginiaSummonsPrint } from "@/utils/virginiaSummonsPrint";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
-import RequiredAIReportReview from '@/components/reports/RequiredAIReportReview';
+import { saveSummonsRecord } from '@/lib/summonsSubmission';
 import { listDirectoryUsers } from '@/lib/appDirectory';
 import ActiveCallLinkField from '@/components/reports/ActiveCallLinkField';
 
@@ -184,42 +184,13 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
   };
 
   const createSummonsMutation = useMutation({
-    mutationFn: async (data) => {
-      let ipAddress = 'Unknown';
-      try {
-        const ipResponse = await fetch('https://api.ipify.org?format=json');
-        const ipData = await ipResponse.json();
-        ipAddress = ipData.ip;
-      } catch (error) {
-        console.error('Failed to get IP address:', error);
-      }
-
-      if (editingSummons?.id) {
-        return await updateLegalRecord('summons', editingSummons.id, {
-          ...data,
-          summons_number: editingSummons.summons_number,
-          officer_ip_address: ipAddress,
-        });
-      }
-
-      const summonsNumber = generateSummonsNumber();
-      
-      const summonsWithNumberAndIp = { 
-        ...data,
-        defendant_height_ft: data.defendant_height_ft ? parseFloat(data.defendant_height_ft) : undefined,
-        defendant_height_in: data.defendant_height_in ? parseFloat(data.defendant_height_in) : undefined,
-        defendant_weight: data.defendant_weight ? parseFloat(data.defendant_weight) : undefined,
-        fine_110_201: data.fine_110_201 ? parseFloat(data.fine_110_201) : undefined,
-        fine_114_129_237_civil: data.fine_114_129_237_civil ? parseFloat(data.fine_114_129_237_civil) : undefined,
-        fine_460_fixed_traffic: data.fine_460_fixed_traffic ? parseFloat(data.fine_460_fixed_traffic) : undefined,
-        fine_461_misdemeanor: data.fine_461_misdemeanor ? parseFloat(data.fine_461_misdemeanor) : undefined,
-        fine_462_drugs: data.fine_462_drugs ? parseFloat(data.fine_462_drugs) : undefined,
-        summons_number: summonsNumber,
-        officer_ip_address: ipAddress,
-      };
-      
-      return await base44.entities.Summons.create(summonsWithNumberAndIp);
-    },
+    mutationFn: (data) => saveSummonsRecord({
+      data,
+      editingSummons,
+      generateNumber: generateSummonsNumber,
+      create: (payload) => base44.entities.Summons.create(payload),
+      update: (id, payload) => updateLegalRecord('summons', id, payload),
+    }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['allSummons'] });
       resetForm();
@@ -329,6 +300,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!canSubmit || createSummonsMutation.isPending) return;
     createSummonsMutation.mutate(formData);
   };
 
@@ -406,7 +378,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                 <ActiveCallLinkField formData={formData} setFormData={setFormData} />
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                   <p className="text-sm text-blue-900 font-medium">
-                    Complete all required fields. This form creates an official Virginia Uniform Summons.
+                    Complete all required fields and verify the defendant information, offense details, dates and charge code before issuing.
                   </p>
                 </div>
 
@@ -1135,7 +1107,6 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                   >
                     Cancel
                   </Button>
-                  <RequiredAIReportReview />
                   <Button
                     type="submit"
                     disabled={createSummonsMutation.isPending}
