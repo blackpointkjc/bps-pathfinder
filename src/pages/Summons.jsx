@@ -690,7 +690,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
 
                   <div className="grid md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="violation_law_section">Violation of Law Section</Label>
+                      <Label htmlFor="violation_law_section">Previously recorded / general law section</Label>
                       <Input
                         id="violation_law_section"
                         value={formData.violation_law_section}
@@ -698,7 +698,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>County/City/Town</Label>
+                      <Label>Offense locality type (not law jurisdiction)</Label>
                       <div className="flex gap-4 pt-2">
                         <div className="flex items-center gap-2">
                           <Checkbox
@@ -1016,6 +1016,9 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                     onClick={resetForm}
                   >
                     Cancel
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => printSummons(formData)}>
+                    <Printer className="w-4 h-4 mr-2" /> Review print layout
                   </Button>
                   <Button
                     type="submit"
