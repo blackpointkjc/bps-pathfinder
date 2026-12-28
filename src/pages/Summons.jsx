@@ -285,7 +285,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
         <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div>
             <h1 className="mb-2 text-2xl font-black text-white md:text-3xl">VA Uniform Summons</h1>
-            <p className="text-sm md:text-base text-slate-600">Record summons details and review the printable worksheet</p>
+            <p className="text-sm md:text-base text-slate-600">Record summons details and preview individual copies</p>
           </div>
           <Button
             onClick={() => {
@@ -309,7 +309,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
             </CardHeader>
             <CardContent className="p-6">
               <form onSubmit={handleSubmit} className="space-y-6">
-                <div className="rounded border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">Record details here; the printable output is a review worksheet, not an approved Virginia Uniform Summons. Transfer to the current agency-approved form before issuance.</div>
+                <div className="rounded border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">The print preview uses the supplied 2014 court-copy artwork. The current approved form and defendant reverse must still be verified before service or filing.</div>
                 <ActiveCallLinkField formData={formData} setFormData={setFormData} />
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                   <p className="text-sm text-blue-900 font-medium">
@@ -1018,7 +1018,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                     Cancel
                   </Button>
                   <Button type="button" variant="outline" onClick={() => printSummons(formData)}>
-                    <Printer className="w-4 h-4 mr-2" /> Review print layout
+                    <Printer className="w-4 h-4 mr-2" /> Preview summons copies
                   </Button>
                   <Button
                     type="submit"
@@ -1101,7 +1101,7 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
                       onClick={() => printSummons(summons)}
                     >
                       <Printer className="w-4 h-4 mr-2" />
-                      Print / Review Draft
+                      Preview / Print Copies
                     </Button>
                   </div>
                 </div>
