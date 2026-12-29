@@ -51,7 +51,7 @@ test('historical records keep missing fields blank and long charges remain intac
  assert.equal(map.charge,long);assert.equal(map.agency,'');
  const doc=buildVirginiaSummonsHtml({hazmat_resulted_fatality_yes:true,violation_charge_description:long});
  assert.doesNotMatch(doc,/Legacy combined|Additional recorded details|See addendum/);
- assert.match(doc,/fitVisible/);assert.match(doc,/printButton.disabled = busy \|\| !!issues.size/);
+ assert.match(doc,/fitVisible/);assert.match(doc,/printButton.disabled = busy \|\| !ready.has\(current\) \|\| !!issues.size/);
  assert.equal((doc.match(/<main class="sheet"/g)||[]).length,4);
  assert.match(buildVirginiaSummonsHtml({violation_charge_description:long}),new RegExp(long));
 });
