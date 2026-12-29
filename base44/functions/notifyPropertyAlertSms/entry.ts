@@ -37,7 +37,12 @@ async function sendCompanyEmail({ to, subject, body, html = false, from, replyTo
   const cfg = companyGraphConfig(), sender = from || cfg.sender;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(to || ""))) throw Error("A valid email recipient is required.");
   const token = await getCompanyGraphToken();
-  const response = await fetch(GRAPH + "/users/" + encodeURIComponent(sender) + "/sendMail", { method: "POST", headers: { Authorization: "Bearer " + token, "content-type": "application/json" }, signal: AbortSignal.timeout(15e3), body: JSON.stringify({ message: { subject: String(subject || "Pathfinder notification").slice(0, 250), body: { contentType: html ? "HTML" : "Text", content: String(body || "") }, from: { emailAddress: { address: sender, name: "BlackPoint Pathfinder" } }, replyTo: [{ emailAddress: { address: replyTo || sender } }], toRecipients: [{ emailAddress: { address: String(to).trim() } }] }, saveToSentItems: true }) });
+  let response;
+  try {
+    response = await fetch(GRAPH + "/users/" + encodeURIComponent(sender) + "/sendMail", { method: "POST", headers: { Authorization: "Bearer " + token, "content-type": "application/json" }, signal: AbortSignal.timeout(15e3), body: JSON.stringify({ message: { subject: String(subject || "Pathfinder notification").slice(0, 250), body: { contentType: html ? "HTML" : "Text", content: String(body || "") }, from: { emailAddress: { address: sender, name: "BlackPoint Pathfinder" } }, replyTo: [{ emailAddress: { address: replyTo || sender } }], toRecipients: [{ emailAddress: { address: String(to).trim() } }] }, saveToSentItems: true }) });
+  } catch (error) {
+    throw Error("Delivery state unknown: Graph send request did not complete; do not automatically resend.");
+  }
   if (response.status !== 202) {
     const data = await response.json().catch(() => ({}));
     throw Error("Company Graph email was not accepted (" + response.status + "): " + String(data?.error?.code || "sendMail failed") + ".");
@@ -183,7 +188,7 @@ Deno.serve(async (req) => {
     const userByEmail = new Map((users || []).filter((user2) => user2?.email).map((user2) => [lower(user2.email), user2]));
     const recipients = /* @__PURE__ */ new Map();
     const addRecipient = (user2, type) => {
-      if (!user2?.email || user2.termination_date || lower(user2.employment_status) === "terminated") return;
+      if (!user2?.email || user2.disabled || user2.termination_date || ["terminated","suspended","denied"].includes(lower(user2.employment_status)) || ["terminated","suspended","denied"].includes(lower(user2.account_status))) return;
       const email = lower(user2.email);
       const current = recipients.get(email);
       if (!current || RECIPIENT_PRIORITY[type] > RECIPIENT_PRIORITY[current.type]) recipients.set(email, { user: user2, type });
@@ -216,12 +221,12 @@ Deno.serve(async (req) => {
     const incident = call?.incident || alert.callIncident || "Call for service";
     const callLocation = call?.location || alert.callLocation || property?.address || "location unavailable";
     const message = `BLACK POINT PROPERTY CALL: ${propertyName} | ${incident} | ${callLocation} | CAD ${cadNumber}. Open Pathfinder CAD for details.`;
-    const results = { channel: "email", provider: "microsoft_graph", sent: 0, skipped_sent: 0, failed: 0, recipients: recipients.size };
+    const results = { channel: "email", provider: "microsoft_graph", sent: 0, skipped_sent: 0, failed: 0, unknown: 0, recipients: recipients.size };
     for (const [email, recipient] of recipients.entries()) {
       const existing = await base44.asServiceRole.entities.PropertyAlertSmsDelivery.filter({
         property_alert_id: propertyAlertId,
         recipient_email: email
-      }, "-created_date", 10).catch(() => []);
+      }, "-created_date", 10);
       const sentReceipt = (existing || []).find((row) => row.status === "sent" && row.provider === "microsoft_graph");
       if (sentReceipt) {
         results.skipped_sent += 1;
@@ -229,49 +234,68 @@ Deno.serve(async (req) => {
       }
       const latestReceipt = (existing || [])[0] || null;
       const latestAttempt = latestReceipt?.attempted_at ? new Date(latestReceipt.attempted_at).getTime() : 0;
+      if (latestReceipt?.status === "failed" && latestReceipt?.provider === "microsoft_graph" && /delivery state unknown|delivery state is unknown/i.test(String(latestReceipt.error || ""))) {
+        results.unknown += 1;
+        continue;
+      }
       if (latestReceipt?.status === "failed" && latestReceipt?.provider === "microsoft_graph" && Number.isFinite(latestAttempt) && Date.now() - latestAttempt < 5 * 60 * 1e3) {
         results.failed += 1;
         continue;
       }
-      if(!remainsFresh())break;
-      const attemptedAt = (/* @__PURE__ */ new Date()).toISOString();
+      if (!remainsFresh()) break;
+      const attemptedAt = new Date().toISOString();
+      const ledger = base44.asServiceRole.entities.PropertyAlertSmsDelivery;
+      const data = {
+        property_alert_id: propertyAlertId,
+        call_id: String(alert.callId || ""),
+        recipient_email: email,
+        recipient_type: recipient.type,
+        phone_last4: "",
+        status: "failed",
+        provider: "microsoft_graph",
+        provider_message_id: "",
+        sent_at: null,
+        attempted_at: attemptedAt,
+        error: "Delivery state unknown: email attempt started; provider acceptance not yet recorded."
+      };
+      // Persist an intent before any send so a crash or ambiguous transport
+      // outcome never leads to a blind resend or an incorrect sent receipt.
+      let receipt;
       try {
-        const provider = await sendCompanyEmail({ to: email, subject: "Pathfinder property alert \u2014 " + propertyName, body: message });
-        const data = {
-          property_alert_id: propertyAlertId,
-          call_id: String(alert.callId || ""),
-          recipient_email: email,
-          recipient_type: recipient.type,
-          phone_last4: "",
-          status: "sent",
-          provider: "microsoft_graph",
-          provider_message_id: provider.request_id,
-          attempted_at: attemptedAt,
-          sent_at: (/* @__PURE__ */ new Date()).toISOString(),
-          error: ""
-        };
-        if (latestReceipt?.id) await base44.asServiceRole.entities.PropertyAlertSmsDelivery.update(latestReceipt.id, data);
-        else await base44.asServiceRole.entities.PropertyAlertSmsDelivery.create(data);
+        receipt = latestReceipt?.id ? await ledger.update(latestReceipt.id, data) : await ledger.create(data);
+      } catch (error) {
+        results.failed += 1;
+        console.warn("Property alert email not attempted: delivery ledger unavailable", error?.message || error);
+        continue;
+      }
+      const receiptId = receipt?.id || latestReceipt?.id;
+      if (!receiptId) { results.failed += 1; continue; }
+      if (!remainsFresh()) {
+        await ledger.update(receiptId, {error:"Alert expired before send; no email was attempted."}).catch(() => null);
+        results.failed += 1;
+        continue;
+      }
+      let provider;
+      try {
+        provider = await sendCompanyEmail({to: email, subject: "Pathfinder property alert — " + propertyName, body: message});
+      } catch (error) {
+        const errorMessage = String(error?.message || error || "Graph email send failed").slice(0, 1000);
+        await ledger.update(receiptId, {error:errorMessage}).catch(() => null);
+        if (/delivery state unknown|delivery state is unknown/i.test(errorMessage)) results.unknown += 1;
+        else results.failed += 1;
+        continue;
+      }
+      try {
+        await ledger.update(receiptId, { status: "sent", provider_message_id: provider.request_id, sent_at: new Date().toISOString(), error: "" });
         results.sent += 1;
       } catch (error) {
-        const errorMessage = String(error?.message || error || "Graph email send failed").slice(0, 1e3);
-        const data = {
-          property_alert_id: propertyAlertId,
-          call_id: String(alert.callId || ""),
-          recipient_email: email,
-          recipient_type: recipient.type,
-          phone_last4: "",
-          status: "failed",
-          provider: "microsoft_graph",
-          attempted_at: attemptedAt,
-          error: errorMessage
-        };
-        if (latestReceipt?.id) await base44.asServiceRole.entities.PropertyAlertSmsDelivery.update(latestReceipt.id, data).catch(() => null);
-        else await base44.asServiceRole.entities.PropertyAlertSmsDelivery.create(data).catch(() => null);
-        results.failed += 1;
+        // Graph accepted the request, but we cannot verify the durable receipt.
+        // Leave the pre-send unknown marker in place and do not resend.
+        results.unknown += 1;
+        console.warn("Graph accepted property alert but receipt update failed", error?.message || error);
       }
     }
-    return Response.json({ success: true, ...results });
+    return Response.json({ success: results.failed === 0 && results.unknown === 0, ...results });
   } catch (error) {
     console.error("notifyPropertyAlertSms failed", error?.message || error);
     return Response.json({ error: error?.message || "Unable to send property-call email notifications" }, { status: 500 });

@@ -6,6 +6,7 @@ new Function('createClientFromRequest','Deno',code)(()=>sdk,{serve:fn=>handler=f
 async function call(user){actor=user;sdk.auth.me=async()=>actor;const r=await handler(new Request('https://example.test',{method:'POST',headers:{'content-type':'application/json',...(user?{authorization:'Bearer test-fixture'}:{})},body:JSON.stringify({scheduled:true})}));return{status:r.status,...await r.json()};}
 assert.equal((await call(null)).status,403,'A scheduled flag cannot authorize a visitor');
 assert.equal((await call({id:'client',role:'client',additional_roles:['client']})).status,401,'A scheduled flag cannot bypass portal authentication');
+presenceReads=0; // Count only scheduler checks; ordinary portal authentication still reads sessions.
 const service=await call({id:'verified-service',role:'dispatch',is_service:true});
 assert.equal(service.status,200,JSON.stringify(service));assert.equal(service.reason,'recent_source_poll');
 const admin=await call({id:'6ae7d733d4b1a647cd3e6f38',role:'admin'});
