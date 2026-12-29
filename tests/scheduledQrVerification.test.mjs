@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {verifySchedule,publishedShift,shiftInterval}=await import('data:text/javascript;base64,'+Buffer.from(readFileSync('base44/shared/qrScheduleVerification.ts','utf8')).toString('base64'));
+const s={id:'shift',officer_email:'officer@example.test',location:'Creighton',shift_date:'2026-12-29',start_time:'20:30',end_time:'02:30'};
+const cp=[{id:'a',property_site:'Creighton',checkpoint_name:'Exterior',is_required:true},{id:'b',property_site:'Creighton',checkpoint_name:'Interior',is_required:true}];
+const rule={property_site:'Creighton',qr_required:true,required_checkpoint_ids:['a'],qr_frequency_minutes:60,qr_window_minutes:30};
+const start=Date.parse('2026-12-30T01:30:00Z'), end=start+6*3600000, now=start+2*3600000;
+const entry={officer_email:s.officer_email,location:'Creighton',clock_in:new Date(start).toISOString()};
+test('published overnight shift anchors verification to schedule, not first scan',()=>{assert.deepEqual(shiftInterval(s),{start,end});const r=verifySchedule(s,rule,cp,[],[entry],now);assert.equal(r.verification_status,'missed');assert.equal(r.total_missed_required,2);assert.equal(r.pending_required,4);});
+test('zero scans and no attendance are visible, not false officer findings',()=>{const r=verifySchedule(s,rule,cp,[],[],now);assert.equal(r.verification_status,'attendance_unverified');assert.equal(r.total_missed_required,2);});
+test('future windows pending; approved duration override selects correct checkpoints',()=>{const r=verifySchedule(s,{...rule,qr_schedule_requirements:[{duration_minutes:360,required_checkpoint_ids:['b']}]},cp,[],[],start-1000);assert.equal(r.verification_status,'pending');assert.equal(r.pending_required,6);assert.equal(r.required_rounds[0].items[0].checkpoint_id,'b');});
+test('valid scan matches original window; duplicate or outside shift does not count',()=>{const scans=[{id:'valid',property_site:'Creighton',officer_email:s.officer_email,checkpoint_id:'a',scan_status:'success',scanned_at:new Date(start+60000).toISOString()},{id:'duplicate',property_site:'Creighton',officer_email:s.officer_email,checkpoint_id:'a',scan_status:'duplicate',scanned_at:new Date(start+3600000).toISOString()}];const r=verifySchedule(s,rule,cp,scans,[entry],now);assert.equal(r.total_successful_scans,1);assert.equal(r.total_missed_required,1);assert.equal(r.total_duplicates,1);});
+test('draft, held, and called-out shifts excluded',()=>{const week={week_start_date:'2026-12-27',week_end_date:'2027-01-02',is_ready:true};assert.equal(publishedShift(s,[week]),true);assert.equal(publishedShift(s,[{...week,is_ready:false}]),false);assert.equal(publishedShift(s,[{...week,unpublished_officer_emails:[s.officer_email]}]),false);assert.equal(publishedShift({...s,attendance_status:'called_out'},[week]),false);});
