@@ -1,8 +1,14 @@
 import fs from 'node:fs';import assert from 'node:assert/strict';import{transformSync}from'esbuild';
-let handler,connected=false,revoked=false,stale=false,role="admin";
-const sdk={auth:{me:async()=>null},entities:{SystemScanRun:{list:async()=>[]}},asServiceRole:{entities:{PortalAuthSession:{filter:async()=>connected?[{user_id:'staff',revoked,last_connected_at:new Date(Date.now()-(stale?8*60000:0)).toISOString()}]:[]},User:{filter:async()=>[{id:'staff',role,portal_approved:true}]},CadCounter:{filter:async()=>[{id:'counter',last_source_poll_at:new Date(Date.now()-1000).toISOString(),last_source_poll_status:'success'}]}}}};
+let handler,actor=null,presenceReads=0;
+const sdk={auth:{me:async()=>actor},entities:{PortalAuthSession:{list:async()=>[]}},asServiceRole:{entities:{PortalAuthSession:{filter:async()=>{presenceReads++;return []}},CadCounter:{filter:async()=>[{id:'counter',last_source_poll_at:new Date(Date.now()-1000).toISOString(),last_source_poll_status:'success'}]}}}};
 const code=transformSync(fs.readFileSync('base44/functions/ingestGractivecalls/entry.ts','utf8').replace(/^import .*;\n/gm,''),{loader:'ts',format:'esm'}).code;
 new Function('createClientFromRequest','Deno',code)(()=>sdk,{serve:fn=>handler=fn,env:{has:()=>false,get:()=>undefined}});
-async function call(token){sdk.auth.me=async()=>token?{id:'verified-service',role:'dispatch',is_service:true}:null;const r=await handler(new Request('https://example.test',{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer service-test'}:{})},body:JSON.stringify({scheduled:true})}));return{status:r.status,...await r.json()};}
-assert.equal((await call(false)).status,403,'A scheduled flag cannot authorize a visitor');assert.equal((await call(true)).reason,'no_connected_portal_staff');connected=true;stale=true;assert.equal((await call(true)).reason,'no_connected_portal_staff');stale=false;revoked=true;assert.equal((await call(true)).reason,'no_connected_portal_staff');revoked=false;role='client';assert.equal((await call(true)).reason,'no_connected_portal_staff');role='admin';const r=await call(true);assert.equal(r.status,200,JSON.stringify(r));assert.equal(r.reason,'recent_source_poll');
-console.log('PASS: authenticated scheduler polls only when a staff session is connected; a public scheduled flag remains forbidden.');
+async function call(user){actor=user;sdk.auth.me=async()=>actor;const r=await handler(new Request('https://example.test',{method:'POST',headers:{'content-type':'application/json',...(user?{authorization:'Bearer test-fixture'}:{})},body:JSON.stringify({scheduled:true})}));return{status:r.status,...await r.json()};}
+assert.equal((await call(null)).status,403,'A scheduled flag cannot authorize a visitor');
+assert.equal((await call({id:'client',role:'client',additional_roles:['client']})).status,401,'A scheduled flag cannot bypass portal authentication');
+const service=await call({id:'verified-service',role:'dispatch',is_service:true});
+assert.equal(service.status,200,JSON.stringify(service));assert.equal(service.reason,'recent_source_poll');
+const admin=await call({id:'6ae7d733d4b1a647cd3e6f38',role:'admin'});
+assert.equal(admin.status,200,JSON.stringify(admin));assert.equal(admin.reason,'recent_source_poll');
+assert.equal(presenceReads,0,'Authorized server scheduler never depends on staff presence');
+console.log('PASS: authorized scheduler reaches shared cadence with no staff connection; unauthorized scheduled flags remain forbidden.');

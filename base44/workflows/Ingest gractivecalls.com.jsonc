@@ -1,6 +1,6 @@
 {
   "name": "Ingest gractivecalls.com",
-  "description": "Six bounded presence-gated checks per supported five-minute cycle, with 35-second waits to leave runtime headroom; signed-in browser watchdog recovers missed cycles. No GRAC fetch without connected authorized staff.",
+  "description": "Six bounded authenticated server checks per supported five-minute cycle, including when no staff browser is connected; 35-second waits leave runtime headroom and the signed-in browser watchdog recovers missed cycles.",
   "trigger": {
     "condition": null,
     "config": {

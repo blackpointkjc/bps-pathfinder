@@ -221,19 +221,6 @@ function isTimelyPropertyDetection(call, detectedAt=Date.now()) {
   const received=gracUtc(call?.time_received);
   return isFreshLivePropertyCall(call)&&Number.isFinite(received)&&Number.isFinite(detectedAt)&&detectedAt-received>=-60000&&detectedAt-received<15*60000;
 }
-async function hasConnectedPortalStaff(base44) {
-  const db=base44.asServiceRole.entities;
-  const cutoff=new Date(Date.now()-7*60000).toISOString();
-  const sessions=await db.PortalAuthSession.filter({revoked:false,$or:[{last_connected_at:{$gte:cutoff}},{last_activity_at:{$gte:cutoff}}]},'-last_activity_at',100);
-  const ids=[...new Set((sessions||[]).filter(row=>!row.revoked&&gracUtc(row.last_connected_at||row.last_activity_at)>=Date.parse(cutoff)).map(row=>row.user_id).filter(Boolean))];
-  if(!ids.length)return false;
-  const users=await db.User.filter({id:{$in:ids}},'-created_date',100);
-  return (users||[]).some(user=>{
-    const roles=(user.additional_roles||[]).map(role=>String(role).toLowerCase());
-    const excluded=['client','student','pending','visitor'];
-    return ids.includes(user.id)&&!user.is_service&&!user.disabled&&!user.termination_date&&user.portal_approved!==false&&!['terminated','suspended','denied'].includes(String(user.employment_status||user.account_status||'').toLowerCase())&&!excluded.includes(String(user.role||'').toLowerCase())&&!excluded.includes(String(user.user_type||user.account_type||'').toLowerCase())&&!roles.some(role=>excluded.includes(role))&&(user.role==='admin'||roles.length>0||['investigator','reviewer'].includes(user.ps_role));
-  });
-}
 var normalizeStatus = (raw) => {
   const value = String(raw || "").trim().toUpperCase();
   if (/^(CLEARED|CANCELLED|CANCELED|CLOSED|COMPLETED|RESOLVED)(?:$|\s|\s*[-·:])/.test(value)) return 'Cleared';
@@ -1074,6 +1061,48 @@ async function repairRecentPropertyAnnouncementEvents(base44,alerts,calls,monito
 function canCloseMissingAgencyCall(row,confirmedAgencies){
  return ['richmond','henrico','chesterfield'].includes(String(row?.source||'').toLowerCase())&&confirmedAgencies.has(String(row?.agency||'').toUpperCase())&&!row.public_request_id&&!row.manual_dismissed;
 }
+// Recover notifications that were never attempted or were definitively refused.
+ // Keep the original 15-minute incident freshness rule and bound retries to
+ // avoid duplicate mail, historical alert storms and extra requests per poll.
+function propertyNotificationRetryDue(alert, receipts, now) {
+  const createdAt = gracUtc(alert.created_date);
+  if (!Number.isFinite(createdAt) || now - createdAt < 90000) return false;
+  if (!receipts.length) return true;
+  return receipts.some(receipt => receipt.status === "failed"
+    && !/delivery state unknown|delivery state is unknown/i.test(String(receipt.error || ""))
+    && Number.isFinite(gracUtc(receipt.attempted_at))
+    && now - gracUtc(receipt.attempted_at) >= 5 * 60000
+    && !receipts.some(other => other.status === "sent" && other.recipient_email === receipt.recipient_email && other.provider === "microsoft_graph"));
+}
+async function recoverRecentPropertyNotifications(base44, alerts, currentCalls, now) {
+  const fresh = alerts.filter(alert => {
+    const call = currentCalls.get(String(alert.callId));
+    return alert.is_test !== true
+      && !["resolved", "false_alarm", "test", "inactive", "closed"].includes(lower(alert.lifecycle_status))
+      && isTimelyPropertyDetection(call, gracUtc(alert.created_date))
+      && isTimelyPropertyDetection(call, now)
+      && now - gracUtc(alert.created_date) >= 90000;
+  });
+  if (!fresh.length) return;
+  const ids = fresh.map(alert => String(alert.id));
+  const receipts = await base44.asServiceRole.entities.PropertyAlertSmsDelivery.filter({property_alert_id: {$in: ids}}, "-attempted_at", 1000);
+  const grouped = new Map();
+  for (const receipt of receipts || []) {
+    const key = String(receipt.property_alert_id);
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(receipt);
+  }
+  const due = fresh.filter(alert => propertyNotificationRetryDue(alert, grouped.get(String(alert.id)) || [], now)).slice(0, 2);
+  for (const alert of due) {
+    try {
+      const result = await base44.asServiceRole.functions.invoke("notifyPropertyAlertSms", {property_alert_id: alert.id});
+      if (result?.data?.success === false || result?.data?.failed > 0)
+        console.warn("Property alert email delivery remains unconfirmed", {property_alert_id: alert.id, failed: result?.data?.failed});
+    } catch (error) {
+      console.warn("Property alert email recovery deferred", error?.message || error);
+    }
+  }
+}
 async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new Set()) {
   const started = Date.now();
   const incomingKeys=[...new Set(incoming.map(externalKey).filter(Boolean))];
@@ -1261,6 +1290,9 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
   }
   for (const call of createdCalls) if (isFreshLivePropertyCall(call)) currentCalls.set(String(call.id), call);
   try{await repairRecentPropertyAnnouncementEvents(base44,alerts,[...currentCalls.values()],monitored,closedIds);}catch(error){alertFailures++;console.error('Property announcement recovery deferred to next poll',error?.message||error);}
+  // Delivery recovery must also run on the lightweight path used by every
+  // scheduled poll, not just the rarely used full reconciliation path.
+  waitUntil(recoverRecentPropertyNotifications(base44, alerts, currentCalls, Date.now()).catch(error => console.warn("Property alert delivery recovery deferred", error?.message || error)));
   const properties = new Map(monitored.map((property) => [String(property.id), property]));
   const candidates = alerts.filter((alert) => {
     if (!currentCalls.has(String(alert.callId)) || alert.is_test === true || ["resolved", "false_alarm", "test", "inactive", "closed"].includes(String(alert.lifecycle_status || "").toLowerCase())) return false;
@@ -1331,12 +1363,9 @@ async function handleGracIngestion(req) {
     const isInternalUser = !restrictedRoles.has(primaryRole) && String(user.employment_status || "active").trim().toLowerCase() !== "terminated";
     const hasCadAccess = primaryRole === "admin" || primaryRole === "dispatch" || user.dispatch_role === true || roles.has("dispatch") || roles.has("cad_access") || roles.has("full_access");
     if (!isInternalUser && !hasCadAccess) return Response.json({ error: "Forbidden" }, { status: 403 });
-    if(scheduledRun) {
-      let connected=false;
-      try { connected=await hasConnectedPortalStaff(base44); }
-      catch(error){console.warn("GRAC presence check unavailable; source poll paused",error?.message);}
-      if(!connected)return Response.json({success:true,skipped:true,reason:"no_connected_portal_staff"});
-    }
+    // The authenticated server scheduler must maintain CAD and monitored-property
+    // ingestion independently of browser presence. Browser sessions still use
+    // the ordinary portal authorization above and the shared ingestion lease.
     const lease = await acquireIngestionLease(base44, scheduledRun);
     if (!lease) {
       return Response.json({ success: true, skipped: true, reason: "GRAC synchronization already in progress" });

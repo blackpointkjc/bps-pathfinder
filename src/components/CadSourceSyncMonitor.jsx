@@ -21,8 +21,8 @@ export default function CadSourceSyncMonitor({ user }) {
     let lastSyncAttemptAt = 0;
     let lastResumeAt = 0;
     const sync = async () => {
-      // Continue a conservative best-effort sync while minimized. Browsers may
-      // suspend an entire hidden tab, so the server checks for recently connected staff before polling.
+      // Browsers may suspend hidden tabs. The authenticated server job polls
+      // independently of browser presence; this visible-tab watchdog is supplemental.
       if (!active || running || !navigator.onLine || document.visibilityState !== 'visible') return;
       const minimumInterval = 45_000;
       const health=getBase44RequestHealth();
