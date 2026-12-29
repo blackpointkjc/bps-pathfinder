@@ -309,7 +309,6 @@ export default function Summons({ sharedSearch, onSharedSearchChange }) {
             </CardHeader>
             <CardContent className="p-6">
               <form onSubmit={handleSubmit} className="space-y-6">
-                <div className="rounded border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">Draft template — approval of the current form and reverse is pending.</div>
                 <ActiveCallLinkField formData={formData} setFormData={setFormData} />
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                   <p className="text-sm text-blue-900 font-medium">

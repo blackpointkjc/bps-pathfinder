@@ -13,9 +13,10 @@ test('print preview uses supplied court artwork and distinct common art for the 
  for(const copy of ['defendant front','agency front','officer front'])assert.match(section(doc,copy),/vus-2014-core\.png/);
  assert.ok(existsSync('public/summons-templates/vus-2014-court.png'));
  assert.ok(existsSync('public/summons-templates/vus-2014-core.png'));
- assert.match(doc,/Draft template: current approved form/);
+ assert.doesNotMatch(doc,/Draft template|draft-mark|>DRAFT<|Do not serve or file until approved/i);
+ assert.doesNotMatch(readFileSync("src/pages/Summons.jsx","utf8"),/Draft template — approval/);
  assert.doesNotMatch(doc,/UNVERIFIED FORM|NOT FOR SERVICE OR FILING|READ THE APPROVED NOTICE ON REVERSE|Current approved waiver language not supplied|This reference does not establish/);
- for(const copy of ['court front','defendant front','agency front','officer front'])assert.equal((section(doc,copy).match(/>DRAFT</g)||[]).length,1);
+ for(const copy of ['court front','defendant front','agency front','officer front'])assert.doesNotMatch(section(doc,copy),/DRAFT|Unverified form|Not for service or filing|Reference layout from 2014 artwork/i);
  assert.doesNotMatch(doc,/2014 REFERENCE|Reference layout from 2014 artwork/);
  assert.equal((doc.match(/<main class="sheet"/g)||[]).length,4);
  assert.doesNotMatch(doc,/Additional recorded details|Legacy combined|See addendum|data-copy="defendant reverse"|Black Point/i);
