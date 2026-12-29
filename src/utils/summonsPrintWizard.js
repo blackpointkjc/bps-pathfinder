@@ -10,6 +10,9 @@ export function installSummonsPrintWizard() {
   const progress = byId('print-progress');
   const warning = byId('fit-warning');
   const confirmed = new Set();
+  const ready = new Set();
+  const loading = new Set();
+  const failed = new Set();
   let current = 0, busy = false, awaitingConfirmation = false;
   const title = document.title;
   const name = () => sheets[current].dataset.label;
@@ -29,10 +32,19 @@ export function installSummonsPrintWizard() {
         issues.add(el.dataset.fitLabel || 'Recorded field');
       }
     });
-    warning.textContent = issues.size ? 'These fields are too long for one page: ' + [...issues].join(', ') : '';
-    warning.hidden = !issues.size;
-    printButton.disabled = busy || !!issues.size;
+    warning.textContent = issues.size ? 'These fields are too long for one page: ' + [...issues].join(', ') : failed.has(current) ? 'Artwork did not load. Reload the print preview before retrying.' : '';
+    warning.hidden = !warning.textContent;
+    printButton.disabled = busy || !ready.has(current) || !!issues.size;
     return issues.size === 0;
+  }
+  function prepare(index) {
+    if (ready.has(index) || loading.has(index) || failed.has(index)) return;
+    loading.add(index);
+    Promise.all(Array.from(sheets[index].querySelectorAll('img')).map(img => img.decode())).then(() => {
+      loading.delete(index); ready.add(index); if (current===index) refresh();
+    }).catch(() => {
+      loading.delete(index); failed.add(index); if (current===index) refresh();
+    });
   }
   function refresh() {
     sheets.forEach((sheet, i) => {
@@ -45,7 +57,7 @@ export function installSummonsPrintWizard() {
       tab.textContent = sheets[i].dataset.label + (confirmed.has(i) ? ' ✓' : '');
     });
     document.title = title + ' — ' + name();
-    printButton.textContent = busy ? 'Opening print dialog…' : (awaitingConfirmation ? 'Print again: ' : 'Print: ') + name();
+    printButton.textContent = busy ? 'Opening print dialog…' : !ready.has(current) ? (failed.has(current) ? 'Artwork unavailable' : 'Loading copy…') : (awaitingConfirmation ? 'Print again: ' : 'Print: ') + name();
     nextButton.hidden = !awaitingConfirmation;
     nextButton.disabled = busy;
     cancelButton.hidden = !awaitingConfirmation;
@@ -56,19 +68,19 @@ export function installSummonsPrintWizard() {
       : confirmed.size === sheets.length ? 'All copies confirmed printed. Select any copy to reprint.'
       : 'Copy ' + (current + 1) + ' of ' + sheets.length + ' · ' + confirmed.size + ' confirmed printed. Review this copy, then open its print dialog.';
     fitVisible();
+    prepare(current);
   }
   function select(index) {
     if (busy || awaitingConfirmation || !sheets[index]) return;
     current = index;
     refresh();
   }
-  async function printCopy() {
-    if (busy || !fitVisible()) return;
+  function printCopy() {
+    if (busy || !ready.has(current) || !fitVisible()) return;
     busy = true;
     refresh();
     try {
-      await Promise.all(Array.from(sheets[current].querySelectorAll('img')).map(img => img.decode()));
-      if (!fitVisible()) return;
+      // Invoke the native print dialog directly from the approved click.
       window.print();
       awaitingConfirmation = true;
     } catch {
