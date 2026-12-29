@@ -1,0 +1,6 @@
+{
+ "name":"Scheduled QR patrol verification",
+ "description":"Reconcile published schedule-based QR requirements, including zero-scan shifts; retain missed obligations and notify authorized management.",
+ "trigger":{"config":{"trigger_type":"scheduled","schedule_mode":"interval","interval_value":15,"interval_unit":"minutes","timezone":"America/New_York","ends_type":"never"}},
+ "definition":{"document":{"dsl":"1.0.0","name":"scheduled_qr_verification","version":"1.0","namespace":"base44"},"do":[{"verify":{"call":"invoke_backend_function","with":{"function_name":"generateScheduledQRVerification","args":{"scheduled":true}},"then":"end"}}]}
+}

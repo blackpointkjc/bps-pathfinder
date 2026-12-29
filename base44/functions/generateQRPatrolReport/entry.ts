@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
       200
     );
     const existingByKey = {};
-    for (const r of existingReports) {
+    for (const r of existingReports.filter(r => !r.schedule_id)) {
       const k = r.shift_id ? `shift_${r.shift_id}` : `officer_${r.officer_email}_${r.report_date}`;
       existingByKey[k] = r;
     }

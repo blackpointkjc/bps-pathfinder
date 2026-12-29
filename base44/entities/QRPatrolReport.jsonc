@@ -153,6 +153,72 @@
     "team_window_end": {
       "type": "string",
       "format": "date-time"
+    },
+    "schedule_id": {
+      "type": "string"
+    },
+    "verification_version": {
+      "type": "number"
+    },
+    "required_rounds": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "verification_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "compliant",
+        "missed",
+        "attendance_unverified",
+        "configuration_issue",
+        "not_required"
+      ]
+    },
+    "attendance_verified": {
+      "type": "boolean"
+    },
+    "pending_required": {
+      "type": "number"
+    },
+    "successful_required": {
+      "type": "number"
+    },
+    "minimum_scans": {
+      "type": "number"
+    },
+    "minimum_shortfall": {
+      "type": "number"
+    },
+    "review_disposition": {
+      "type": "string",
+      "enum": [
+        "unreviewed",
+        "verified",
+        "excused",
+        "follow_up"
+      ]
+    },
+    "review_notes": {
+      "type": "string"
+    },
+    "reviewed_by": {
+      "type": "string"
+    },
+    "reviewed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "review_history": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "configuration_note": {
+      "type": "string"
     }
   },
   "required": [

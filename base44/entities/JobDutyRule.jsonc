@@ -72,6 +72,36 @@
     },
     "updated_by": {
       "type": "string"
+    },
+    "qr_schedule_requirements": {
+      "type": "array",
+      "description": "Optional exact scheduled duration overrides. Default policy applies otherwise.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "duration_minutes": {
+            "type": "number"
+          },
+          "required_checkpoint_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "qr_frequency_minutes": {
+            "type": "number"
+          },
+          "qr_window_minutes": {
+            "type": "number"
+          },
+          "qr_scans_per_shift": {
+            "type": "number"
+          },
+          "qr_required": {
+            "type": "boolean"
+          }
+        }
+      }
     }
   },
   "required": [
