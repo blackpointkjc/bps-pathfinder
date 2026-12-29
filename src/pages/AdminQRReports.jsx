@@ -1,3 +1,4 @@
+import ScheduledQRVerification from '@/components/qr/ScheduledQRVerification';
 import QRPatrolMap from '@/components/qr/QRPatrolMap';
 import { scanGpsLabel } from '@/lib/qrScanLocation';
 import { readQRReportScans,applyQRScanReportEvent } from '@/lib/qrReportScans';
@@ -15,6 +16,10 @@ import { format } from "date-fns";
 import { listOfficerDirectory } from '@/lib/appDirectory';
 
 export default function AdminQRReports() {
+ const [view,setView]=useState('verification');
+ return <div className="space-y-3"><nav className="flex flex-wrap gap-2"><Button variant={view==='verification'?'default':'outline'} onClick={()=>setView('verification')}>Schedule verification</Button><Button variant={view==='scans'?'default':'outline'} onClick={()=>setView('scans')}>Recorded scan activity</Button></nav>{view==='verification'?<ScheduledQRVerification/>:<LegacyQRScanReports/>}</div>;
+}
+function LegacyQRScanReports() {
   const [filterSite, setFilterSite] = useState("all");
   const [filterOfficer, setFilterOfficer] = useState("all");
   const [filterDate, setFilterDate] = useState(format(new Date(), 'yyyy-MM-dd'));
@@ -129,9 +134,9 @@ export default function AdminQRReports() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="bg-blue-600 p-2 rounded-xl"><QrCode className="w-6 h-6 text-white" /></div>
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold text-slate-900">QR Patrol Reports</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Recorded Scan Activity</h1>
           <p className="text-sm text-slate-500">
-            Live scan data · {groups.length} officer session{groups.length !== 1 ? 's' : ''} · 
+            Recorded activity only — use Schedule verification for required or missed patrols · {groups.length} officer session{groups.length !== 1 ? 's' : ''} · 
             last updated {dataUpdatedAt ? format(new Date(dataUpdatedAt), 'h:mm:ss a') : '—'}
           </p>
         </div>

@@ -1,3 +1,4 @@
+import QRScheduleRequirements from '@/components/qr/QRScheduleRequirements';
 import { useSearchParams } from 'react-router-dom';
 import AdminQRReports from '@/pages/AdminQRReports';
 import { QRCodeSVG } from 'qrcode.react';
@@ -40,6 +41,7 @@ function Editor({ entity, record, seed, queryKey, children, onSaved }) {
    if (entity === 'QRCheckpoint' && (!data.checkpoint_name?.trim() || !data.location_label?.trim())) throw new Error('Checkpoint name and location are required.');
    if (entity === 'GeneralPostOrder' && (!data.section_title?.trim() || !data.content?.trim())) throw new Error('Section title and instructions are required.');
    if (entity === 'JobDutyRule' && (Number(data.qr_frequency_minutes)<1 || Number(data.qr_window_minutes)<1 || Number(data.qr_scans_per_shift)<0)) throw new Error('Use positive scan intervals and a non-negative scan count.');
+   if (entity === 'JobDutyRule') {const rules=data.qr_schedule_requirements||[];if(new Set(rules.map(r=>Number(r.duration_minutes))).size!==rules.length||rules.some(r=>r.duration_minutes<1||r.qr_frequency_minutes<1||r.qr_window_minutes<1||r.qr_window_minutes>r.qr_frequency_minutes||r.qr_scans_per_shift<0))throw new Error('Use unique positive shift durations and valid patrol intervals/windows.');}
    if (savedId.current) await base44.entities[entity].update(savedId.current,data);
    else { const created = await base44.entities[entity].create(data); savedId.current = created.id; }
    setDirty(false);
@@ -150,6 +152,7 @@ export default function AdminOperationsWorkbench() {
          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Field label="Performance effective date"><input type="date" className={inputClass} value={draft.effective_date||''} onChange={event=>change('effective_date',event.target.value)}/></Field>{[['qr_frequency_minutes','Patrol interval (min)',1],['qr_window_minutes','Scan window (min)',1],['qr_scans_per_shift','Minimum scans / shift',0]].map(([field,label,min])=><Field key={field} label={label}><input type="number" min={min} className={inputClass} value={draft[field]??0} onChange={event=>change(field,Number(event.target.value))}/></Field>)}</div>
          <p className="text-xs text-amber-200">No missed-duty scoring before the effective date. Zero minimum scans uses checkpoint and interval rules.</p>
          <fieldset className="rounded-lg border border-slate-700 p-3"><legend className="px-2 text-xs text-slate-300">Required checkpoints</legend><div className="grid gap-2 sm:grid-cols-2">{checkpoints.filter(cp=>cp.is_active!==false).map(cp=><label key={cp.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={(draft.required_checkpoint_ids||[]).includes(cp.id)} onChange={event=>change('required_checkpoint_ids',event.target.checked?[...(draft.required_checkpoint_ids||[]),cp.id]:(draft.required_checkpoint_ids||[]).filter(id=>id!==cp.id))}/>{cp.checkpoint_name}</label>)}{!checkpoints.length&&<p className="text-xs text-slate-400">Add checkpoints below.</p>}</div></fieldset>
+         <QRScheduleRequirements draft={draft} change={change} checkpoints={checkpoints}/>
          <Field label="Rule notes"><AIRewriteField asInput className={inputClass} value={draft.notes||''} onChange={event=>change('notes',event.target.value)}/></Field>
         </>}
        </Editor>

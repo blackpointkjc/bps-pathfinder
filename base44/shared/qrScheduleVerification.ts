@@ -17,7 +17,7 @@ export function publishedShift(s,statuses){
  return !!w?.is_ready&&!(w.unpublished_officer_emails||[]).some(x=>norm(x)===norm(s.officer_email));
 }
 export function verifySchedule(s, rule, checkpoints, scans, entries, now=Date.now()){
- const {start,end}=shiftInterval(s);if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||start>now)return null;
+ const {start,end}=shiftInterval(s);if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return null;
  const site=siteKey(s.location),email=norm(s.officer_email),name=rule?.property_site||checkpoints.find(c=>siteKey(c.property_site)===site)?.property_site||String(s.location).split(':')[0].split(' - ')[0];
  const duration=Math.round((end-start)/60000);
  const override=(rule?.qr_schedule_requirements||[]).find(r=>Number(r.duration_minutes)===duration);
