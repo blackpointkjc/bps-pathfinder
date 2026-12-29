@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {buildVirginiaSummonsHtml} from '../src/utils/virginiaSummonsPrint.js';
 
+const settle = () => new Promise(resolve=>setImmediate(resolve));
 function setup({failDecode=false,overflow=false}={}) {
  const handlers = () => ({ events:{},addEventListener(k,fn){this.events[k]=fn},click(){return this.events.click?.()},setAttribute(k,v){this[k]=v} });
  const fitField={dataset:{baseSize:'9',fitLabel:'Charge'},classList:{remove(){},add(){}},style:{},get scrollWidth(){return overflow?100:10},clientWidth:10,scrollHeight:10,clientHeight:10};
@@ -20,11 +21,14 @@ function setup({failDecode=false,overflow=false}={}) {
 }
 test('each separate job requires user click and explicit physical print confirmation',async()=>{
  const {ids,visible,printJobs}=setup();
+ assert.equal(ids['print-copies'].disabled,true);
+ await settle();
  assert.deepEqual(visible(),['court']);
  assert.deepEqual(printJobs,[]);
  for(const [i,key] of ['court','defendant','agency','officer'].entries()){
   assert.deepEqual(visible(),[key]);
-  await ids['print-copies'].click();
+  await settle();
+  ids['print-copies'].click();
   assert.deepEqual(printJobs[i],[key]);
   assert.deepEqual(visible(),[key]);
   assert.equal(ids['confirm-next'].hidden,false);
@@ -35,6 +39,7 @@ test('each separate job requires user click and explicit physical print confirma
 });
 test('cancel or retry never advances or records a successful print automatically',async()=>{
  const {ids,visible,printJobs,tabs}=setup();
+ await settle();
  await ids['print-copies'].click();
  tabs[2].click();
  assert.deepEqual(visible(),['court']);
@@ -48,11 +53,14 @@ test('cancel or retry never advances or records a successful print automatically
 });
 test('unloaded artwork and overflowing fields prevent print',async()=>{
  const fail=setup({failDecode:true});
- await fail.ids['print-copies'].click();
+ await settle();
+ assert.equal(fail.ids['print-copies'].disabled,true);
+ fail.ids['print-copies'].click();
  assert.deepEqual(fail.printJobs,[]);
  assert.equal(fail.ids['confirm-next'].hidden,true);
- assert.equal(fail.alerts.length,1);
+ assert.match(fail.ids['fit-warning'].textContent,/Artwork did not load/);
  const overflow=setup({overflow:true});
+ await settle();
  assert.equal(overflow.ids['print-copies'].disabled,true);
  await overflow.ids['print-copies'].click();
  assert.deepEqual(overflow.printJobs,[]);
