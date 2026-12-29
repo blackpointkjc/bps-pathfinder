@@ -219,6 +219,14 @@
     },
     "configuration_note": {
       "type": "string"
+    },
+    "officer_rank": {
+      "type": "string",
+      "description": "Verified personnel directory snapshot"
+    },
+    "officer_last_name": {
+      "type": "string",
+      "description": "Verified personnel directory snapshot"
     }
   },
   "required": [

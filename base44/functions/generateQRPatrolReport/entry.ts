@@ -1,4 +1,5 @@
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
+import {findQRPerson,qrPersonnelLabel} from '../../shared/qrPersonnelDisplay.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
 async function __portalLoginIsCurrent(request,sdk,user){
@@ -75,6 +76,7 @@ Deno.serve(async (req) => {
     }
 
     // Group scans by shift_id (or officer+date if no shift_id)
+    const personnel=await base44.asServiceRole.entities.User.list(undefined,1000);
     const groups = {};
     for (const scan of scanEvents) {
       const key = scan.shift_id
@@ -85,7 +87,7 @@ Deno.serve(async (req) => {
         groups[key] = {
           shift_id: scan.shift_id || '',
           officer_email: scan.officer_email,
-          officer_name: scan.officer_name || scan.officer_email,
+          officer_name: qrPersonnelLabel(findQRPerson(personnel,scan.officer_email)),
           property_site: scan.property_site || 'Unknown',
           report_date: scan.scanned_date,
           scans: [],

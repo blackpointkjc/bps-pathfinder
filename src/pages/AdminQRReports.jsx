@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { QrCode, MapPin, Clock, CheckCircle2, AlertTriangle, RefreshCw, XCircle } from "lucide-react";
 import { format } from "date-fns";
+import {findQRPerson,qrPersonnelLabel} from '../../base44/shared/qrPersonnelDisplay';
 import { listOfficerDirectory } from '@/lib/appDirectory';
 
 export default function AdminQRReports() {
@@ -35,11 +36,7 @@ function LegacyQRScanReports() {
     staleTime: 300000,
   });
 
-  const getOfficerDisplay = (email, fallbackName) => {
-    const officer = officers.find(o => o.email === email);
-    if (officer) return [officer.rank, officer.last_name].filter(Boolean).join(' ') || officer.full_name || fallbackName;
-    return fallbackName || email;
-  };
+  const getOfficerDisplay = email => qrPersonnelLabel(findQRPerson(officers,email));
 
   // Primary source: live QRScanEvents — poll every 30 seconds
   const scanQuery = useQuery({

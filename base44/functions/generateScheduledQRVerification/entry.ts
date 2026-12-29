@@ -1,6 +1,7 @@
 import {createClientFromRequest} from 'npm:@base44/sdk';
 import {isScheduledPlatformJob} from '../../shared/scheduledPlatformJob.ts';
 import {easternDate,addDays,stamp,publishedShift,verifySchedule,siteKey} from '../../shared/qrScheduleVerification.ts';
+import {findQRPerson,qrPersonnelLabel} from '../../shared/qrPersonnelDisplay.ts';
 import {portalSessionState} from '../../shared/portalLoginGuard.ts';
 
 async function pageAll(entity,query,sort){
@@ -19,7 +20,7 @@ Deno.serve(async(req)=>{
    if(!report?.schedule_id)return Response.json({error:'Verification report not found'},{status:404});
    const disposition=String(body.disposition||''),notes=String(body.notes||'').trim().slice(0,4000);
    if(!['unreviewed','verified','excused','follow_up'].includes(disposition)||!notes)return Response.json({error:'Select a disposition and enter review notes'},{status:400});
-   const event={disposition,notes,by:user.email,at:new Date().toISOString()};
+   const event={disposition,notes,by:user.email,by_display:qrPersonnelLabel(user),at:new Date().toISOString()};
    const saved=await db.QRPatrolReport.update(report.id,{review_disposition:disposition,review_notes:notes,reviewed_by:user.email,reviewed_at:event.at,review_history:[...(report.review_history||[]),event],report_status:disposition==='unreviewed'?(stamp(report.shift_end)<=now?'complete':'draft'):'reviewed'});
    return Response.json({success:true,report:saved});
   }
@@ -37,8 +38,9 @@ Deno.serve(async(req)=>{
    if(!publishedShift(shift,statuses))continue;
    const rule=rules.find(r=>siteKey(r.property_site)===siteKey(shift.location));
    const computed=verifySchedule(shift,rule,checkpoints,scans,entries,now);if(!computed)continue;
-   const person=users.find(u=>String(u.email).toLowerCase()===String(shift.officer_email).toLowerCase());
-   computed.officer_name=person?.full_name||[person?.first_name,person?.last_name].filter(Boolean).join(' ')||shift.officer_email;
+   const person=findQRPerson(users,shift.officer_email);
+   computed.officer_rank=person?.rank||'';computed.officer_last_name=person?.last_name||'';
+   computed.officer_name=qrPersonnelLabel(person);
    const old=bySchedule.get(String(shift.id));let report;
    // Do not silently preserve a reviewer decision when underlying evidence has changed.
    const evidenceChanged=old&&JSON.stringify(old.required_rounds||[])!==JSON.stringify(computed.required_rounds);
