@@ -223,6 +223,7 @@ var normalizeStatus = (raw) => {
 const publishedAgencyStatus=raw=>{
  const value=String(raw||"").trim().toUpperCase();
  if(!value)return "Not reported";
+ if(/^(PENDING|WAITING|QUEUED|UNASSIGNED|AWAITING)/.test(value))return String(raw).trim().slice(0,80);
  if(/^(CANCELLED|CANCELED)(?:$|\s|[-·:])/.test(value))return "Cancelled";
  if(/^(CLOSED|COMPLETED|RESOLVED)(?:$|\s|[-·:])/.test(value))return value.split(/\s|[-·:]/)[0];
  if(/^(CLEARED)(?:$|\s|[-·:])/.test(value))return "Cleared";
@@ -1269,7 +1270,14 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
   const closedIdsFromSource = /* @__PURE__ */ new Set();
   for (let offset = 0; offset < disappeared.length; offset += 4) {
     await Promise.all(disappeared.slice(offset, offset + 4).map(async (row) => {
-      if (await hasOutstandingOfficerAssignment(base44.asServiceRole.entities, row, cachedAssignments)) return;
+      if (await hasOutstandingOfficerAssignment(base44.asServiceRole.entities, row, cachedAssignments)) {
+        if(row.agency_status!=="Not listed"){
+          try{const saved=await base44.asServiceRole.entities.DispatchCall.update(row.id,{agency_status:"Not listed"});
+           await announceAssignedCallUpdate(base44,row,{...row,...saved,agency_status:"Not listed"},cachedAssignments,alerts,monitored);
+          }catch(error){console.warn("Assigned agency feed departure update deferred",error?.message);}
+        }
+        return;
+      }
       try {
         await base44.asServiceRole.entities.DispatchCall.update(row.id, {
           status: "Cleared", agency_status:"Not listed",
@@ -1607,7 +1615,14 @@ async function handleGracIngestion(req) {
         const external = externalKey(record);
         const legacy = legacyKey(record);
         if (recordKey(record) && !currentExternalKeys.has(external) && !currentLegacyKeys.has(legacy)) {
-          if (await hasOutstandingOfficerAssignment(base44.asServiceRole.entities, record)) continue;
+          if (await hasOutstandingOfficerAssignment(base44.asServiceRole.entities, record)) {
+            if(record.agency_status!=="Not listed"){
+              try{const saved=await base44.asServiceRole.entities.DispatchCall.update(record.id,{agency_status:"Not listed"});
+               await announceAssignedCallUpdate(base44,record,{...record,...saved,agency_status:"Not listed"},null,immediateExistingAlerts,immediateMonitored);
+              }catch(error){console.warn("Assigned agency feed departure update deferred",error?.message);}
+            }
+            continue;
+          }
           await base44.asServiceRole.entities.DispatchCall.update(record.id, {
             status: "Cleared", agency_status:"Not listed",
             time_closed: record.time_closed || (/* @__PURE__ */ new Date()).toISOString()
