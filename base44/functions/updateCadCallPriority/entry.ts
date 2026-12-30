@@ -40,6 +40,8 @@ Deno.serve(async (req) => {
     const weights: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 };
     const upgraded = weights[priority] > weights[call.priority || 'medium'];
     const now = new Date().toISOString();
+    const propertyAlerts=await base44.asServiceRole.entities.PropertyAlert.filter({callId:call_id},'-created_date',10).catch(()=>[]);
+    const linkedAlert=propertyAlerts.find(a=>!a.is_test&&!['false_alarm','test'].includes(String(a.lifecycle_status||'')));
     await base44.asServiceRole.entities.DispatchCall.update(call_id, { priority, priority_override: true });
     const cadNumber = call.agency_cad_number || call.bps_reference || call.call_id || call.id;
 
@@ -52,12 +54,13 @@ Deno.serve(async (req) => {
       unit_name: user.unit_number || user.full_name || user.email || 'Dispatch',
       notes: reason || `Priority changed from ${call.priority || 'medium'} to ${priority}`,
       event_key: `call:${call_id}:priority:${call.priority || 'medium'}:${priority}:${now}`,
-      event_type: 'priority_upgraded',
-      announcement_text: upgraded ? `Call priority upgraded to ${priority}. CAD number ${cadNumber}.` : '',
+      event_type: upgraded?'priority_upgraded':'call_updated',
+      ...(linkedAlert?{property_alert_id:linkedAlert.id}:{}),
+      announcement_text: call.priority!==priority ? `Pathfinder priority ${upgraded?'upgraded':'changed'} to ${priority}. CAD number ${cadNumber}. ${call.incident||'Call for service'}. Location ${call.location||'not available'}.` : '',
       announcement_priority: priority === 'critical' ? 'critical' : priority === 'high' ? 'high' : 'normal',
       cad_number: String(cadNumber),
       triggering_action: 'updateCadCallPriority',
-      audio_enabled: upgraded,
+      audio_enabled: call.priority!==priority,
       sensitive: false,
     });
 

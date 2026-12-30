@@ -46,7 +46,8 @@ Deno.serve(async (req) => {
     }
 
     const now = new Date().toISOString();
-    const existingAssignments=await base44.asServiceRole.entities.CallAssignment.filter({call_id:callId});
+    const [existingAssignments,propertyAlerts]=await Promise.all([base44.asServiceRole.entities.CallAssignment.filter({call_id:callId}),base44.asServiceRole.entities.PropertyAlert.filter({callId},'-created_date',10).catch(()=>[])]);
+    const linkedAlert=propertyAlerts.find(a=>!a.is_test&&!['false_alarm','test'].includes(String(a.lifecycle_status||'')));
     const recipientIds=[...new Set([...(call.assigned_units||[]),...existingAssignments.filter(a=>!a.cleared_at&&!['cleared','cancelled','canceled','closed','completed','resolved'].includes(String(a.status||'').toLowerCase())).map(a=>a.unit_id)].filter(Boolean).map(String))];
     const timeField: Record<string,string> = {
       Dispatched: 'time_dispatched',
@@ -93,6 +94,7 @@ Deno.serve(async (req) => {
       event_key: `call:${callId}:status:${newStatus}:${now}`,
       event_type: eventByStatus[newStatus] || 'call_updated',
       recipient_unit_ids:recipientIds,
+      ...(linkedAlert?{property_alert_id:linkedAlert.id}:{}),
       announcement_text: wordingByStatus[newStatus] || '',
       announcement_priority: call.priority === 'critical' ? 'critical' : call.priority === 'high' ? 'high' : 'normal',
       cad_number: String(cadNumber),

@@ -147,7 +147,7 @@ Deno.serve(async (req) => {
         }
       }
       let monitoredRecipient=false;
-      if(!assigned&&event.event_type==="call_updated"&&event.property_alert_id&&propertyUpdateRecipient(user)){
+      if(!assigned&&["call_updated","priority_upgraded","call_cleared","call_cancelled","unit_dispatched","unit_enroute","unit_on_scene"].includes(event.event_type)&&event.property_alert_id&&propertyUpdateRecipient(user)){
         const alert=await base44.asServiceRole.entities.PropertyAlert.get(event.property_alert_id).catch(missingRow);
         if(alert&&String(alert.callId)===String(event.call_id)&&!alert.is_test&&!["false_alarm","test"].includes(clean(alert.lifecycle_status).toLowerCase())){
           const property=await base44.asServiceRole.entities.Location.get(alert.propertyId).catch(missingRow);
@@ -156,6 +156,7 @@ Deno.serve(async (req) => {
       }
       if (!assigned&&!monitoredRecipient) return Response.json({ success: true, claimed: false, not_recipient: true });
       announcementText = event.event_type === "unit_reassigned" ? clean(event.announcement_text) || "Dispatch advises: you are clear of the previous assignment. Acknowledge your reassignment instructions." : event.event_type === "call_cancelled" || event.event_type === "call_cleared" ? clean(event.announcement_text)||pathfinderStatusVoice({...call,cad_number:event.cad_number,incident:event.incident_type,location:event.location},event.event_type==="call_cancelled"?"Cancelled":"Cleared") : event.triggering_action === "reassignCadOfficer" ? clean(event.announcement_text) : ["unit_dispatched", "additional_unit"].includes(event.event_type) && event.unit_id ? assignmentCallVoice(event,event.event_type==="additional_unit") : clean(event.announcement_text) || `${clean(event.unit_name) || "Assigned unit"}: ${clean(event.notes) || `CAD ${clean(event.cad_number)} status ${clean(event.new_status)}`}`;
+      if(monitoredRecipient&&!assigned&&["call_cleared","call_cancelled"].includes(event.event_type)) announcementText=pathfinderStatusVoice({...call,cad_number:event.cad_number,incident:event.incident_type,location:event.location},event.event_type==="call_cancelled"?"Cancelled":"Cleared","");
       if (autoAssignment) {
         propertyAnnouncementText = clean(event.announcement_text) || [
           "Property alert.",
