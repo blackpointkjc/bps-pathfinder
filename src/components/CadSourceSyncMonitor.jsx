@@ -24,7 +24,7 @@ export default function CadSourceSyncMonitor({ user }) {
       // Browsers may suspend hidden tabs. The authenticated server job polls
       // independently of browser presence; this visible-tab watchdog is supplemental.
       if (!active || running || !navigator.onLine || document.visibilityState !== 'visible') return;
-      const minimumInterval = 45_000;
+      const minimumInterval = 30_000;
       const health=getBase44RequestHealth();
       if(Date.parse(health.criticalRetryAt||'')>Date.now()||health.rateLimitedUntil||health.criticalQueuedReads>0)return;
       const source=getCadSourceSnapshot();
@@ -57,8 +57,8 @@ export default function CadSourceSyncMonitor({ user }) {
     // server lease and cross-tab throttles prevent duplicate ingestion.
     // On returning from a suspended tab, recover promptly rather than waiting
     // for the next scheduled interval.
-    const first = window.setTimeout(sync, 20000);
-    const timer = window.setInterval(sync, 15_000);
+    const first = window.setTimeout(sync, 10000);
+    const timer = window.setInterval(sync, 10_000);
     const resume = () => {
       if (!navigator.onLine || document.visibilityState !== 'visible') return;
       if (Date.now() - lastResumeAt < 5_000) return;

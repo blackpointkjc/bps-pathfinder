@@ -1008,11 +1008,11 @@ async function acquireIngestionLease(base44, serverRun = false) {
   const lastPollSucceeded = String(counter.last_source_poll_status || "").startsWith("success");
   const lastPollAge=now-lastPollAt;
   const sourceHealth={poll_at:counter.last_source_poll_at,poll_status:counter.last_source_poll_status,last_success_at:counter.last_source_success_at||counter.last_source_poll_at,website_rows:counter.last_website_row_count,api_rows:counter.last_api_row_count,latest_received:counter.last_website_latest_received};
-  // Browser watchdog should recover a missed server cycle after 65 seconds,
+  // Browser watchdog should recover a missed server cycle after 45 seconds,
   // regardless of when its last server request FINISHED. A current source check
   // suppresses duplicate upstream fetches across all signed-in devices.
-  if(!serverRun&&lastPollSucceeded&&Number.isFinite(lastPollAt)&&lastPollAge>=0&&lastPollAge<65e3)
-    return {skip:true,reason:"server_source_sync_active",retry_after_ms:65e3-lastPollAge,source_health:sourceHealth};
+  if(!serverRun&&lastPollSucceeded&&Number.isFinite(lastPollAt)&&lastPollAge>=0&&lastPollAge<45e3)
+    return {skip:true,reason:"server_source_sync_active",retry_after_ms:45e3-lastPollAge,source_health:sourceHealth};
   if (lastPollSucceeded && Number.isFinite(lastPollAt) && now - lastPollAt >= 0 && now - lastPollAt < GLOBAL_SOURCE_POLL_MIN_GAP_MS) {
     return {
       skip: true,

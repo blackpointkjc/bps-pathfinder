@@ -95,12 +95,14 @@ const sdk={asServiceRole:{entities:{CadCounter:{
 }}}};
 const setup=(age,lockAge=-1)=>{writes=0;counter={id:'counter',last_source_poll_at:new Date(Date.now()-age).toISOString(),last_source_poll_status:'success',last_server_poll_at:new Date().toISOString(),ingestion_locked_until:new Date(Date.now()+lockAge).toISOString()};};
 setup(20_000);let lease=await leaseContext.acquireIngestionLease(sdk,false);assert.equal(lease.reason,'server_source_sync_active');assert.equal(writes,0);assert.equal(lease.source_health.poll_at,counter.last_source_poll_at);
-setup(70_000);lease=await leaseContext.acquireIngestionLease(sdk,false);assert.equal(lease.token,'recovery-token');assert.equal(writes,1,'recent server finish must not prevent recovery of a stale source check');
-setup(70_000,30_000);lease=await leaseContext.acquireIngestionLease(sdk,false);assert.equal(lease,null);assert.equal(writes,0,'another in-flight poll still owns the lease');
+setup(44_000);lease=await leaseContext.acquireIngestionLease(sdk,false);assert.equal(lease.reason,'server_source_sync_active');assert.equal(writes,0);
+setup(46_000);lease=await leaseContext.acquireIngestionLease(sdk,false);assert.equal(lease.token,'recovery-token');assert.equal(writes,1,'recent server finish must not prevent recovery of a stale source check');
+setup(46_000,30_000);lease=await leaseContext.acquireIngestionLease(sdk,false);assert.equal(lease,null);assert.equal(writes,0,'another in-flight poll still owns the lease');
 setup(20_000);lease=await leaseContext.acquireIngestionLease(sdk,true);assert.equal(lease.reason,'recent_source_poll');assert.equal(writes,0);
 const workflow=JSON.parse(await readFile('base44/workflows/Ingest gractivecalls.com.jsonc','utf8'));
 assert.equal(workflow.trigger.config.interval_value,5);
 const waits=workflow.definition.do.map(step=>Object.values(step)[0].wait).filter(Boolean);
-assert.equal(waits.length,5);assert.ok(waits.every(wait=>wait==='PT35S'));
-assert.equal(waits.length*35,175,'50 seconds of additional cycle headroom');
+assert.equal(waits.length,6);assert.ok(waits.every(wait=>wait==='PT30S'));
+assert.equal(workflow.definition.do.filter(step=>Object.values(step)[0].call==='invoke_backend_function').length,7);
+assert.equal(waits.length*30,180,'120 seconds of cycle budget remain for function calls and scheduling overhead');
 console.log('PASS: missed-cycle recovery, shared lease, fresh heartbeat skip, shortened workflow cadence');
