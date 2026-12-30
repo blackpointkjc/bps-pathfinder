@@ -175,7 +175,7 @@ async function __portalLoginIsCurrent(request, sdk, user) {
   }
 }
 var __limitFullAccess = (user) => user && String(user.id) !== "6ae7d733d4b1a647cd3e6f38" ? { ...user, additional_roles: (user.additional_roles || []).filter((role) => String(role).toLowerCase() !== "full_access") } : user;
-import {agencyCallVoiceUpdate,initialCallVoice} from '../../shared/cadVoiceWording.ts';
+import {agencyCallVoiceUpdate,initialCallVoice,CALL_NOTE_VOICE} from '../../shared/cadVoiceWording.ts';
 async function announceAssignedCallUpdate(base44, previous, saved, cachedAssignments = null, knownAlerts = [], monitored = []) {
   const wording=agencyCallVoiceUpdate(previous,saved);
   if(!wording||previous.manual_dismissed===true)return;
@@ -189,7 +189,7 @@ async function announceAssignedCallUpdate(base44, previous, saved, cachedAssignm
   await base44.asServiceRole.entities.CallStatusLog.create({
     call_id:previous.id,old_status:previous.agency_status||previous.status||'',new_status:saved.agency_status||saved.status||previous.status||'New',
     incident_type:saved.incident||previous.incident||'',location:saved.location||previous.location||'',
-    event_key:eventKey,event_type:'call_updated',notes:wording.notes,announcement_text:propertyAlert?"Property alert at "+propertyAlert.propertyName+". "+wording.message:wording.message,announcement_priority:wording.priority,
+    event_key:eventKey,event_type:'call_updated',notes:wording.notes,announcement_text:propertyAlert&&wording.message!==CALL_NOTE_VOICE?"Property alert at "+propertyAlert.propertyName+". "+wording.message:wording.message,announcement_priority:wording.priority,
     cad_number:String(saved.agency_cad_number||previous.agency_cad_number||previous.bps_reference||previous.call_id||''),
     triggering_action:'ingestGractivecalls.call_updated',audio_enabled:true,sensitive:false,
     recipient_unit_ids:recipientIds,...(propertyAlert?{property_alert_id:propertyAlert.id}:{})
@@ -1275,8 +1275,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
     await Promise.all(disappeared.slice(offset, offset + 4).map(async (row) => {
       if (await hasOutstandingOfficerAssignment(base44.asServiceRole.entities, row, cachedAssignments)) {
         if(row.agency_status!=="Not listed"){
-          try{const saved=await base44.asServiceRole.entities.DispatchCall.update(row.id,{agency_status:"Not listed"});
-           await announceAssignedCallUpdate(base44,row,{...row,...saved,agency_status:"Not listed"},cachedAssignments,alerts,monitored);
+          try{await base44.asServiceRole.entities.DispatchCall.update(row.id,{agency_status:"Not listed"});
           }catch(error){console.warn("Assigned agency feed departure update deferred",error?.message);}
         }
         return;
@@ -1286,7 +1285,6 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
           status: "Cleared", agency_status:"Not listed",
           time_closed: row.time_closed || (/* @__PURE__ */ new Date()).toISOString()
         });
-        await announceAssignedCallUpdate(base44,row,{...row,agency_status:"Not listed",status:"Cleared",updated_date:new Date().toISOString()},cachedAssignments,alerts,monitored).catch(error=>console.warn("Agency feed departure announcement delayed",error?.message));
         const hasMirror = cachedSessions.some((item) => String(item.current_call_id) === String(row.id)) || cachedUnits.some((item) => (item.assigned_call_ids || []).map(String).includes(String(row.id)));
         if (hasMirror) await releaseClosedCall(base44.asServiceRole.entities, { ...row, status: "Cleared" });
         closedIdsFromSource.add(String(row.id));
@@ -1620,8 +1618,7 @@ async function handleGracIngestion(req) {
         if (recordKey(record) && !currentExternalKeys.has(external) && !currentLegacyKeys.has(legacy)) {
           if (await hasOutstandingOfficerAssignment(base44.asServiceRole.entities, record)) {
             if(record.agency_status!=="Not listed"){
-              try{const saved=await base44.asServiceRole.entities.DispatchCall.update(record.id,{agency_status:"Not listed"});
-               await announceAssignedCallUpdate(base44,record,{...record,...saved,agency_status:"Not listed"},null,immediateExistingAlerts,immediateMonitored);
+              try{await base44.asServiceRole.entities.DispatchCall.update(record.id,{agency_status:"Not listed"});
               }catch(error){console.warn("Assigned agency feed departure update deferred",error?.message);}
             }
             continue;
@@ -1630,7 +1627,6 @@ async function handleGracIngestion(req) {
             status: "Cleared", agency_status:"Not listed",
             time_closed: record.time_closed || (/* @__PURE__ */ new Date()).toISOString()
           });
-          await announceAssignedCallUpdate(base44,record,{...record,agency_status:"Not listed",status:"Cleared",updated_date:new Date().toISOString()},null,immediateExistingAlerts,immediateMonitored).catch(error=>console.warn("Agency feed departure announcement delayed",error?.message));
           await releaseClosedCall(base44.asServiceRole.entities, { ...record, status: "Cleared" });
           removed += 1;
         }

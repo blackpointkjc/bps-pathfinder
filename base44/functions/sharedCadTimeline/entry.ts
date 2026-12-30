@@ -1,3 +1,4 @@
+import {CALL_NOTE_VOICE} from '../../shared/cadVoiceWording.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import {createClientFromRequest} from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
@@ -54,7 +55,7 @@ Deno.serve(async req=>{
       if(!['cleared','cancelled','canceled','closed'].includes(lower(call.status))){
        const cad=String(call.agency_cad_number||call.bps_reference||call.call_id||'');
        // Notify assigned personnel of new information without voicing potentially confidential note text.
-       await base44.asServiceRole.entities.CallStatusLog.create({call_id:callId,incident_type:call.incident||'',location:call.location||'',old_status:call.status||'',new_status:call.status||'New',unit_id:String(me.id),unit_name:name(me),notes:'New field update posted; see associated CAD note.',event_key:'call:'+callId+':note:'+saved.id,event_type:'call_updated',announcement_text:'New field update. CAD number '+cad+'. '+(call.incident||'Call for service')+'. Review the new call note on your mobile data terminal.',announcement_priority:call.priority==='critical'?'critical':call.priority==='high'?'high':'normal',cad_number:cad,triggering_action:'sharedCadTimeline.note',audio_enabled:true,sensitive:false}).catch(e=>console.warn('Field note voice event delayed',e?.message));
+       await base44.asServiceRole.entities.CallStatusLog.create({call_id:callId,incident_type:call.incident||'',location:call.location||'',old_status:call.status||'',new_status:call.status||'New',unit_id:String(me.id),unit_name:name(me),notes:'New field update posted; see associated CAD note.',event_key:'call:'+callId+':note:'+saved.id,event_type:'call_updated',announcement_text:CALL_NOTE_VOICE,announcement_priority:call.priority==='critical'?'critical':call.priority==='high'?'high':'normal',cad_number:cad,triggering_action:'sharedCadTimeline.note',audio_enabled:true,sensitive:false}).catch(e=>console.warn('Field note voice event delayed',e?.message));
       }
       return Response.json({success:true,note:{...saved,author_name:name(me)}});
     }

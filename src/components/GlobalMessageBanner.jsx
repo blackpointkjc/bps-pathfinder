@@ -1,4 +1,4 @@
-import {initialCallVoice} from '../../base44/shared/cadVoiceWording';
+import {initialCallVoice,shouldSuppressCadVoiceLog,normalizedCadUpdateVoice} from '../../base44/shared/cadVoiceWording';
 import {departmentNoticeCutoff,readSavedDismissals,dismissalStorageKey} from '@/lib/departmentNotificationInbox';
 import {cadDestination,roleCallDestination} from '@/lib/cadNavigation';
 import {canAccessPage,hasOperationalAccess,allowedCenters} from '@/lib/workspaceAccess';
@@ -764,7 +764,7 @@ export default function GlobalMessageBanner({ user }) {
           : initial && incoming?.call_id
             ? { ...incoming, event_key: `call:${incoming.call_id}:initial` }
             : incoming;
-        if (!record?.id || !record?.event_key || !record?.announcement_text || record.audio_enabled === false || !isLiveAudioEvent(record)) return;
+        if (!record?.id || !record?.event_key || !record?.announcement_text || record.audio_enabled === false || shouldSuppressCadVoiceLog(record) || !isLiveAudioEvent(record)) return;
         // BOLOAlert owns its own reliable speech path. Property alerts deliberately
         // remain enabled here as the durable fallback when the raw PropertyAlert
         // realtime create is missed. Both paths share the same claim/event key.
@@ -805,7 +805,7 @@ export default function GlobalMessageBanner({ user }) {
         // The claimed initial speech item owns its horn; no parallel chime.
         const autoAssignment = record.triggering_action === 'geofenceDispatchAssignment.live'
           && ['unit_dispatched', 'additional_unit'].includes(record.event_type);
-        let announcementText = claim.announcement_text || record.announcement_text;
+        let announcementText = normalizedCadUpdateVoice(record) || claim.announcement_text || record.announcement_text;
         let initialClaim = null;
         const initialKey = record.call_id ? `call:${record.call_id}:initial` : '';
         if (autoAssignment && initialKey && claim.assignment_announcement_text) {
