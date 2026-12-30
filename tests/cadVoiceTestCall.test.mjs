@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {runCadVoiceTestScenario} from '../src/lib/cadVoiceTestRunner.js';
+const {buildCadVoiceTestScenario,CALL_NOTE_VOICE}=await import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync('base44/shared/cadVoiceWording.ts','utf8')).toString('base64'));
+test('isolated call exercises actual voice queue, speech completion, and silent feed departure',async()=>{
+ const storage=new Map(),spoken=[],states=[];
+ globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+ globalThis.CustomEvent=class{constructor(type,options){this.type=type;this.detail=options?.detail;}};
+ globalThis.document={addEventListener(){},visibilityState:'visible'};
+ globalThis.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
+ globalThis.window={SpeechSynthesisUtterance,addEventListener(){},dispatchEvent(){},setTimeout:(fn,ms)=>{const timer=setTimeout(fn,ms);timer.unref();return timer;},clearTimeout,speechSynthesis:{getVoices:()=>[{name:'Microsoft Aria',lang:'en-US'}],resume(){},cancel(){},speak(utterance){spoken.push(utterance.text);queueMicrotask(()=>{utterance.onstart();utterance.onend();});}}};
+ const source=fs.readFileSync('src/utils/voiceAnnouncer.js','utf8').replace("import {formatNavigationSpeech} from '@/utils/navigationSpeech';",'import {formatNavigationSpeech} from '+JSON.stringify(new URL('../src/utils/navigationSpeech.js',import.meta.url).href)+';').replace("import { formatEasternTime, parseServerTimestamp } from '@/lib/easternTime';",'const formatEasternTime=()=>"";const parseServerTimestamp=v=>new Date(v);').replace("import { formatCadReferenceForSpeech } from '@/utils/cadSpeechReference';",'import { formatCadReferenceForSpeech } from '+JSON.stringify(new URL('../src/utils/cadSpeechReference.js',import.meta.url).href)+';');
+ const {announceVoiceAsync}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+ const steps=buildCadVoiceTestScenario();
+ const result=await runCadVoiceTestScenario(steps,{play:step=>announceVoiceAsync('Test only. '+step.message,{eventId:'synthetic:'+step.id,force:true,managedRecovery:true,dedupeMs:0,priority:'low'}),onStep:(step,state)=>states.push([step.id,state])});
+ assert.deepEqual(result,{played:10,silent:1,passed:true});
+ assert.equal(spoken.length,10);assert.ok(spoken.some(s=>s==='Test only. '+CALL_NOTE_VOICE));assert.ok(!spoken.some(s=>/no longer listed|does not confirm Pathfinder clearance/i.test(s)));
+ assert.ok(states.some(([id,state])=>id==='departure'&&state==='silent'));assert.ok(states.some(([id,state])=>id==='clear'&&state==='completed'));
+});
+test('test call does not report success when browser blocks voice',async()=>{const steps=buildCadVoiceTestScenario();const result=await runCadVoiceTestScenario(steps,{play:async()=>false});assert.equal(result.failed,true);assert.equal(result.played,0);assert.equal(result.failedStep,'new');});

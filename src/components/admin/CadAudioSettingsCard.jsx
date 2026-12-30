@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,7 +6,10 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Volume2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { announceVoice, setVoiceRuntimeConfig } from '@/utils/voiceAnnouncer';
+import { announceVoiceAsync, cancelVoiceEvent, setVoiceRuntimeConfig } from '@/utils/voiceAnnouncer';
+
+import {buildCadVoiceTestScenario} from '../../../base44/shared/cadVoiceWording';
+import {runCadVoiceTestScenario} from '@/lib/cadVoiceTestRunner';
 
 const EVENT_TYPES = [
   ['new_call', 'New call'],
@@ -46,6 +49,37 @@ export default function CadAudioSettingsCard({ user }) {
   const [form, setForm] = useState(DEFAULTS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [testSteps,setTestSteps]=useState([]);
+  const [testResult,setTestResult]=useState('');
+  const [testing,setTesting]=useState(false);
+  const testSession=useRef(null);
+  useEffect(()=>()=>{const session=testSession.current;if(session){session.cancelled=true;if(session.eventId)cancelVoiceEvent(session.eventId);}},[]);
+  const stopTest=()=>{const session=testSession.current;if(session){session.cancelled=true;if(session.eventId)cancelVoiceEvent(session.eventId);}};
+  const runTest=async()=>{
+    if(testSession.current&&!testSession.current.cancelled)return;
+    if(Number(form.volume)<=0){toast.error('Raise the audio volume before testing.');return;}
+    const steps=buildCadVoiceTestScenario();
+    const session={id:String(Date.now()),cancelled:false,eventId:null};
+    testSession.current=session;setTesting(true);setTestResult('Running isolated test call…');
+    setTestSteps(steps.map(step=>({...step,state:'waiting'})));
+    setVoiceRuntimeConfig({volume:form.volume,voiceProfile:form.voice_profile});
+    const result=await runCadVoiceTestScenario(steps,{
+      isCancelled:()=>session.cancelled,
+      onStep:(step,state)=>{if(!session.cancelled)setTestSteps(previous=>previous.map(item=>item.id===step.id?{...item,state}:item));},
+      play:async step=>{
+        const eventId='cad-voice-test:'+session.id+':'+step.id;
+        session.eventId=eventId;
+        // Low-priority test traffic never preempts an operational announcement.
+        // Timeouts/cancellation affect only this test event, not the CAD queue.
+        const timer=window.setTimeout(()=>cancelVoiceEvent(eventId),45000);
+        try{return await announceVoiceAsync('Test only. '+step.message,{eventId,force:true,priority:'low',managedRecovery:true,dedupeMs:0,volume:form.volume,voiceProfile:form.voice_profile});}
+        finally{window.clearTimeout(timer);session.eventId=null;}
+      }
+    });
+    if(testSession.current!==session)return;
+    testSession.current=null;setTesting(false);
+    setTestResult(result.passed?('Speech engine completed '+result.played+' announcements; '+result.silent+' feed-removal step correctly stayed silent. Confirm that you heard the audio.'):result.stopped?'Test stopped. No operational records were created.':'Speech did not complete at '+(steps.find(step=>step.id===result.failedStep)?.label||'a test step')+'. Check this device’s audio permissions, output and volume, then run again.');
+  };
 
   useEffect(() => {
     let active = true;
@@ -139,13 +173,11 @@ export default function CadAudioSettingsCard({ user }) {
         </div>
         <div className="flex flex-wrap gap-3">
           <Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save CAD Audio Settings'}</Button>
-          <Button type="button" variant="outline" onClick={() => {
-            setVoiceRuntimeConfig({ volume: form.volume, voiceProfile: form.voice_profile });
-            const accepted = announceVoice('CAD audio test. Active call update. CAD number BPS test. Agency feed status changed to on scene. Priority changed to high. Location: Example Street. Check your mobile data terminal for details.', { force: true, priority: 'low', dedupeMs: 250 });
-            if (!accepted) toast.error('Audio test could not start. Check browser audio permissions.');
-          }}><Volume2 className="mr-2 h-4 w-4" />Test Audio</Button>
+          <Button type="button" variant="outline" disabled={testing} onClick={runTest}><Volume2 className="mr-2 h-4 w-4" />{testing?'Test call running…':'Run test call'}</Button>
+          {testing&&<Button type="button" variant="outline" onClick={stopTest}>Stop test</Button>}
         </div>
-        <p className="text-xs text-slate-500">Testing audio does not create a CAD call, assignment, notification, or production event.</p>
+        <p className="text-xs text-slate-500">Test call TEST-0001 is an isolated simulation. It uses the production voice queue on this device; it does not create a live CAD call, assign officers, or send alerts.</p>
+        {testSteps.length>0&&<section className="rounded-lg border border-slate-200 p-4" aria-label="Test call results"><p role="status" className="mb-3 text-sm font-semibold">{testResult}</p><div className="space-y-2">{testSteps.map(step=><div key={step.id} className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2"><div><p className="text-sm font-medium">{step.label}</p><p className="text-xs text-slate-500">{step.message||'No announcement expected'}</p></div><span className={'shrink-0 text-xs font-semibold '+(['completed','silent'].includes(step.state)?'text-emerald-700':step.state==='failed'?'text-red-700':'text-slate-500')}>{({waiting:'Waiting',playing:'Speaking',completed:'Completed',silent:'Silent — passed',failed:'Not completed'})[step.state]}</span></div>)}</div></section>}
       </CardContent>
     </Card>
   );
