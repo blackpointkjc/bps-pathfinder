@@ -222,6 +222,16 @@ var normalizeStatus = (raw) => {
   if (value.includes("ARRIV") || value.startsWith("ARV") || value.includes("ON SCENE")) return "On Scene";
   return "New";
 };
+// Preserve the reported agency status separately from the operational status enum.
+const publishedAgencyStatus=raw=>{
+ const value=String(raw||"").trim().toUpperCase();
+ if(!value)return "Not reported";
+ if(/^(CANCELLED|CANCELED)(?:$|\s|[-·:])/.test(value))return "Cancelled";
+ if(/^(CLOSED|COMPLETED|RESOLVED)(?:$|\s|[-·:])/.test(value))return value.split(/\s|[-·:]/)[0];
+ if(/^(CLEARED)(?:$|\s|[-·:])/.test(value))return "Cleared";
+ if(value.includes("DISPATCH")||value.includes("ASSIGN")||value.includes("ENROUTE")||value.includes("EN ROUTE")||value.includes("ARRIV")||value.startsWith("ARV")||value.includes("ON SCENE"))return normalizeStatus(raw);
+ return value==="NEW"?"New":String(raw).trim().slice(0,80);
+};
 var normalizePriority = (incident) => {
   const text = String(incident || "").toUpperCase();
   if (/SHOOT|STABB|ROBBERY|ARMED|PERSON SHOT|OFFICER (DOWN|NEEDS)|EXPLOSION/.test(text)) return "critical";
@@ -380,6 +390,7 @@ function normalizeCall(row) {
     agency,
     zone: String(row.district || "").trim(),
     status: normalizeStatus(row.status),
+    agency_status:publishedAgencyStatus(row.status),
     priority: normalizePriority(row.incident),
     time_received: received.toISOString(),
     source: AGENCY_SOURCE[agency],
@@ -455,6 +466,7 @@ async function fetchLiveWebsiteCalls() {
       agency,
       zone: "",
       status: normalizeStatus(statusText),
+      agency_status:publishedAgencyStatus(statusText),
       priority: normalizePriority(base.incident),
       time_received,
       source: AGENCY_SOURCE[agency],
@@ -564,7 +576,7 @@ function persistableCall(call) {
   const required = normalizePriority(call.incident);
   const rank = { low: 0, medium: 1, high: 2, critical: 3 };
   const current = String(call.priority || "low").toLowerCase();
-  return { ...call, agency_status:call.status, priority: (rank[current] ?? 0) >= (rank[required] ?? 0) ? current : required };
+  return { ...call, agency_status:call.agency_status||call.status, priority: (rank[current] ?? 0) >= (rank[required] ?? 0) ? current : required };
 }
 function changed(existing, incoming) {
   const fields = ["external_call_id", "agency_cad_number", "bps_reference", "cad_number_source", "official_cad_verified", "call_id", "incident", "location", "agency", "zone", "status", "agency_status", "priority", "time_received", "source", "description", "latitude", "longitude", "geo_confidence", "geo_method", "geo_approximate"];
@@ -1190,7 +1202,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
   const sameLiveField = (field, a, b) => field === "time_received" ? Date.parse(a) === Date.parse(b) : ["latitude", "longitude"].includes(field) ? Number(a) === Number(b) : String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
   const updateQueue = recent.filter((row) => {
     const existing = matchAgencyRecord(row,byExternal,byLegacy);
-    return existing && existing.manual_dismissed !== true && !existing.time_cleared && !existing.time_closed && ["incident", "location", "agency", "zone", "status", "priority", "time_received", "latitude", "longitude","description","agency_cad_number"].some((field) => row[field] !== void 0 && !(field === "priority" && existing.priority_override) && !(field==="agency_cad_number"&&!row[field]) && !sameLiveField(field, row[field], field==="status"?existing.agency_status||existing.status:existing[field]));
+    return existing && existing.manual_dismissed !== true && !existing.time_cleared && !existing.time_closed && ["incident", "location", "agency", "zone", "status", "priority", "time_received", "latitude", "longitude","description","agency_cad_number"].some((field) => row[field] !== void 0 && !(field === "priority" && existing.priority_override) && !(field==="agency_cad_number"&&!row[field]) && !sameLiveField(field, field==="status"?row.agency_status||row.status:row[field], field==="status"?existing.agency_status||existing.status:existing[field]));
   }).slice(0, 60);
   for (let offset = 0; offset < updateQueue.length; offset += 4) {
     await Promise.all(updateQueue.slice(offset, offset + 4).map(async (row) => {

@@ -1,7 +1,7 @@
 const clean=v=>String(v??'').replace(/\s+/g,' ').trim();
 const key=v=>clean(v).toLowerCase();
 const safe=v=>clean(v).slice(0,150);
-const statusNames={new:'pending dispatch',dispatched:'dispatched',enroute:'en route','en route':'en route','on scene':'on scene',onscene:'on scene',acknowledged:'acknowledged',cleared:'cleared',closed:'closed',cancelled:'cancelled',canceled:'cancelled',resolved:'resolved',completed:'completed','not listed':'no longer listed on the active-call feed'};
+const statusNames={new:'new',dispatched:'dispatched',enroute:'en route','en route':'en route','on scene':'on scene',onscene:'on scene',acknowledged:'acknowledged',cleared:'cleared',closed:'closed',cancelled:'cancelled',canceled:'cancelled',resolved:'resolved',completed:'completed','not listed':'no longer listed on the active-call feed'};
 export const spokenStatus=v=>statusNames[key(v)]||safe(v);
 const agencyNames={RPD:'Richmond Police',RFD:'Richmond Fire',HPD:'Henrico Police',HFD:'Henrico Fire',CCPD:'Chesterfield Police',CCFD:'Chesterfield Fire'};
 const agencyName=v=>agencyNames[clean(v).toUpperCase()]||safe(v);
@@ -9,13 +9,13 @@ export const cadReference=c=>safe(c?.agency_cad_number||c?.bps_reference||c?.cal
 const sentence=v=>clean(v).replace(/[.]+$/,'')+'.';
 const parts=items=>items.filter(Boolean).map(sentence).join(' ');
 export function initialCallVoice(c,property=''){
- return parts([property?'Active call for service at '+safe(property):'New call for service',safe(c.incident||c.incident_type)||'Incident not specified',c.location?'Location '+safe(c.location):'Location not available',c.priority?'Priority '+safe(c.priority):'',c.status?'Current status: '+spokenStatus(c.status):'',c.agency?'Responding agency: '+agencyName(c.agency):'',c.zone?'Zone '+safe(c.zone):'',cadReference(c)?'CAD number '+cadReference(c):'']);
+ return parts([property?'Active call for service at '+safe(property):'New call for service',safe(c.incident||c.incident_type)||'Incident not specified',c.location?'Location '+safe(c.location):'Location not available',c.priority?'Priority '+safe(c.priority):'',(c.agency_status||c.status)?'Current status: '+spokenStatus(c.agency_status||c.status):'',c.agency?'Responding agency: '+agencyName(c.agency):'',c.zone?'Zone '+safe(c.zone):'',cadReference(c)?'CAD number '+cadReference(c):'']);
 }
 export function agencyCallVoiceUpdate(previous,saved){
  const changes=[],phrases=[];
  const add=(field,label,render=safe)=>{if(saved[field]===undefined||key(previous[field])===key(saved[field]))return;changes.push(label+': '+safe(previous[field]||'not listed')+' → '+safe(saved[field]||'not listed'));phrases.push(saved[field]?label+' changed to '+render(saved[field]):label+' is no longer listed');};
  const before=previous.agency_status||previous.status,after=saved.agency_status??saved.status;
- if(after&&key(before)!==key(after)){
+ if(after&&key(spokenStatus(before))!==key(spokenStatus(after))){
    changes.push('Agency status: '+spokenStatus(before||'unknown')+' → '+spokenStatus(after));
    phrases.push(key(after)==='not listed'?'The call is no longer listed on the confirmed agency active-call feed. This does not confirm Pathfinder clearance':'Agency feed status changed to '+spokenStatus(after));
  }
