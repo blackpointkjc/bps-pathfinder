@@ -48,6 +48,7 @@ async function portalSessionState(request, sdk, user) {
 }
 
 // base44/functions/claimCadAnnouncement/entry.ts
+import {assignmentCallVoice,pathfinderStatusVoice,propertyUpdateRecipient} from "../../shared/cadVoiceWording.ts";
 import { createClientFromRequest } from "npm:@base44/sdk";
 var __portalAppIdentity = (user) => user && String(user.id) === "6a72bbee2842d6338cbae513" && String(user.rank).toLowerCase() === "support staff" ? { ...user, role: "user", additional_roles: ["support"], is_supervisor: false, dispatch_role: "", ps_role: "none" } : user;
 var clean = (value) => String(value || "").trim();
@@ -121,7 +122,8 @@ Deno.serve(async (req) => {
       const autoAssignment = event.triggering_action === "geofenceDispatchAssignment.live" && ["unit_dispatched", "additional_unit"].includes(event.event_type);
       const privateUnitEvent = /* @__PURE__ */ new Set(["unit_reassigned", "unit_cleared", "unit_acknowledged", "unit_enroute", "unit_on_scene", "unit_available", "welfare_requested", "unit_dispatched", "additional_unit"]);
       const ids = /* @__PURE__ */ new Set();
-      if (privateUnitEvent.has(String(event.event_type))) {
+      for(const id of event.recipient_unit_ids||[])if(id)ids.add(String(id));
+      if (privateUnitEvent.has(String(event.event_type)) && event.unit_id) {
         if (event.unit_id) ids.add(String(event.unit_id));
       } else {
         [call, assignments] = await Promise.all([
@@ -144,8 +146,16 @@ Deno.serve(async (req) => {
           break;
         }
       }
-      if (!assigned) return Response.json({ success: true, claimed: false, not_recipient: true });
-      announcementText = event.event_type === "unit_reassigned" ? clean(event.announcement_text) || "Dispatch advises: you are clear of the previous assignment. Acknowledge your reassignment instructions." : event.event_type === "call_cancelled" ? "Your assigned call has been cancelled. Return 10-8." : event.event_type === "call_cleared" ? "Your assigned call has been cleared." : event.triggering_action === "reassignCadOfficer" ? clean(event.announcement_text) : ["unit_dispatched", "additional_unit"].includes(event.event_type) ? "You have been assigned a call. Check your mobile data terminal." : clean(event.announcement_text) || `${clean(event.unit_name) || "Assigned unit"}: ${clean(event.notes) || `CAD ${clean(event.cad_number)} status ${clean(event.new_status)}`}`;
+      let monitoredRecipient=false;
+      if(!assigned&&event.event_type==="call_updated"&&event.property_alert_id&&propertyUpdateRecipient(user)){
+        const alert=await base44.asServiceRole.entities.PropertyAlert.get(event.property_alert_id).catch(missingRow);
+        if(alert&&String(alert.callId)===String(event.call_id)&&!alert.is_test&&!["false_alarm","test"].includes(clean(alert.lifecycle_status).toLowerCase())){
+          const property=await base44.asServiceRole.entities.Location.get(alert.propertyId).catch(missingRow);
+          monitoredRecipient=!!property&&property.active!==false&&(property.property_monitoring_enabled===true||/\bOFFICER\b|(?:^|[^A-Z0-9])D\.?\s*O\.?\s*A\.?(?=$|[^A-Z0-9])/i.test(String(alert.callIncident||"")));
+        }
+      }
+      if (!assigned&&!monitoredRecipient) return Response.json({ success: true, claimed: false, not_recipient: true });
+      announcementText = event.event_type === "unit_reassigned" ? clean(event.announcement_text) || "Dispatch advises: you are clear of the previous assignment. Acknowledge your reassignment instructions." : event.event_type === "call_cancelled" || event.event_type === "call_cleared" ? clean(event.announcement_text)||pathfinderStatusVoice({...call,cad_number:event.cad_number,incident:event.incident_type,location:event.location},event.event_type==="call_cancelled"?"Cancelled":"Cleared") : event.triggering_action === "reassignCadOfficer" ? clean(event.announcement_text) : ["unit_dispatched", "additional_unit"].includes(event.event_type) && event.unit_id ? assignmentCallVoice(event,event.event_type==="additional_unit") : clean(event.announcement_text) || `${clean(event.unit_name) || "Assigned unit"}: ${clean(event.notes) || `CAD ${clean(event.cad_number)} status ${clean(event.new_status)}`}`;
       if (autoAssignment) {
         propertyAnnouncementText = clean(event.announcement_text) || [
           "Property alert.",

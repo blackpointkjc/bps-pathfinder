@@ -1,4 +1,5 @@
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
+import {pathfinderStatusVoice} from '../../shared/cadVoiceWording.ts';
 import { releaseClosedCall } from './releaseClosedCall.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk';
 const __portalReauthAfter = '2026-11-01T22:38:04.000Z';
@@ -45,6 +46,8 @@ Deno.serve(async (req) => {
     }
 
     const now = new Date().toISOString();
+    const existingAssignments=await base44.asServiceRole.entities.CallAssignment.filter({call_id:callId});
+    const recipientIds=[...new Set([...(call.assigned_units||[]),...existingAssignments.filter(a=>!a.cleared_at&&!['cleared','cancelled','canceled','closed','completed','resolved'].includes(String(a.status||'').toLowerCase())).map(a=>a.unit_id)].filter(Boolean).map(String))];
     const timeField: Record<string,string> = {
       Dispatched: 'time_dispatched',
       Enroute: 'time_enroute',
@@ -76,13 +79,7 @@ Deno.serve(async (req) => {
     const cancellationTerminology = String(audioSettings?.[0]?.cancelled_terminology || 'Return 10-8').trim();
     const enabledTypes = Array.isArray(audioSettings?.[0]?.enabled_event_types) ? audioSettings[0].enabled_event_types : [];
     const globalAudioEnabled = audioSettings?.[0]?.enabled !== false;
-    const wordingByStatus: Record<string,string> = {
-      Dispatched: `Unit dispatched. ${call.incident || 'Call for service'}. CAD number ${cadNumber}.`,
-      Enroute: `Unit en route. CAD number ${cadNumber}.`,
-      'On Scene': `Unit on scene. CAD number ${cadNumber}.`,
-      Cleared: `Call cleared. CAD number ${cadNumber}.`,
-      Cancelled: `Call cancelled. CAD number ${cadNumber}. ${cancellationTerminology}.`,
-    };
+    const wordingByStatus=Object.fromEntries([...allowedStatuses].map(status=>[status,pathfinderStatusVoice(call,status,cancellationTerminology)]));
     await base44.asServiceRole.entities.CallStatusLog.create({
       call_id: callId,
       incident_type: call.incident || '',
@@ -94,7 +91,8 @@ Deno.serve(async (req) => {
       latitude: call.latitude,
       longitude: call.longitude,
       event_key: `call:${callId}:status:${newStatus}:${now}`,
-      event_type: eventByStatus[newStatus] || 'new_call',
+      event_type: eventByStatus[newStatus] || 'call_updated',
+      recipient_unit_ids:recipientIds,
       announcement_text: wordingByStatus[newStatus] || '',
       announcement_priority: call.priority === 'critical' ? 'critical' : call.priority === 'high' ? 'high' : 'normal',
       cad_number: String(cadNumber),

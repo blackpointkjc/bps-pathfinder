@@ -189,7 +189,7 @@ async function announceAssignedCallUpdate(base44, previous, saved, cachedAssignm
   await base44.asServiceRole.entities.CallStatusLog.create({
     call_id:previous.id,old_status:previous.agency_status||previous.status||'',new_status:saved.agency_status||saved.status||previous.status||'New',
     incident_type:saved.incident||previous.incident||'',location:saved.location||previous.location||'',
-    event_key:eventKey,event_type:'call_updated',notes:wording.notes,announcement_text:wording.message,announcement_priority:wording.priority,
+    event_key:eventKey,event_type:'call_updated',notes:wording.notes,announcement_text:propertyAlert?"Property alert at "+propertyAlert.propertyName+". "+wording.message:wording.message,announcement_priority:wording.priority,
     cad_number:String(saved.agency_cad_number||previous.agency_cad_number||previous.bps_reference||previous.call_id||''),
     triggering_action:'ingestGractivecalls.call_updated',audio_enabled:true,sensitive:false,
     recipient_unit_ids:recipientIds,...(propertyAlert?{property_alert_id:propertyAlert.id}:{})
@@ -680,7 +680,8 @@ async function createImmediatePropertyAlerts(base44, call, monitored, existingCa
       callIncident: call.incident || "Unknown incident",
       callLocation: call.location || "",
       callPriority: call.priority || "medium",
-      callStatus: call.status || "New",
+      callStatus: call.agency_status || call.status || "New",
+      callAgency:call.agency||"",callZone:call.zone||"",
       cadNumber: String(call.agency_cad_number || call.bps_reference || call.call_id || call.id || ""),
       callTime: call.time_received || call.created_date || (/* @__PURE__ */ new Date()).toISOString(),
       time_received: call.time_received || call.created_date || (/* @__PURE__ */ new Date()).toISOString(),
@@ -818,7 +819,8 @@ async function reconcilePropertyAlerts(base44) {
         callIncident: call.incident || "Unknown incident",
         callLocation: call.location || "",
         callPriority: call.priority || "medium",
-        callStatus: call.status || "New",
+        callStatus: call.agency_status || call.status || "New",
+      callAgency:call.agency||"",callZone:call.zone||"",
         cadNumber: String(call.agency_cad_number || call.bps_reference || call.call_id || call.id || ""),
         callTime: call.time_received || call.created_date,
         time_received: call.time_received || call.created_date,
@@ -1188,7 +1190,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
   const sameLiveField = (field, a, b) => field === "time_received" ? Date.parse(a) === Date.parse(b) : ["latitude", "longitude"].includes(field) ? Number(a) === Number(b) : String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
   const updateQueue = recent.filter((row) => {
     const existing = matchAgencyRecord(row,byExternal,byLegacy);
-    return existing && existing.manual_dismissed !== true && !existing.time_cleared && !existing.time_closed && ((existing.agency_status&& !sameLiveField("status",row.status,existing.agency_status))||["incident", "location", "agency", "zone", "status", "priority", "time_received", "latitude", "longitude"].some((field) => row[field] !== void 0 && !(field === "priority" && existing.priority_override) && !sameLiveField(field, row[field], existing[field])));
+    return existing && existing.manual_dismissed !== true && !existing.time_cleared && !existing.time_closed && ["incident", "location", "agency", "zone", "status", "priority", "time_received", "latitude", "longitude","description","agency_cad_number"].some((field) => row[field] !== void 0 && !(field === "priority" && existing.priority_override) && !(field==="agency_cad_number"&&!row[field]) && !sameLiveField(field, row[field], field==="status"?existing.agency_status||existing.status:existing[field]));
   }).slice(0, 60);
   for (let offset = 0; offset < updateQueue.length; offset += 4) {
     await Promise.all(updateQueue.slice(offset, offset + 4).map(async (row) => {

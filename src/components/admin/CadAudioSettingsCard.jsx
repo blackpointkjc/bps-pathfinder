@@ -33,6 +33,8 @@ const EVENT_TYPES = [
 const DEFAULTS = {
   settings_key: 'global',
   enabled: true,
+  call_updates_enabled:true,
+  acknowledgement_audio_enabled:true,
   volume: 1,
   voice_profile: 'american_ai',
   cancelled_terminology: 'Return 10-8',
@@ -73,6 +75,8 @@ export default function CadAudioSettingsCard({ user }) {
       const payload = {
         settings_key: 'global',
         enabled: form.enabled,
+        call_updates_enabled:form.call_updates_enabled!==false,
+        acknowledgement_audio_enabled:form.acknowledgement_audio_enabled!==false,
         volume: Number(form.volume),
         voice_profile: form.voice_profile,
         cancelled_terminology: form.cancelled_terminology.trim() || 'Return 10-8',
@@ -123,6 +127,7 @@ export default function CadAudioSettingsCard({ user }) {
         </label>
         <div>
           <p className="mb-3 text-sm font-semibold">Enabled announcement types</p>
+          <div className="grid gap-3 sm:grid-cols-2 mb-3">{[['call_updates_enabled','Meaningful active-call updates'],['acknowledgement_audio_enabled','Unit acknowledges assignment']].map(([key,label])=><label key={key} className="flex min-h-10 items-center gap-3 rounded-lg border border-slate-200 p-3 text-sm"><Checkbox checked={form[key]!==false} onCheckedChange={checked=>setForm({...form,[key]:checked===true})}/>{label}</label>)}</div>
           <div className="grid gap-3 sm:grid-cols-2">
             {EVENT_TYPES.map(([value, label]) => (
               <label key={value} className="flex min-h-10 items-center gap-3 rounded-lg border border-slate-200 p-3 text-sm">
@@ -136,7 +141,7 @@ export default function CadAudioSettingsCard({ user }) {
           <Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save CAD Audio Settings'}</Button>
           <Button type="button" variant="outline" onClick={() => {
             setVoiceRuntimeConfig({ volume: form.volume, voiceProfile: form.voice_profile });
-            const accepted = announceVoice('CAD audio test. American female public safety voice is ready.', { force: true, priority: 'low', dedupeMs: 250 });
+            const accepted = announceVoice('CAD audio test. Active call update. CAD number BPS test. Agency feed status changed to on scene. Priority changed to high. Location: Example Street. Check your mobile data terminal for details.', { force: true, priority: 'low', dedupeMs: 250 });
             if (!accepted) toast.error('Audio test could not start. Check browser audio permissions.');
           }}><Volume2 className="mr-2 h-4 w-4" />Test Audio</Button>
         </div>

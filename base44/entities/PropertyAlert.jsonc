@@ -103,6 +103,14 @@
     "auto_dispatch_locked_until": {
       "type": "string",
       "format": "date-time"
+    },
+    "callAgency": {
+      "type": "string",
+      "description": "Agency feed snapshot for initial voice announcement"
+    },
+    "callZone": {
+      "type": "string",
+      "description": "Agency feed snapshot for initial voice announcement"
     }
   },
   "required": [

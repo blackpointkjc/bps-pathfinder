@@ -1,3 +1,4 @@
+import {initialCallVoice} from '../../base44/shared/cadVoiceWording';
 import {departmentNoticeCutoff,readSavedDismissals,dismissalStorageKey} from '@/lib/departmentNotificationInbox';
 import {cadDestination,roleCallDestination} from '@/lib/cadNavigation';
 import {canAccessPage,hasOperationalAccess,allowedCenters} from '@/lib/workspaceAccess';
@@ -564,7 +565,7 @@ export default function GlobalMessageBanner({ user }) {
         // a fallback instead of producing duplicate speech.
         const propertyEventKey = `property-alert:${record.id}:created`;
         const cadNumber = String(record.cadNumber || '');
-        const announcementText = `Active call for service at ${record.propertyName || 'monitored property'}. ${record.callIncident || 'Call for service'} at ${record.callLocation || 'address unavailable'}. ${cadNumber ? `CAD number ${cadNumber}.` : ''}`;
+        const announcementText = initialCallVoice({incident:record.callIncident,location:record.callLocation,priority:record.callPriority,status:record.callStatus,agency:record.callAgency,zone:record.callZone,cad_number:cadNumber},record.propertyName||'monitored property');
 
         // The verified live alert already grants visibility. Duty lookups only
         // control the optional on-post horn, never the spoken alert.
@@ -684,7 +685,7 @@ export default function GlobalMessageBanner({ user }) {
         const enabledTypes = Array.isArray(settings.enabled_event_types) ? settings.enabled_event_types : [];
         const propertyAudioEnabled = settings.enabled !== false && (!enabledTypes.length || enabledTypes.includes('property_alert'));
         const cadNumber = call.agency_cad_number || call.bps_reference || call.call_id || call.id || '';
-        const announcementText = `Active call for service at ${monitoredProperty.site_name || monitoredProperty.address || record.propertyName || 'monitored property'}. ${cleanIncident(call) || call.incident || 'Call for service'} at ${call.location || monitoredProperty.address || 'address unavailable'}. ${cadNumber ? `CAD number ${cadNumber}.` : ''}`;
+        const announcementText = initialCallVoice({...call,incident:cleanIncident(call)||call.incident,location:call.location||monitoredProperty.address,cad_number:cadNumber},monitoredProperty.site_name||monitoredProperty.address||record.propertyName||'monitored property');
         if (!propertyAudioEnabled) {
           announcedPropertyCallStatuses.current.set(callKey, currentStatus);
           knownIds.current.add(key);
@@ -782,7 +783,7 @@ export default function GlobalMessageBanner({ user }) {
         if (record.sensitive === true && !cadAuthorized) return;
         const settings = audioSettings.current;
         const enabledTypes = Array.isArray(settings.enabled_event_types) ? settings.enabled_event_types : [];
-        if (settings.enabled === false || (enabledTypes.length && record.event_type !== 'call_updated' && !enabledTypes.includes(record.event_type))) return;
+        if (settings.enabled === false || (enabledTypes.length && !['call_updated','unit_acknowledged'].includes(record.event_type) && !enabledTypes.includes(record.event_type)) || (record.event_type==='call_updated'&&settings.call_updates_enabled===false) || (record.event_type==='unit_acknowledged'&&settings.acknowledgement_audio_enabled===false)) return;
         const key = `CallStatusLog:${record.event_key}`;
         if (knownIds.current.has(key)) return;
         const email = normalized(user.email);
@@ -895,7 +896,7 @@ export default function GlobalMessageBanner({ user }) {
         audioRecoveryPending=true;
         try {
           const rows = await base44.entities.CallStatusLog.filter({
-            event_type: {$in:['property_alert','unit_dispatched','additional_unit']},
+            event_type: {$in:['property_alert','unit_dispatched','additional_unit','call_updated','unit_acknowledged','unit_enroute','unit_on_scene','unit_cleared','priority_upgraded','call_cleared','call_cancelled','unit_reassigned','unit_available','welfare_requested','new_call','priority_call']},
             created_date: {$gte:new Date(Math.max(audioStartedAt.current, Math.floor(Date.now()/60_000)*60_000-180_000)).toISOString()},
             audio_enabled: true,
           }, '-created_date', 25);
