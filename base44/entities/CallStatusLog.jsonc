@@ -46,7 +46,10 @@
       "type": "string",
       "description": "Stable unique identity for announcement deduplication across refreshes, sessions, and devices"
     },
-    "call_received_at": {"type":"string","format":"date-time"},
+    "call_received_at": {
+      "type": "string",
+      "format": "date-time"
+    },
     "event_type": {
       "type": "string",
       "enum": [
@@ -105,6 +108,17 @@
       "type": "boolean",
       "default": false,
       "description": "When true, only authorized CAD roles may receive spoken details"
+    },
+    "property_alert_id": {
+      "type": "string",
+      "description": "Verified linked monitored-property alert for permission-scoped call updates"
+    },
+    "recipient_unit_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Previously assigned IDs at event time for terminal transition delivery"
     }
   },
   "required": [

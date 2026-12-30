@@ -172,31 +172,24 @@ async function __portalLoginIsCurrent(request, sdk, user) {
   }
 }
 var __limitFullAccess = (user) => user && String(user.id) !== "6ae7d733d4b1a647cd3e6f38" ? { ...user, additional_roles: (user.additional_roles || []).filter((role) => String(role).toLowerCase() !== "full_access") } : user;
-async function announceAssignedCallUpdate(base44, previous, saved, cachedAssignments = null) {
-  const fields = ["incident", "location", "priority", "status", "description"];
-  if (!fields.some((field) => saved[field] !== void 0 && String(saved[field] || "") !== String(previous[field] || ""))) return;
-  const assignments = cachedAssignments ? cachedAssignments.filter((row) => String(row.call_id) === String(previous.id)) : await base44.asServiceRole.entities.CallAssignment.filter({ call_id: previous.id });
-  if (!(previous.assigned_units || []).length && !(assignments || []).some((row) => !["cleared", "cancelled"].includes(String(row.status || "").toLowerCase()))) return;
-  const changes = fields.filter((field) => saved[field] !== void 0 && String(saved[field] || "") !== String(previous[field] || "")).map((field) => `${field === "description" ? "Call notes" : field.charAt(0).toUpperCase() + field.slice(1)}: ${String(previous[field] || "not listed").slice(0, 100)} \u2192 ${String(saved[field] || "not listed").slice(0, 100)}`);
-  const changeMessage = changes.join("; ").slice(0, 950);
-  const eventKey = `call:${previous.id}:updated:${saved.updated_date || (/* @__PURE__ */ new Date()).toISOString()}`;
-  const existing = await base44.asServiceRole.entities.CallStatusLog.filter({ event_key: eventKey }, "-created_date", 1);
-  if (existing?.length) return;
+import {agencyCallVoiceUpdate,initialCallVoice} from '../../shared/cadVoiceWording.ts';
+async function announceAssignedCallUpdate(base44, previous, saved, cachedAssignments = null, knownAlerts = [], monitored = []) {
+  const wording=agencyCallVoiceUpdate(previous,saved);
+  if(!wording||previous.manual_dismissed===true)return;
+  const propertyAlert=knownAlerts.find(a=>String(a.callId)===String(previous.id)&&a.is_test!==true&&!['false_alarm','test'].includes(String(a.lifecycle_status||''))&&monitored.some(p=>String(p.id)===String(a.propertyId)&&(propertyMatch(previous,p)||propertyMatch(saved,p))));
+  const assignments = cachedAssignments ? cachedAssignments.filter(row=>String(row.call_id)===String(previous.id)) : await base44.asServiceRole.entities.CallAssignment.filter({call_id:previous.id});
+  const recipientIds=[...new Set([...(previous.assigned_units||[]),...(saved.assigned_units||[]),...(assignments||[]).filter(row=>!['cleared','cancelled','canceled','closed','completed','resolved'].includes(String(row.status||'').toLowerCase())&&!row.cleared_at).map(row=>row.unit_id)].filter(Boolean).map(String))];
+  if(!recipientIds.length&&!propertyAlert)return;
+  const eventKey = `call:${previous.id}:updated:${saved.updated_date||new Date().toISOString()}`;
+  const existing=await base44.asServiceRole.entities.CallStatusLog.filter({event_key:eventKey},'-created_date',1);
+  if(existing?.length)return;
   await base44.asServiceRole.entities.CallStatusLog.create({
-    call_id: previous.id,
-    old_status: previous.status || "",
-    new_status: saved.status || previous.status || "New",
-    incident_type: saved.incident || previous.incident || "",
-    location: saved.location || previous.location || "",
-    event_key: eventKey,
-    event_type: "call_updated",
-    notes: changeMessage,
-    announcement_text: `CAD ${String(saved.agency_cad_number || previous.agency_cad_number || previous.bps_reference || previous.call_id || "")}. Assigned call changed: ${changeMessage}.`,
-    announcement_priority: "normal",
-    cad_number: String(saved.agency_cad_number || previous.agency_cad_number || previous.bps_reference || previous.call_id || ""),
-    triggering_action: "ingestGractivecalls.call_updated",
-    audio_enabled: true,
-    sensitive: false
+    call_id:previous.id,old_status:previous.agency_status||previous.status||'',new_status:saved.agency_status||saved.status||previous.status||'New',
+    incident_type:saved.incident||previous.incident||'',location:saved.location||previous.location||'',
+    event_key:eventKey,event_type:'call_updated',notes:wording.notes,announcement_text:wording.message,announcement_priority:wording.priority,
+    cad_number:String(saved.agency_cad_number||previous.agency_cad_number||previous.bps_reference||previous.call_id||''),
+    triggering_action:'ingestGractivecalls.call_updated',audio_enabled:true,sensitive:false,
+    recipient_unit_ids:recipientIds,...(propertyAlert?{property_alert_id:propertyAlert.id}:{})
   });
 }
 var GRAC_API_URL = "https://gractivecalls.com/api/active";
@@ -568,10 +561,10 @@ function persistableCall(call) {
   const required = normalizePriority(call.incident);
   const rank = { low: 0, medium: 1, high: 2, critical: 3 };
   const current = String(call.priority || "low").toLowerCase();
-  return { ...call, priority: (rank[current] ?? 0) >= (rank[required] ?? 0) ? current : required };
+  return { ...call, agency_status:call.status, priority: (rank[current] ?? 0) >= (rank[required] ?? 0) ? current : required };
 }
 function changed(existing, incoming) {
-  const fields = ["external_call_id", "agency_cad_number", "bps_reference", "cad_number_source", "official_cad_verified", "call_id", "incident", "location", "agency", "zone", "status", "priority", "time_received", "source", "description", "latitude", "longitude", "geo_confidence", "geo_method", "geo_approximate"];
+  const fields = ["external_call_id", "agency_cad_number", "bps_reference", "cad_number_source", "official_cad_verified", "call_id", "incident", "location", "agency", "zone", "status", "agency_status", "priority", "time_received", "source", "description", "latitude", "longitude", "geo_confidence", "geo_method", "geo_approximate"];
   return fields.some((field) => existing?.[field] !== incoming?.[field]);
 }
 function pointInPolygon(lat, lng, polygon = []) {
@@ -714,7 +707,7 @@ async function createImmediatePropertyAlerts(base44, call, monitored, existingCa
         event_key: propertyEventKey,
         event_type: "property_alert",
         call_received_at: call.time_received,
-        announcement_text: `Active call for service at ${location.site_name || location.address || "monitored property"}. ${call.incident || "Call for service"} at ${call.location || location.address || "address unavailable"}. CAD number ${cadNumber}.`,
+        announcement_text: initialCallVoice({...call,location:call.location||location.address},location.site_name||location.address||"monitored property"),
         announcement_priority: ["critical", "high"].includes(String(call.priority || "").toLowerCase()) ? String(call.priority).toLowerCase() : "high",
         cad_number: String(cadNumber),
         triggering_action: "ingestGractivecalls.property_alert_created",
@@ -853,7 +846,7 @@ async function reconcilePropertyAlerts(base44) {
           event_key: propertyEventKey,
           event_type: "property_alert",
         call_received_at: call.time_received,
-          announcement_text: `Active call for service at ${location.site_name || location.address || "monitored property"}. ${call.incident || "Call for service"} at ${call.location || location.address || "address unavailable"}. CAD number ${cadNumber}.`,
+          announcement_text: initialCallVoice({...call,location:call.location||location.address},location.site_name||location.address||"monitored property"),
           announcement_priority: ["critical", "high"].includes(String(call.priority || "").toLowerCase()) ? String(call.priority).toLowerCase() : "high",
           cad_number: String(cadNumber),
           triggering_action: "ingestGractivecalls.property_alert_created",
@@ -1050,7 +1043,7 @@ async function repairRecentPropertyAnnouncementEvents(base44,alerts,calls,monito
  for(const a of candidates.filter(a=>!published.has(`property-alert:${a.id}:created`)).slice(0,5)){
   const c=callById.get(String(a.callId)),p=siteById.get(String(a.propertyId));
   const cad=String(c.agency_cad_number||c.bps_reference||c.call_id||c.id);
-  await base44.asServiceRole.entities.CallStatusLog.create({call_id:c.id,incident_type:c.incident||'',location:c.location||'',old_status:'',new_status:c.status||'New',notes:'Recovered verified active property-alert announcement',event_key:`property-alert:${a.id}:created`,event_type:'property_alert',call_received_at:c.time_received,announcement_text:`Active call for service at ${p.site_name||p.address||'monitored property'}. ${c.incident||'Call for service'} at ${c.location||p.address||'address unavailable'}. CAD number ${cad}.`,announcement_priority:'high',cad_number:cad,triggering_action:'ingestGractivecalls.property_alert_recovery',audio_enabled:true,sensitive:false});
+  await base44.asServiceRole.entities.CallStatusLog.create({call_id:c.id,incident_type:c.incident||'',location:c.location||'',old_status:'',new_status:c.status||'New',notes:'Recovered verified active property-alert announcement',event_key:`property-alert:${a.id}:created`,event_type:'property_alert',call_received_at:c.time_received,announcement_text:initialCallVoice({...c,location:c.location||p.address},p.site_name||p.address||'monitored property'),announcement_priority:'high',cad_number:cad,triggering_action:'ingestGractivecalls.property_alert_recovery',audio_enabled:true,sensitive:false});
   repaired++;
  }
  return repaired;
@@ -1192,7 +1185,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
   const sameLiveField = (field, a, b) => field === "time_received" ? Date.parse(a) === Date.parse(b) : ["latitude", "longitude"].includes(field) ? Number(a) === Number(b) : String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
   const updateQueue = recent.filter((row) => {
     const existing = matchAgencyRecord(row,byExternal,byLegacy);
-    return existing && existing.manual_dismissed !== true && !existing.time_cleared && !existing.time_closed && ["incident", "location", "agency", "zone", "status", "priority", "time_received", "latitude", "longitude"].some((field) => row[field] !== void 0 && !(field === "priority" && existing.priority_override) && !sameLiveField(field, row[field], existing[field]));
+    return existing && existing.manual_dismissed !== true && !existing.time_cleared && !existing.time_closed && ((existing.agency_status&& !sameLiveField("status",row.status,existing.agency_status))||["incident", "location", "agency", "zone", "status", "priority", "time_received", "latitude", "longitude"].some((field) => row[field] !== void 0 && !(field === "priority" && existing.priority_override) && !sameLiveField(field, row[field], existing[field])));
   }).slice(0, 60);
   for (let offset = 0; offset < updateQueue.length; offset += 4) {
     await Promise.all(updateQueue.slice(offset, offset + 4).map(async (row) => {
@@ -1212,7 +1205,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
         official_cad_verified: previous.official_cad_verified === true
       };
       const saved2 = await base44.asServiceRole.entities.DispatchCall.update(previous.id, patch);
-      await announceAssignedCallUpdate(base44, previous, { ...previous, ...patch, ...saved2 }, cachedAssignments).catch((error) => console.error("Assigned call update announcement failed", error?.message));
+      await announceAssignedCallUpdate(base44, previous, { ...previous, ...patch, ...saved2 }, cachedAssignments, alerts, monitored).catch((error) => console.error("Assigned call update announcement failed", error?.message));
       updated++;
       if (!["Cleared", "Cancelled"].includes(String(patch.status || ""))) {
         try {
@@ -1265,9 +1258,10 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
       if (await hasOutstandingOfficerAssignment(base44.asServiceRole.entities, row, cachedAssignments)) return;
       try {
         await base44.asServiceRole.entities.DispatchCall.update(row.id, {
-          status: "Cleared",
+          status: "Cleared", agency_status:"Not listed",
           time_closed: row.time_closed || (/* @__PURE__ */ new Date()).toISOString()
         });
+        await announceAssignedCallUpdate(base44,row,{...row,agency_status:"Not listed",status:"Cleared",updated_date:new Date().toISOString()},cachedAssignments,alerts,monitored).catch(error=>console.warn("Agency feed departure announcement delayed",error?.message));
         const hasMirror = cachedSessions.some((item) => String(item.current_call_id) === String(row.id)) || cachedUnits.some((item) => (item.assigned_call_ids || []).map(String).includes(String(row.id)));
         if (hasMirror) await releaseClosedCall(base44.asServiceRole.entities, { ...row, status: "Cleared" });
         closedIdsFromSource.add(String(row.id));
@@ -1578,7 +1572,7 @@ async function handleGracIngestion(req) {
           };
           if (changed(existing, incomingWithCad)) {
             const saved = await base44.asServiceRole.entities.DispatchCall.update(existing.id, incomingWithCad);
-            await announceAssignedCallUpdate(base44, existing, { ...existing, ...incomingWithCad, ...saved }).catch((error) => console.error("Assigned call update announcement failed", error?.message));
+            await announceAssignedCallUpdate(base44, existing, { ...existing, ...incomingWithCad, ...saved }, null, immediateExistingAlerts, immediateMonitored).catch((error) => console.error("Assigned call update announcement failed", error?.message));
             const updatedRecord = { ...existing, ...incomingWithCad, id: existing.id };
             updated += 1;
             immediatePropertyAlertsCreated += await createImmediatePropertyAlerts(
@@ -1601,9 +1595,10 @@ async function handleGracIngestion(req) {
         if (recordKey(record) && !currentExternalKeys.has(external) && !currentLegacyKeys.has(legacy)) {
           if (await hasOutstandingOfficerAssignment(base44.asServiceRole.entities, record)) continue;
           await base44.asServiceRole.entities.DispatchCall.update(record.id, {
-            status: "Cleared",
+            status: "Cleared", agency_status:"Not listed",
             time_closed: record.time_closed || (/* @__PURE__ */ new Date()).toISOString()
           });
+          await announceAssignedCallUpdate(base44,record,{...record,agency_status:"Not listed",status:"Cleared",updated_date:new Date().toISOString()},null,immediateExistingAlerts,immediateMonitored).catch(error=>console.warn("Agency feed departure announcement delayed",error?.message));
           await releaseClosedCall(base44.asServiceRole.entities, { ...record, status: "Cleared" });
           removed += 1;
         }

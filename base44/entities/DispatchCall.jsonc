@@ -215,6 +215,10 @@
     },
     "public_request_id": {
       "type": "string"
+    },
+    "agency_status": {
+      "type": "string",
+      "description": "Last independently reported active-call agency status; not a Pathfinder officer status."
     }
   },
   "required": [
