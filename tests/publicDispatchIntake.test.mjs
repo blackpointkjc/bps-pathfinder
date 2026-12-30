@@ -6,7 +6,8 @@ const sdk={asServiceRole:{entities:db,functions:{invoke:async(name,body)=>{asser
 globalThis.Deno={env:{get:()=>''}};globalThis.fetch=async()=>{throw Error('No network in fixture')};
 const source=fs.readFileSync('base44/functions/publicDispatch/entry.ts','utf8').replace(/^import .*;\n/gm,'').replaceAll('export ','').replace('default async function','async function handle');
 const code=(await transform(source,{loader:'ts',format:'esm'})).code;
-const handler=new Function('createClientFromRequest',code+';return handle;')(()=>sdk);
+const {initialCallVoice}=await import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync('base44/shared/cadVoiceWording.ts','utf8')).toString('base64'));
+const handler=new Function('createClientFromRequest','initialCallVoice',code+';return handle;')(()=>sdk,initialCallVoice);
 const valid={request_id:'synthetic-request-1234567890',incident:'Security assistance',location:'100 Test Street, Richmond, VA',description:'Synthetic intake test only.',caller_name:'Test Person',caller_phone:'5551234567',acknowledged:true,selected_units:['must-not-be-trusted'],priority:'critical'};
 async function call(body){const r=await handler(new Request('https://example.test',{method:'POST',headers:{'content-type':'application/json','cf-connecting-ip':'192.0.2.1'},body:JSON.stringify(body)}));return{status:r.status,...await r.json()};}
 assert.equal((await call({})).status,400);assert.equal((await call({...valid,website:'spam'})).status,400);assert.equal((await call({...valid,caller_phone:'123'})).status,400);
