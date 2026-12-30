@@ -53,7 +53,7 @@ export default function CadAudioSettingsCard({ user }) {
   const [testResult,setTestResult]=useState('');
   const [testing,setTesting]=useState(false);
   const testSession=useRef(null);
-  useEffect(()=>()=>{const session=testSession.current;if(session){session.cancelled=true;if(session.eventId)cancelVoiceEvent(session.eventId);}},[]);
+  useEffect(()=>()=>{const session=testSession.current;testSession.current=null;if(session){session.cancelled=true;if(session.eventId)cancelVoiceEvent(session.eventId);}},[]);
   const stopTest=()=>{const session=testSession.current;if(session){session.cancelled=true;if(session.eventId)cancelVoiceEvent(session.eventId);}};
   const runTest=async()=>{
     if(testSession.current&&!testSession.current.cancelled)return;
