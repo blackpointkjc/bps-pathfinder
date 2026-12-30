@@ -360,14 +360,21 @@ export default function AdminLocationTracker({ embedded = false }) {
   const { data: auditData, isLoading: auditLoading, error: auditError, refetch: retryAudit } = useQuery({
     queryKey: ['locationAuditReport', selectedOfficerEmail, selectedDate, endDate, windowStart, windowEnd, includeLegacyGps],
     queryFn: async () => {
-      const response = await base44.functions.invoke('getLocationAuditReport', {
-        officer_email: selectedOfficerEmail,
-        include_legacy_gps: includeLegacyGps,
-        start_date: selectedDate,
-        end_date: endDate,
-        start_time: windowStart || undefined,
-        end_time: windowEnd || undefined,
-      });
+      let response;
+      try {
+        response = await base44.functions.invoke('getLocationAuditReport', {
+          officer_email: selectedOfficerEmail,
+          include_legacy_gps: includeLegacyGps,
+          start_date: selectedDate,
+          end_date: endDate,
+          start_time: windowStart || undefined,
+          end_time: windowEnd || undefined,
+        });
+      } catch (requestError) {
+        // Show the report's own reason instead of a bare "status code 500".
+        const serverMessage = requestError?.response?.data?.error;
+        throw new Error(serverMessage || requestError?.message || 'Unable to load the officer history.');
+      }
       const payload = response?.data?.data || response?.data || response || {};
       if (payload.error) throw new Error(payload.error);
       if (!Array.isArray(payload.history)) throw new Error("The GPS report response was incomplete. Please retry.");

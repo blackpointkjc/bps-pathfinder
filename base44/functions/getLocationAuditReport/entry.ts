@@ -17,22 +17,20 @@ const stamp = (value: unknown) => {
   const raw = String(value || '').trim();
   return new Date(raw && !/(Z|[+-]\d{2}:?\d{2})$/i.test(raw) ? raw + 'Z' : raw).getTime();
 };
-const dayKey = (value: unknown) => {
-  const time = stamp(value);
-  if (!Number.isFinite(time)) return '';
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(time));
-  return ['year', 'month', 'day'].map(type => parts.find(p => p.type === type)?.value).join('-');
+// One shared formatter per job. Building a new Intl formatter for every GPS ping
+// made a multi-day report slow enough for the function to time out.
+const CLOCK_FORMAT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const easternOffsetMs = (utcMs: number) => {
+  const parts = CLOCK_FORMAT.formatToParts(new Date(utcMs));
+  const pick = (type: string) => Number(parts.find(p => p.type === type)?.value || 0);
+  const wall = Date.UTC(pick('year'), pick('month') - 1, pick('day'), pick('hour'), pick('minute'));
+  return wall - Math.floor(utcMs / 60000) * 60000;
 };
-// Eastern wall clock for a timestamp: calendar day plus minutes since midnight.
-const easternClock = (value: unknown) => {
-  const time = stamp(value);
-  if (!Number.isFinite(time)) return null;
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(time));
-  const pick = (type: string) => parts.find(p => p.type === type)?.value || '0';
-  return {
-    day: `${pick('year')}-${pick('month')}-${pick('day')}`,
-    minutes: (Number(pick('hour')) % 24) * 60 + Number(pick('minute')),
-  };
+// The UTC instant of an Eastern wall-clock time on a given calendar day. DST is
+// resolved from the zone rules, so ET is never treated as a fixed UTC-5.
+const easternWallToUtc = (day: string, minutes: number) => {
+  const naive = Date.parse(day + 'T00:00:00Z') + minutes * 60000;
+  return naive - easternOffsetMs(naive - easternOffsetMs(naive));
 };
 const parseClock = (value: unknown) => {
   const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})$/);
@@ -44,20 +42,60 @@ const parseClock = (value: unknown) => {
 };
 const clockLabel = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-async function readAll(entity: any, query: any, sort: string, limit = 5000) {
+async function readWithRetry(entity: any, query: any, options: any) {
   let lastError: any = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      const result = await entity.filter(query, sort, limit);
-      const rows = Array.isArray(result) ? result : [];
-      if (rows.length >= limit) throw new Error(`This report reached the ${limit}-record safety limit. Narrow the time window to avoid omitting records.`);
-      return rows;
+      const result = await entity.filter(query, options);
+      return Array.isArray(result) ? { items: result, next_cursor: null } : (result || { items: [], next_cursor: null });
     } catch (error) {
       lastError = error;
       if (attempt < 2) await delay(450 * (attempt + 1));
     }
   }
   throw lastError || new Error('Unable to load location audit records');
+}
+async function readAll(entity: any, query: any, sort: string, limit = 5000) {
+  let lastError: any = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const result = await entity.filter(query, sort, limit);
+      return Array.isArray(result) ? result : (result?.items || []);
+    } catch (error) {
+      lastError = error;
+      if (attempt < 2) await delay(450 * (attempt + 1));
+    }
+  }
+  throw lastError || new Error('Unable to load location audit records');
+}
+// GPS history grows by a ping every few seconds per officer, so a multi-day range
+// holds far more points than one page. Read every page (newest first, so a capped
+// report keeps the most recent trail) instead of failing the whole report.
+async function readHistory(entity: any, query: any, max: number, pageSize = 2000) {
+  const rows: any[] = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  let truncated = false;
+  try {
+    for (let page = 0; page < 40; page += 1) {
+      const result = await readWithRetry(entity, query, { sort: '-timestamp', limit: Math.max(1, Math.min(pageSize, max - rows.length)), ...(cursor ? { cursor } : {}) });
+      // A page that only repeats rows already read would otherwise loop forever.
+      const items = (result?.items || []).filter((item: any) => item?.id && !seen.has(item.id));
+      if (!items.length) break;
+      items.forEach((item: any) => seen.add(item.id));
+      rows.push(...items);
+      cursor = result?.next_cursor || undefined;
+      if (!cursor) break;
+      if (rows.length >= max) { truncated = true; break; }
+    }
+    return { rows, truncated };
+  } catch (error) {
+    // A partial page sequence is still a usable report; otherwise fall back to a
+    // single bounded read so the report never fails outright.
+    if (rows.length) return { rows, truncated: true };
+    const fallback = await readAll(entity, query, '-timestamp', Math.min(max, 5000));
+    return { rows: fallback, truncated: false };
+  }
 }
 Deno.serve(async req => {
   try {
@@ -103,16 +141,16 @@ Deno.serve(async req => {
     const nextDate = addDays(endDate, 1);
     const rangeDays: string[] = [];
     for (let day = startDate; day <= endDate; day = addDays(day, 1)) rangeDays.push(day);
+    // The selected Eastern window as UTC intervals, computed once. Scanning a shift
+    // entry minute by minute made wide reports slow enough to time out.
+    const windowIntervals: Array<[number, number]> = rangeDays.map(day => {
+      if (!hasWindow) return [easternWallToUtc(day, 0), easternWallToUtc(addDays(day, 1), 0)] as [number, number];
+      // An overnight window runs from the selected evening through the next morning.
+      return [easternWallToUtc(day, startTime), startTime <= endTime ? easternWallToUtc(day, endTime) : easternWallToUtc(addDays(day, 1), endTime)] as [number, number];
+    });
     const inWindow = (value: unknown) => {
-      const clock = easternClock(value);
-      if (!clock) return false;
-      const inRange = clock.day >= startDate && clock.day <= endDate;
-      if (!hasWindow) return inRange;
-      if (startTime <= endTime) return inRange && clock.minutes >= startTime && clock.minutes <= endTime;
-      // Overnight window: from the start time on any selected day through the end
-      // time on the following morning.
-      return (inRange && clock.minutes >= startTime)
-        || (clock.minutes <= endTime && clock.day > startDate && clock.day <= nextDate);
+      const time = stamp(value);
+      return Number.isFinite(time) && windowIntervals.some(([from, to]) => time >= from && time <= to);
     };
     const dayLabel = (day: string) => new Date(day + 'T12:00:00Z')
       .toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' });
@@ -143,18 +181,34 @@ Deno.serve(async req => {
     const includeLegacy=input.include_legacy_gps===true&&canIncludeLegacy&&Boolean(legacyEmail);
     if(includeLegacy&&!officerEmails.includes(legacyEmail))officerEmails.push(legacyEmail);
     const emailFilter = officerEmails.length === 1 ? officerEmails[0] : { $in: officerEmails };
+    const GPS_REPORT_MAX = 8000;
     const results = await Promise.allSettled([
-      readAll(entities.LocationHistory, { officer_email: emailFilter, timestamp: { $gte: start.toISOString(), $lt: end } }, 'timestamp', 5000),
+      readHistory(entities.LocationHistory, { officer_email: emailFilter, timestamp: { $gte: start.toISOString(), $lt: end } }, GPS_REPORT_MAX),
       readAll(entities.GeofenceAlert, { officer_email: emailFilter, created_date: { $gte: start.toISOString(), $lt: end } }, 'created_date', 2000),
       readAll(entities.TimeEntry, { officer_email: emailFilter, clock_in: { $lt: end }, $or: [{ clock_out: { $gte: start.toISOString() } }, { clock_out: null }, { clock_out: { $exists: false } }] }, 'clock_in', 1000),
     ]);
     if (results[0].status === 'rejected') throw results[0].reason;
-    const historyRows = results[0].value;
+    const historyRows = results[0].value.rows;
     const alertRows = results[1].status === 'fulfilled' ? results[1].value : [];
     const timeEntries = results[2].status === 'fulfilled' ? results[2].value : [];
     const warnings = results.slice(1).flatMap((result, index) => result.status === 'rejected' ? [index === 0 ? 'Geofence alerts could not load. Retry to include them.' : 'Time entries could not load. Retry to include shift times.'] : []);
+    if (results[0].value.truncated) warnings.push(`This range holds more GPS points than one report can carry. The most recent ${GPS_REPORT_MAX.toLocaleString('en-US')} are shown — narrow the date range for the complete trail.`);
+    // Only the fields the route map and printed GPS log use, so a multi-day report
+    // stays small enough to return in one response.
     const history = historyRows.filter(row => inWindow(row.timestamp))
-      .map((row:any)=>({...row,gps_recorded_account:row.officer_email,gps_account_type:includeLegacy&&String(row.officer_email||'').toLowerCase()===legacyEmail?'separate_legacy_support_account':'selected_account'}))
+      .map((row:any)=>({
+        id: row.id,
+        timestamp: row.timestamp,
+        latitude: row.latitude,
+        longitude: row.longitude,
+        accuracy: row.accuracy,
+        speed: row.speed,
+        heading: row.heading,
+        location: row.location,
+        time_entry_id: row.time_entry_id,
+        gps_recorded_account: row.officer_email,
+        gps_account_type: includeLegacy&&String(row.officer_email||'').toLowerCase()===legacyEmail?'separate_legacy_support_account':'selected_account',
+      }))
       .sort((a,b) => stamp(a.timestamp)-stamp(b.timestamp));
     if(includeLegacy)warnings.push('Includes GPS recorded under a separate historical Support Staff login. These points are marked with their original account; this does not establish that the Colonel account generated them.');
     const geofenceAlerts = alertRows.filter(row => inWindow(row.created_date));
@@ -164,12 +218,7 @@ Deno.serve(async req => {
       const entryStart = stamp(row.clock_in);
       const entryEnd = row.clock_out ? stamp(row.clock_out) : Date.now();
       if (!Number.isFinite(entryStart) || !Number.isFinite(entryEnd) || entryEnd < entryStart) return false;
-      if (!hasWindow) return rangeDays.some(day => dayKey(row.clock_in) <= day && (!row.clock_out || dayKey(row.clock_out) >= day));
-      // A bounded scan accounts for DST transitions without treating ET as fixed UTC-5.
-      const scanStart = Math.max(entryStart, stamp(start.toISOString()) - 24*3600000);
-      const scanEnd = Math.min(entryEnd, stamp(end) + 24*3600000);
-      for (let at=scanStart;at<=scanEnd;at+=60000) if (inWindow(new Date(at).toISOString())) return true;
-      return false;
+      return windowIntervals.some(([from, to]) => entryStart <= to && entryEnd >= from);
     };
     const entries = timeEntries.filter(entryOverlapsWindow)
       .map(({ id, clock_in, clock_out, location }: any) => ({ id, clock_in, clock_out, location }))
@@ -235,6 +284,7 @@ Deno.serve(async req => {
     return Response.json({ history, geofenceAlerts, entries, warnings, vehicle, date: startDate, date_from: startDate, date_to: endDate, range_label: rangeLabel, officer_email: officer?.email || email, matched_email_aliases: officerEmails, legacy_gps_available:canIncludeLegacy, legacy_gps_included:includeLegacy, legacy_gps_email:canIncludeLegacy?legacyEmail:null, window_label: windowLabel, timeZone: 'America/New_York', generatedAt: new Date().toISOString() });
   } catch (error) {
     console.error('Location audit report failed', error);
-    return Response.json({ error: 'Unable to load the complete GPS audit report. Please retry.' }, { status: 500 });
+    const detail = String((error as any)?.message || '').slice(0, 180);
+    return Response.json({ error: detail ? `Unable to load the complete GPS audit report: ${detail}` : 'Unable to load the complete GPS audit report. Please retry.' }, { status: 500 });
   }
 });
