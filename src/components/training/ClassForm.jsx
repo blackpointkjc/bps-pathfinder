@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { X } from "lucide-react";
+import { toast } from "sonner";
 
 const TRAINING_TYPES = [
   "Entry-Level Security",
@@ -36,18 +37,28 @@ export default function ClassForm({ existingClass, onSave, onCancel }) {
     status: existingClass?.status || "draft",
   });
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   const set = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
 
   const handleSave = async () => {
+    if (saving) return;
     setSaving(true);
-    if (existingClass?.id) {
-      await trainingUpdate('TrainingClass', existingClass.id, form);
-    } else {
-      await trainingCreate('TrainingClass', form);
+    setError("");
+    try {
+      if (existingClass?.id) {
+        await trainingUpdate('TrainingClass', existingClass.id, form);
+      } else {
+        await trainingCreate('TrainingClass', form);
+      }
+      onSave();
+    } catch (err) {
+      const message = err?.message || "Unable to save this class.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
-    onSave();
   };
 
   return (
@@ -120,6 +131,11 @@ export default function ClassForm({ existingClass, onSave, onCancel }) {
           <Label>Notes</Label>
           <Textarea value={form.notes} onChange={e => set("notes", e.target.value)} rows={3} />
         </div>
+        {error && (
+          <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+            {error}
+          </p>
+        )}
         <div className="flex gap-2 justify-end">
           <Button variant="outline" onClick={onCancel}>Cancel</Button>
           <Button onClick={handleSave} disabled={saving || !form.class_name || !form.course_title || !form.instructor_name || !form.class_date}>

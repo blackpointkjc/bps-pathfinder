@@ -495,6 +495,11 @@ function invalidateReadCacheForWrite(meta = {}) {
     if(name==='manageOfficerDistress'){addEntity('OfficerDistress');if(meta.action!=='location'){addEntity('User');addEntity('Unit');addEntity('ActiveOfficer');addFunction('getOnDutyUnits');addFunction('getMyDispatchQueue');prefixes.add('auth:me:');}}
     if (name === 'recordSupervisorCallOut') { addFunction('getMyScheduleData'); addEntity('CallOut'); addEntity('Schedule'); }
     if(name==='manageLiveLocationPrivacy')addFunction('manageLiveLocationPrivacy');
+    // Training writes go through one management endpoint, so the entity list
+    // cache has to be cleared explicitly or a new class reads back from cache.
+    if (name === 'manageTrainingRecords') {
+      ['TrainingClass','TrainingAttendee','TrainingCertificate','TrainingSchoolSettings','TrainingModule','TrainingRequirement','TrainingAssignment','TrainingSubmission','CertificationTodo'].forEach(addEntity);
+    }
     if(['updateOfficerStatus','manageDispatchDuty'].includes(name)) { addFunction('getAppDirectory'); addFunction('getOnDutyUnits'); addEntity('User'); }
     if (['logLocation','manageLiveLocationPrivacy','updateOfficerStatus','enforceOfficerDutyStatus','forceOfficerStatus','forceUserSignOut','updateMyFieldCallStatus'].includes(name)) {
       // Routine GPS/heartbeats are applied by the realtime location hub. Only
