@@ -1,3 +1,4 @@
+import {initialCallVoice} from '../../shared/cadVoiceWording.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk';
 // Shared server-only TomTom first-choice geocoder for CAD/dispatch, properties,
 // and PulsePoint; never send either service key to the browser.
@@ -163,7 +164,7 @@ export default async function(req:Request){
    notes:'Help Me website: new property call for service.',
    latitude:call.latitude,longitude:call.longitude,
    event_key:eventKey,event_type:'property_alert',
-   announcement_text:`New property call for service from the Help Me website. ${call.incident}. Location ${call.location}. Priority ${call.priority}. CAD number ${reference}.`,
+   announcement_text:'New request from the Help Me website. '+initialCallVoice({...call,cad_number:reference}),
    announcement_priority:'high',cad_number:reference,triggering_action:'publicDispatch.property_alert',
    audio_enabled:true,sensitive:false,
  });

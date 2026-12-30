@@ -9,7 +9,7 @@ export const cadReference=c=>safe(c?.agency_cad_number||c?.bps_reference||c?.cal
 const sentence=v=>clean(v).replace(/[.]+$/,'')+'.';
 const parts=items=>items.filter(Boolean).map(sentence).join(' ');
 export function initialCallVoice(c,property=''){
- return parts([property?'Active call for service at '+safe(property):'New call for service',safe(c.incident||c.incident_type)||'Incident not specified',c.location?'Location '+safe(c.location):'Location not available',c.priority?'Priority '+safe(c.priority):'',(c.agency_status||c.status)?'Current status: '+spokenStatus(c.agency_status||c.status):'',c.agency?'Responding agency: '+agencyName(c.agency):'',c.zone?'Zone '+safe(c.zone):'',cadReference(c)?'CAD number '+cadReference(c):'']);
+ return parts([property?'Active call for service at '+safe(property):['critical','high'].includes(key(c.priority))?'New priority call for service':'New call for service',safe(c.incident||c.incident_type)||'Incident not specified',c.location?'Location '+safe(c.location):'Location not available',c.priority?'Priority '+safe(c.priority):'',(c.agency_status||c.status)?'Current status: '+spokenStatus(c.agency_status||c.status):'',c.agency?'Responding agency: '+agencyName(c.agency):'',c.zone?'Zone '+safe(c.zone):'',cadReference(c)?'CAD number '+cadReference(c):'']);
 }
 export function agencyCallVoiceUpdate(previous,saved){
  const changes=[],phrases=[];

@@ -1,3 +1,4 @@
+import {initialCallVoice} from '../../shared/cadVoiceWording.ts';
 import {isDispatchDuty,dispatchDutyConflict} from "../../shared/dispatchDuty.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
@@ -215,6 +216,7 @@ Deno.serve(async (req) => {
         callLocation: createdCall.location || '',
         callPriority: createdCall.priority || 'medium',
         callStatus: createdCall.status || 'New',
+        callAgency:createdCall.agency||'',callZone:createdCall.zone||'',
         cadNumber: String(createdCall.agency_cad_number || createdCall.bps_reference || createdCall.call_id || createdCall.id || ''),
         callTime: createdCall.time_received || createdCall.created_date || now,
         time_received: createdCall.time_received || createdCall.created_date || now,
@@ -285,7 +287,7 @@ Deno.serve(async (req) => {
       longitude: createdCall.longitude,
       event_key: `call:${createdCall.id}:created`,
       event_type: priorityEvent ? 'priority_call' : 'new_call',
-      announcement_text: `${priorityEvent ? 'New priority call received' : 'New call received'}. ${createdCall.incident || 'Call for service'}. Priority ${priority}. CAD number ${cadNumber}.`,
+      announcement_text: initialCallVoice({...createdCall,cad_number:cadNumber,priority}),
       announcement_priority: priority === 'critical' ? 'critical' : priority === 'high' ? 'high' : 'normal',
       cad_number: String(cadNumber),
       triggering_action: 'createDispatchCall',
