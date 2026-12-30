@@ -764,7 +764,7 @@ export default function GlobalMessageBanner({ user }) {
           : initial && incoming?.call_id
             ? { ...incoming, event_key: `call:${incoming.call_id}:initial` }
             : incoming;
-        if (!record?.id || !record?.event_key || !record?.announcement_text || record.audio_enabled === false || shouldSuppressCadVoiceLog(record) || !isLiveAudioEvent(record)) return;
+        if (!record?.id || !record?.event_key || !record?.announcement_text || shouldSuppressCadVoiceLog(record) || record.audio_enabled === false || !isLiveAudioEvent(record)) return;
         // BOLOAlert owns its own reliable speech path. Property alerts deliberately
         // remain enabled here as the durable fallback when the raw PropertyAlert
         // realtime create is missed. Both paths share the same claim/event key.
