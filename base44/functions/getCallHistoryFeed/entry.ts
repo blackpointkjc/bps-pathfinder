@@ -1,3 +1,4 @@
+import {resolveCallZone} from '../../shared/cadZone.js';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { addressHistoryPattern } from './addressHistoryMatch.js';
 import { callTimestamp, isValidCallRecord } from './callFeedPolicy.js';
@@ -141,7 +142,7 @@ async function propertyAlertSnapshot(db:any,now=Date.now()){
    if(!Number.isFinite(at)||at<now-PROPERTY_WINDOW_MS||at>now)continue;
    const id=String(a.callId),prior=rows.get(id);
    if(prior){prior.property_names=[...new Set([...prior.property_names,a.propertyName].filter(Boolean))];continue;}
-   rows.set(id,{id,incident:a.callIncident||'Call for service',location:a.callLocation||'',call_id:cadRef(a),time_received:new Date(at).toISOString(),priority:a.callPriority||'medium',status:'Record unavailable',property_names:[a.propertyName].filter(Boolean),property_log:true,property_read_only:true,property_record_available:false,assigned_units:[],property_assignments:[]});
+   rows.set(id,{id,incident:a.callIncident||'Call for service',location:a.callLocation||'',agency:a.callAgency||'',zone:resolveCallZone(a),call_id:cadRef(a),time_received:new Date(at).toISOString(),priority:a.callPriority||'medium',status:'Record unavailable',property_names:[a.propertyName].filter(Boolean),property_log:true,property_read_only:true,property_record_available:false,assigned_units:[],property_assignments:[]});
   }
   if(page.length<200)break;
  }
@@ -174,6 +175,7 @@ async function propertyAlertSnapshot(db:any,now=Date.now()){
    const closed=Boolean(call.manual_dismissed||call.time_cleared||call.time_closed||terminalPropertyStatus(status));
    row.incident=call.incident||row.incident;
    row.location=call.location||row.location;
+   row.agency=call.agency||row.agency;row.zone=resolveCallZone(call)||row.zone;row.latitude=call.latitude;row.longitude=call.longitude;row.geo_approximate=call.geo_approximate;
    row.call_id=cadRef(call)||row.call_id;
    row.status=status||((call.time_cleared||call.time_closed||call.manual_dismissed)?'Closed':'Record status not recorded');
    row.property_closed=closed;
@@ -294,7 +296,7 @@ async function recentPropertyIncidents(db:any,now=Date.now()){
      const person=actor(String(raw));
      if(!unitRows.has(person.key))unitRows.set(person.key,{unit_id:person.key,label:person.label,role:'',status:closed?'Previously attached':'Attached',active:!closed});
    }
-   result.push({id,incident:c?.incident||a.callIncident||'Call for service',location:c?.location||a.callLocation||'',agency:c?.agency||'',status,priority:c?.priority||a.callPriority||'medium',priority_override:c?.priority_override||false,agency_cad_number:c?.agency_cad_number||'',bps_reference:c?.bps_reference||'',call_id:cadRef(c)||cadRef(a),official_cad_verified:Boolean(c?.agency_cad_number||cadRef(a)),time_received:new Date(received).toISOString(),time_cleared:c?.time_cleared||c?.time_closed||null,property_names:[...new Set(linked.map(a=>a.propertyName).filter(Boolean))],property_log:true,property_boundary_recovered:linked.every(a=>a.property_evidence==='boundary_match'),property_closed:closed,property_read_only:closed||!l,property_record_available:Boolean(c),pathfinder_property_alert:!closed,assigned_units:[...unitRows.values()].filter(a=>a.active).map(a=>a.unit_id),property_assignments:[...unitRows.values()],property_disposition:c?.disposition||''});
+   result.push({id,incident:c?.incident||a.callIncident||'Call for service',location:c?.location||a.callLocation||'',agency:c?.agency||a.callAgency||'',zone:resolveCallZone(c||a)||resolveCallZone(a),latitude:c?.latitude,longitude:c?.longitude,geo_approximate:c?.geo_approximate,status,priority:c?.priority||a.callPriority||'medium',priority_override:c?.priority_override||false,agency_cad_number:c?.agency_cad_number||'',bps_reference:c?.bps_reference||'',call_id:cadRef(c)||cadRef(a),official_cad_verified:Boolean(c?.agency_cad_number||cadRef(a)),time_received:new Date(received).toISOString(),time_cleared:c?.time_cleared||c?.time_closed||null,property_names:[...new Set(linked.map(a=>a.propertyName).filter(Boolean))],property_log:true,property_boundary_recovered:linked.every(a=>a.property_evidence==='boundary_match'),property_closed:closed,property_read_only:closed||!l,property_record_available:Boolean(c),pathfinder_property_alert:!closed,assigned_units:[...unitRows.values()].filter(a=>a.active).map(a=>a.unit_id),property_assignments:[...unitRows.values()],property_disposition:c?.disposition||''});
  }
  return result.sort((a,b)=>stamp(b.time_received)-stamp(a.time_received)||a.id.localeCompare(b.id));
 }

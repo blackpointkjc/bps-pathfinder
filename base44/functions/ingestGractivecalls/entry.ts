@@ -173,6 +173,7 @@ async function __portalLoginIsCurrent(request, sdk, user) {
 }
 var __limitFullAccess = (user) => user && String(user.id) !== "6ae7d733d4b1a647cd3e6f38" ? { ...user, additional_roles: (user.additional_roles || []).filter((role) => String(role).toLowerCase() !== "full_access") } : user;
 import {agencyCallVoiceUpdate,initialCallVoice,CALL_NOTE_VOICE} from '../../shared/cadVoiceWording.ts';
+import {resolveCallZone} from '../../shared/cadZone.js';
 async function announceAssignedCallUpdate(base44, previous, saved, cachedAssignments = null, knownAlerts = [], monitored = []) {
   const wording=agencyCallVoiceUpdate(previous,saved);
   if(!wording||previous.manual_dismissed===true)return;
@@ -574,7 +575,7 @@ function persistableCall(call) {
   const required = normalizePriority(call.incident);
   const rank = { low: 0, medium: 1, high: 2, critical: 3 };
   const current = String(call.priority || "low").toLowerCase();
-  return { ...call, agency_status:call.agency_status||call.status, priority: (rank[current] ?? 0) >= (rank[required] ?? 0) ? current : required };
+  return { ...call, zone:resolveCallZone(call), agency_status:call.agency_status||call.status, priority: (rank[current] ?? 0) >= (rank[required] ?? 0) ? current : required };
 }
 function changed(existing, incoming) {
   const fields = ["external_call_id", "agency_cad_number", "bps_reference", "cad_number_source", "official_cad_verified", "call_id", "incident", "location", "agency", "zone", "status", "agency_status", "priority", "time_received", "source", "description", "latitude", "longitude", "geo_confidence", "geo_method", "geo_approximate"];
@@ -1189,7 +1190,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
     try {
       const located = await fastGeocodeWebsiteCall(call);
       if (!Number.isFinite(Number(located.latitude)) || !Number.isFinite(Number(located.longitude))) return;
-      const patch = { latitude: located.latitude, longitude: located.longitude, geo_confidence: located.geo_confidence, geo_method: located.geo_method, geo_approximate: located.geo_approximate !== false };
+      const patch = { latitude: located.latitude, longitude: located.longitude, zone:resolveCallZone(located), geo_confidence: located.geo_confidence, geo_method: located.geo_method, geo_approximate: located.geo_approximate !== false };
       const updatedCall = await base44.asServiceRole.entities.DispatchCall.update(call.id, patch);
       propertyAlertsCreated += await createImmediatePropertyAlerts(base44, { ...call, ...patch, ...updatedCall }, monitored, callPropertyKeys, alertKeys, sideEffects);
     } catch (error) {
@@ -1198,6 +1199,14 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
     }
   }));
   const sameLiveField = (field, a, b) => field === "time_received" ? Date.parse(a) === Date.parse(b) : ["latitude", "longitude"].includes(field) ? Number(a) === Number(b) : String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+  // Website-only rows may lack coordinates. Reuse the same incident's saved location
+  // rather than erasing its zone during a transient API outage.
+  for(const row of recent){
+    const existing=matchAgencyRecord(row,byExternal,byLegacy);
+    if(existing&&cleanMatchText(existing.location)===cleanMatchText(row.location)){
+      row.zone=resolveCallZone({...existing,...row,latitude:row.latitude??existing.latitude,longitude:row.longitude??existing.longitude,zone:row.zone||existing.zone});
+    }
+  }
   const updateQueue = recent.filter((row) => {
     const existing = matchAgencyRecord(row,byExternal,byLegacy);
     return existing && existing.manual_dismissed !== true && !existing.time_cleared && !existing.time_closed && ["incident", "location", "agency", "zone", "status", "priority", "time_received", "latitude", "longitude","description","agency_cad_number"].some((field) => row[field] !== void 0 && !(field === "priority" && existing.priority_override) && !(field==="agency_cad_number"&&!row[field]) && !sameLiveField(field, field==="status"?row.agency_status||row.status:row[field], field==="status"?existing.agency_status||existing.status:existing[field]));
@@ -1220,7 +1229,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
         official_cad_verified: previous.official_cad_verified === true
       };
       const saved2 = await base44.asServiceRole.entities.DispatchCall.update(previous.id, patch);
-      await announceAssignedCallUpdate(base44, previous, { ...previous, ...patch, ...saved2 }, cachedAssignments, alerts, monitored).catch((error) => console.error("Assigned call update announcement failed", error?.message));
+      await announceAssignedCallUpdate(base44, {...previous,zone:resolveCallZone(previous)}, { ...previous, ...patch, ...saved2 }, cachedAssignments, alerts, monitored).catch((error) => console.error("Assigned call update announcement failed", error?.message));
       updated++;
       if (!["Cleared", "Cancelled"].includes(String(patch.status || ""))) {
         try {
@@ -1239,6 +1248,8 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
       }
     }));
   }
+  const zoneByCall=new Map([...createdCalls,...recent.map(row=>{const existing=matchAgencyRecord(row,byExternal,byLegacy);return existing?{...existing,...row,id:existing.id}:null;}).filter(Boolean)].map(call=>[String(call.id),resolveCallZone(call)]));
+  await Promise.all((alerts||[]).filter(a=>zoneByCall.get(String(a.callId))&&a.callZone!==zoneByCall.get(String(a.callId))).slice(0,12).map(a=>base44.asServiceRole.entities.PropertyAlert.update(a.id,{callZone:zoneByCall.get(String(a.callId))}).catch(()=>null)));
   for (const row of recent) {
     const previous = matchAgencyRecord(row,byExternal,byLegacy);
     if (!previous || previous.manual_dismissed === true || ["Cleared", "Cancelled"].includes(String(previous.status || ""))) continue;
@@ -1592,7 +1603,7 @@ async function handleGracIngestion(req) {
           };
           if (changed(existing, incomingWithCad)) {
             const saved = await base44.asServiceRole.entities.DispatchCall.update(existing.id, incomingWithCad);
-            await announceAssignedCallUpdate(base44, existing, { ...existing, ...incomingWithCad, ...saved }, null, immediateExistingAlerts, immediateMonitored).catch((error) => console.error("Assigned call update announcement failed", error?.message));
+            await announceAssignedCallUpdate(base44, {...existing,zone:resolveCallZone(existing)}, { ...existing, ...incomingWithCad, ...saved }, null, immediateExistingAlerts, immediateMonitored).catch((error) => console.error("Assigned call update announcement failed", error?.message));
             const updatedRecord = { ...existing, ...incomingWithCad, id: existing.id };
             updated += 1;
             immediatePropertyAlertsCreated += await createImmediatePropertyAlerts(
