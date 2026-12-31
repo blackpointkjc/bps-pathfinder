@@ -1,3 +1,4 @@
+import {resolveCallZone} from '@/utils/districtLookup';
 import {initialCallVoice,shouldSuppressCadVoiceLog,normalizedCadUpdateVoice} from '../../base44/shared/cadVoiceWording';
 import {departmentNoticeCutoff,readSavedDismissals,dismissalStorageKey} from '@/lib/departmentNotificationInbox';
 import {cadDestination,roleCallDestination} from '@/lib/cadNavigation';
@@ -219,7 +220,7 @@ function propertyCallSummary(alert, call = {}) {
     call.cross_street && `Cross street ${call.cross_street}`,
     call.landmark && `Landmark ${call.landmark}`,
     call.agency && `Agency ${call.agency}`,
-    call.zone && `Zone ${call.zone}`,
+    resolveCallZone(call) && `Zone ${resolveCallZone(call)}`,
     (call.agency_cad_number || call.bps_reference || call.call_id) && `Call reference ${call.agency_cad_number || call.bps_reference || call.call_id}`,
     call.hazards && `Known hazards ${call.hazards}`,
     call.description && call.description !== `${call.incident} at ${call.location}` && `Additional information ${call.description}`,
@@ -565,7 +566,7 @@ export default function GlobalMessageBanner({ user }) {
         // a fallback instead of producing duplicate speech.
         const propertyEventKey = `property-alert:${record.id}:created`;
         const cadNumber = String(record.cadNumber || '');
-        const announcementText = initialCallVoice({incident:record.callIncident,location:record.callLocation,priority:record.callPriority,status:record.callStatus,agency:record.callAgency,zone:record.callZone,cad_number:cadNumber},record.propertyName||'monitored property');
+        const announcementText = initialCallVoice({incident:record.callIncident,location:record.callLocation,priority:record.callPriority,status:record.callStatus,agency:record.callAgency,zone:resolveCallZone(record),cad_number:cadNumber},record.propertyName||'monitored property');
 
         // The verified live alert already grants visibility. Duty lookups only
         // control the optional on-post horn, never the spoken alert.
@@ -685,7 +686,7 @@ export default function GlobalMessageBanner({ user }) {
         const enabledTypes = Array.isArray(settings.enabled_event_types) ? settings.enabled_event_types : [];
         const propertyAudioEnabled = settings.enabled !== false && (!enabledTypes.length || enabledTypes.includes('property_alert'));
         const cadNumber = call.agency_cad_number || call.bps_reference || call.call_id || call.id || '';
-        const announcementText = initialCallVoice({...call,incident:cleanIncident(call)||call.incident,location:call.location||monitoredProperty.address,cad_number:cadNumber},monitoredProperty.site_name||monitoredProperty.address||record.propertyName||'monitored property');
+        const announcementText = initialCallVoice({...call,zone:resolveCallZone(call),incident:cleanIncident(call)||call.incident,location:call.location||monitoredProperty.address,cad_number:cadNumber},monitoredProperty.site_name||monitoredProperty.address||record.propertyName||'monitored property');
         if (!propertyAudioEnabled) {
           announcedPropertyCallStatuses.current.set(callKey, currentStatus);
           knownIds.current.add(key);

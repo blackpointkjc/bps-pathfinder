@@ -32,4 +32,5 @@ test('a missing or 45-second old poll is eligible for signed-in watchdog recover
  const monitor=readFileSync('src/components/CadSourceSyncMonitor.jsx','utf8');
  assert.match(monitor,/if \(source && !cadSourceNeedsPoll\(source\)\) return/);
  assert.match(monitor,/setInterval\(sync, 10_000\)/);
+ assert.doesNotMatch(monitor,/health\.rateLimitedUntil/);
 });

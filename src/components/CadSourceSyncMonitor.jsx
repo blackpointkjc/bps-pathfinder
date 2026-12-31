@@ -26,7 +26,7 @@ export default function CadSourceSyncMonitor({ user }) {
       if (!active || running || !navigator.onLine || document.visibilityState !== 'visible') return;
       const minimumInterval = 30_000;
       const health=getBase44RequestHealth();
-      if(Date.parse(health.criticalRetryAt||'')>Date.now()||health.rateLimitedUntil||health.criticalQueuedReads>0)return;
+      if(Date.parse(health.criticalRetryAt||'')>Date.now()||health.criticalQueuedReads>0)return;
       const source=getCadSourceSnapshot();
       // A new page without a CAD health snapshot must still recover. The
       // backend returns its latest heartbeat without another upstream fetch
