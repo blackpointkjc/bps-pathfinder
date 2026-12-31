@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+import {parseRichmondDirectHtml,richmondTimeToIso} from '../base44/shared/richmondDirect.js';
+const now=Date.parse('2026-12-31T03:00:05Z');
+const headings=['Time Received','Agency','Dispatch Area','Unit','Call Type','Location','Status'];
+const row=(status='Enroute',location='1600-BLK N 31ST ST')=>['12/30/2026 21:58','RPD','Precinct 1','TEST UNIT','TEST CALL',location,status].map(v=>'<td>'+v+'</td>').join('');
+const fixture=(rows,stamp='12/30/2026 10:00:00 PM')=>'<p>As of '+stamp+'</p><table id="tblActiveCallsListing"><tr>'+headings.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r+'</tr>').join('')+'</table>';
+test('direct feed validates timestamp and table, deduplicates units, does not export unit or precinct, retains block',()=>{
+ const [call]=parseRichmondDirectHtml(fixture([row(),row('Arrived')]),now);
+ assert.equal(parseRichmondDirectHtml(fixture([row(),row('Arrived')]),now).length,1);
+ assert.equal(call.time_received,'2026-12-31T02:58:00.000Z');
+ assert.equal(call.status,'Arrived');assert.equal(call.location,'1600-BLK N 31ST ST');
+ assert.equal(Object.keys(call).sort().join(','),'agency,incident,location,status,time_received');
+ assert.throws(()=>parseRichmondDirectHtml(fixture([row()],'12/30/2026 9:50:00 PM'),now));
+ assert.throws(()=>parseRichmondDirectHtml('<html>error</html>',now));
+ assert.throws(()=>parseRichmondDirectHtml(fixture([row('Cleared')]),now));
+ assert.equal(richmondTimeToIso('7/1/2026 22:00'),'2026-07-02T02:00:00.000Z');
+ assert.equal(richmondTimeToIso('12/30/2026 00:01'),'2026-12-30T05:01:00.000Z');
+});
+const source=await readFile('base44/functions/ingestGractivecalls/entry.ts','utf8');
+const identity=source.slice(source.indexOf('function externalKey(record)'),source.indexOf('function normalizeCall(row)'));
+const helpers=source.slice(source.indexOf('function mergeRichmondDirect('),source.indexOf('async function fetchLiveApiCalls()'));
+const street=source.slice(source.indexOf('function normalizedStreet('),source.indexOf('function propertyMatch('));
+const ctx={Date,Map,Set,String,Number,Math,ALLOWED_AGENCIES:new Set(['RPD','RFD','HPD'])};
+vm.createContext(ctx);vm.runInContext(identity+'\n'+helpers+'\n'+street,ctx);
+test('one Richmond call across formats; preserves GRAC ID and enriches existing direct incident',()=>{
+ const direct={...parseRichmondDirectHtml(fixture([row()]),now)[0],external_call_id:'rva-test',source_channel:'richmond_direct_live'};
+ const grac={...direct,external_call_id:'official-id',source_channel:'grac_api_live',location:'1600 N 31ST ST',zone:'113 B',latitude:37.5,longitude:-77.4};
+ assert.equal(ctx.mergeRichmondDirect([grac],[direct]).length,1);
+ assert.equal(ctx.mergeRichmondDirect([],[direct]).length,1);
+ assert.equal(ctx.matchAgencyRecord(grac,new Map(),new Map([[ctx.legacyKey(direct),direct]])),direct);
+ assert.equal(ctx.preserveGracIdentity({...direct},grac).external_call_id,'official-id');
+ assert.equal(ctx.preserveGracIdentity({...direct},grac).zone,'113 B');
+ assert.equal(ctx.sameStreetBlock(direct.location,'1665 N 31st St, Richmond, VA'),true);
+ assert.equal(ctx.sameStreetBlock(direct.location,'1765 N 31st St, Richmond, VA'),false);
+});

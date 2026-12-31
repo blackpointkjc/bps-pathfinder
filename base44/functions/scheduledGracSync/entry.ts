@@ -566,7 +566,7 @@ async function fastGeocodeWebsiteCall(call) {
   if (call?.latitude != null && call?.longitude != null && Number.isFinite(Number(call.latitude)) && Number.isFinite(Number(call.longitude)) && (Number(call.latitude) !== 0 || Number(call.longitude) !== 0)) return call;
   const agency = String(call?.agency || "").toUpperCase();
   const area = ["HPD", "HFD"].includes(agency) ? "Henrico County, VA" : ["CCPD", "CCFD"].includes(agency) ? "Chesterfield County, VA" : "Richmond, VA";
-  const address = `${String(call?.location || "").replace(/^RICH:\s*/i, "")}, ${area}`;
+  const address = `${String(call?.location || "").replace(/^RICH:\s*/i, "").replace(/-BLK\b|\b(?:BLK|BLOCK)\b/gi," ").replace(/\s+/g," ").trim()}, ${area}`;
   const tomtom = await tomtomGeocode(address);
   if (tomtom) return {
     ...call,
@@ -666,7 +666,7 @@ function pointToSegmentMeters(lat, lng, a, b) {
 function normalizedStreet(value) {
   const cleaned = String(value || "").toUpperCase().replace(/\bNORTH\b/g, "N").replace(/\bSOUTH\b/g, "S").replace(/\bEAST\b/g, "E").replace(/\bWEST\b/g, "W").replace(/\bSTREET\b/g, "ST").replace(/\bAVENUE\b/g, "AVE").replace(/\bROAD\b/g, "RD").replace(/\bBOULEVARD\b/g, "BLVD").replace(/\bLANE\b/g, "LN").replace(/\bDRIVE\b/g, "DR").replace(/\b(\d+)(ST|ND|RD|TH)\b/g, "$1").replace(/[^A-Z0-9]+/g, " ").replace(/\s+/g, " ").trim();
   const number = Number(cleaned.match(/^\d+/)?.[0]);
-  const street = cleaned.replace(/^\d+\s*/, "").replace(/\b(?:RICHMOND|VA|VIRGINIA)\b.*$/, "").trim();
+  const street = cleaned.replace(/^\d+\s*/, "").replace(/^(?:BLK|BLOCK)\s+/,"").replace(/\b(?:RICHMOND|VA|VIRGINIA)\b.*$/, "").trim();
   return { number, street };
 }
 function sameStreetBlock(callLocation, propertyAddress) {
@@ -1250,7 +1250,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
   }
   const updateQueue = recent.filter((row) => {
     const existing = matchAgencyRecord(row,byExternal,byLegacy);
-    return existing && existing.manual_dismissed !== true && !existing.time_cleared && !existing.time_closed && ["external_call_id","source_channel","incident", "location", "agency", "zone", "status", "priority", "time_received", "latitude", "longitude","description","agency_cad_number"].some((field) => row[field] !== void 0 && !(field === "priority" && existing.priority_override) && !(field==="agency_cad_number"&&!row[field]) && !sameLiveField(field, field==="status"?row.agency_status||row.status:row[field], field==="status"?existing.agency_status||existing.status:existing[field]));
+    return existing && existing.manual_dismissed !== true && !existing.time_cleared && !existing.time_closed && ["external_call_id","incident", "location", "agency", "zone", "status", "priority", "time_received", "latitude", "longitude","description","agency_cad_number"].some((field) => row[field] !== void 0 && !(field === "priority" && existing.priority_override) && !(field==="agency_cad_number"&&!row[field]) && !sameLiveField(field, field==="status"?row.agency_status||row.status:row[field], field==="status"?existing.agency_status||existing.status:existing[field]));
   }).slice(0, 60);
   for (let offset = 0; offset < updateQueue.length; offset += 4) {
     await Promise.all(updateQueue.slice(offset, offset + 4).map(async (row) => {
@@ -1442,7 +1442,7 @@ async function handleGracIngestion(req) {
       });
     }
     try {
-      const directDue=!lease.lastRichmondPoll||Date.now()-Date.parse(lease.lastRichmondPoll)>=45000;
+      const directDue=!Number.isFinite(Date.parse(lease.lastRichmondPoll))||Date.now()-Date.parse(lease.lastRichmondPoll)>=45000;
       const directAttemptAt=new Date().toISOString();
       const [websiteResult, apiResult, directResult] = await Promise.allSettled([
         fetchNonEmptySource(fetchLiveWebsiteCalls, "GRAC website"),
