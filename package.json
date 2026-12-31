@@ -14,7 +14,7 @@
     "prebuild": "node scripts/generatePageSearchIndex.mjs"
   },
   "dependencies": {
-    "@base44/sdk": "^0.8.75",
+    "@base44/sdk": "^0.8.76",
     "@base44/vite-plugin": "^1.0.57",
     "@capacitor/android": "8.7.2",
     "@capacitor/cli": "8.7.2",
