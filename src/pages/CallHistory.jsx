@@ -1,3 +1,4 @@
+import {callZoneLabel} from '@/utils/districtLookup';
 import {useAuth as useCadHistoryAuth} from '@/lib/AuthContext';
 import {canAccessCadAdminPages} from '@/lib/dispatchPermissions';
 import {CadTerminalHeader,CadMetricStrip,CadPanelBar,CadRefresh} from '@/components/dispatch/CadTerminal';
@@ -227,7 +228,7 @@ function AdminCallHistory() {
         const liveRow={
             id:`property-alert:${referenceId}`,original_call_id:String(alert.callId),call_id:alert.cadNumber||'',
             bps_reference:/^BPS-/i.test(String(alert.cadNumber||''))?alert.cadNumber:'',
-            incident:alert.callIncident||'Property alert',location:alert.callLocation||'',agency:'BPS',
+            incident:alert.callIncident||'Property alert',location:alert.callLocation||'',agency:alert.callAgency||'BPS',zone:alert.callZone||'',
             status:alert.callStatus||alert.lifecycle_status||'Recorded',priority:alert.callPriority||'medium',
             time_received:alert.callTime||alert.time_received||alert.created_date,description:alert.description||'',
             _source:'property',_propertyCall:true,_propertyAlert:alert,_propertyName:alert.propertyName||'',
@@ -533,6 +534,7 @@ function AdminCallHistory() {
             if (q && !matchesAddress(row) && ![
                 row.incident,
                 row.location,
+                callZoneLabel(row),
                 row.agency,
                 row.call_id,
                 row.bps_reference,
@@ -681,7 +683,7 @@ function AdminCallHistory() {
                                     )}
                                     {row.caller_name && <div><span className="text-slate-500">CALLER: </span><span className="text-white">{row.caller_name}</span></div>}
                                     {row.caller_phone && <div><span className="text-slate-500">PHONE: </span><span className="text-white">{row.caller_phone}</span></div>}
-                                    {row.zone && <div><span className="text-slate-500">ZONE: </span><span className="text-white">{row.zone}</span></div>}
+                                    <div><span className="text-slate-500">BEAT / ZONE: </span><span className="text-white">{callZoneLabel(row)}</span></div>
                                     {row.cross_street && <div><span className="text-slate-500">CROSS ST: </span><span className="text-white">{row.cross_street}</span></div>}
                                     <div className="sm:col-span-2 lg:col-span-3"><span className="text-slate-500">ASSIGNED OFFICERS / UNITS: </span><span className="font-bold text-emerald-300">{activity?.assignments?.length ? activity.assignments.map(unit=>unit.label+(unit.role?' ('+unit.role+')':'')).join(', ') : row._assignedUnitDetails?.length ? row._assignedUnitDetails.map(unit => unit.label).join(', ') : detail.loading?'Loading assignments…':'No assignment shown'}</span></div>
                                     {row._propertyCall && <div><span className="text-slate-500">Monitored property: </span><span className="font-bold text-amber-300">{sentenceCase(row._propertyName || row._propertyAlert?.propertyName || 'Monitored property')}</span></div>}

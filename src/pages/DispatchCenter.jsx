@@ -1,3 +1,4 @@
+import {callZoneLabel} from '@/utils/districtLookup';
 import {isDispatchDuty} from '@/lib/dispatchDuty';
 import GracFeedIndicator from '@/components/dispatch/cad/GracFeedIndicator';
 import { CAD_MANUAL_RECOVERY } from '@/lib/cadRequestPolicy';
@@ -735,7 +736,7 @@ function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inApp
         const normalize=value=>String(value||'').toLowerCase().replace(/[ _-]/g,'');
         return normalize(call.status)===normalize(filter);
     };
-    const allCalls=activeCalls.filter(call=>matchesQueue(call,queueFilter)&&[call.call_id,call.bps_reference,call.agency_cad_number,call.incident,call.location,call.caller_name].filter(Boolean).join(' ').toLowerCase().includes(queueSearch.toLowerCase())).sort((a,b)=>{const ta=parseServerTimestamp(a.time_received||a.created_date)?.getTime()||0,tb=parseServerTimestamp(b.time_received||b.created_date)?.getTime()||0;return sortOrder==='desc'?tb-ta:ta-tb;});
+    const allCalls=activeCalls.filter(call=>matchesQueue(call,queueFilter)&&[call.call_id,call.bps_reference,call.agency_cad_number,call.incident,call.location,callZoneLabel(call),call.caller_name].filter(Boolean).join(' ').toLowerCase().includes(queueSearch.toLowerCase())).sort((a,b)=>{const ta=parseServerTimestamp(a.time_received||a.created_date)?.getTime()||0,tb=parseServerTimestamp(b.time_received||b.created_date)?.getTime()||0;return sortOrder==='desc'?tb-ta:ta-tb;});
 
     const statusUnits = units.filter(unit => Boolean(unit.status));
     const availableUnits = statusUnits.filter(unit => unit.status === 'Available');
@@ -933,7 +934,7 @@ function DispatchWorkspace({embedded=false,windowRequest,activeWindow=true,inApp
                                         <div className="col-span-2"><span className="text-slate-500">LOCATION: </span><span className="text-white">{selectedCall.location}</span></div>
                                         {selectedCall.caller_name && <div><span className="text-slate-500">CALLER: </span><span className="text-white">{selectedCall.caller_name}</span></div>}
                                         {selectedCall.caller_phone && <div><span className="text-slate-500">PHONE: </span><span className="text-white">{selectedCall.caller_phone}</span></div>}
-                                        <div><span className="text-slate-500">DISTRICT/PCT: </span><span className="text-white">{callDistrict !== null ? callDistrict : selectedCall.zone || '—'}</span></div>
+                                        <div><span className="text-slate-500">DISTRICT/PCT: </span><span className="text-white">{callZoneLabel(selectedCall)}</span></div>
                                     </div>
                                     {selectedCall.location&&<div className="px-4 pb-2"><AddressCallHistory address={selectedCall.location} excludeCallId={selectedCall.id} originalCallId={selectedCall.original_call_id} /></div>}
                                     {selectedCall.hazards && (

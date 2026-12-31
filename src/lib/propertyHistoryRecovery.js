@@ -21,7 +21,7 @@ export async function recoverPropertyHistory({entities,search='',since,until,age
     for(const a of raw){
       if(rows.length>=pageSize)break;
       used++;
-      const row={id:'property-alert:'+a.id,original_call_id:String(a.callId||''),call_id:a.cadNumber||'',incident:a.callIncident,location:a.callLocation,agency:a.agency||'BPS',status:a.callStatus||'Recorded',time_received:a.callTime||a.time_received||a.created_date,description:a.description||'',_source:'property',_propertyCall:true,_propertyAlert:a,_propertyName:a.propertyName||'',_propertyId:a.propertyId||'',_propertyLifecycle:a.lifecycle_status||'',_referenceEntity:'PropertyAlert',_referenceId:a.id};
+      const row={id:'property-alert:'+a.id,original_call_id:String(a.callId||''),call_id:a.cadNumber||'',incident:a.callIncident,location:a.callLocation,agency:a.callAgency||a.agency||'BPS',zone:a.callZone||'',status:a.callStatus||'Recorded',time_received:a.callTime||a.time_received||a.created_date,description:a.description||'',_source:'property',_propertyCall:true,_propertyAlert:a,_propertyName:a.propertyName||'',_propertyId:a.propertyId||'',_propertyLifecycle:a.lifecycle_status||'',_referenceEntity:'PropertyAlert',_referenceId:a.id};
       if(a.is_test===true||String(a.lifecycle_status).toLowerCase()==='test'||!isValidCallRecord(row))continue;
       if(callTimestamp(row)<start||callTimestamp(row)>end)continue;
       if(agency!=='ALL'&&row.agency!==agency)continue;

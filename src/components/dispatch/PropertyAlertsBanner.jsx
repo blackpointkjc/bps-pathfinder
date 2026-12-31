@@ -1,3 +1,4 @@
+import {callZoneLabel} from '@/utils/districtLookup';
 import AddressCallHistory from '@/components/map/AddressCallHistory';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -162,7 +163,7 @@ export default function PropertyAlertsBanner() {
                                         <MapPin className="w-3 h-3 text-orange-400" />
                                         <span className="text-white font-mono font-bold text-xs">{alert.propertyName}</span>
                                     </div>
-                                    <p className="text-slate-300 text-xs font-mono">{alert.callIncident} at {alert.callLocation}</p>
+                                    <p className="text-slate-300 text-xs font-mono">{alert.callIncident} at {alert.callLocation}</p><p className="text-slate-400 text-xs">Beat / zone: {callZoneLabel(alert)}</p>
                                     <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-mono text-slate-500">
                                         <span>{alert.distanceMeters}m from property</span>
                                         <span className="flex items-center gap-1"><Clock3 className="h-3 w-3" />{formatEasternTime(alert._callTime || alert.callTime || alert.time_received || alert.created_date)} ET</span>

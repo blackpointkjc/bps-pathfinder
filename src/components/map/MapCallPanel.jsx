@@ -1,3 +1,4 @@
+import {callZoneLabel} from '@/utils/districtLookup';
 import {incidentPriority,priorityCode} from '@/lib/incidentPriority';
 import { useEffect, useState } from 'react';
 import { X, ChevronRight, ChevronLeft, MapPin, Navigation2, LocateFixed, ExternalLink, Image, ShieldAlert, Users } from 'lucide-react';
@@ -39,7 +40,7 @@ export default function MapCallPanel({call,currentUser,district,collapsed,onColl
      {tab==='overview'&&<>
        <dl className="pf-call-facts">
          <div><dt>Agency</dt><dd>{call.agency||'—'}</dd></div>
-         <div><dt>District</dt><dd>{district??call.zone??'—'}</dd></div>
+         <div><dt>Beat / district</dt><dd>{callZoneLabel(call)}</dd></div>
          <div><dt>Received</dt><dd>{formatEasternTime(call.time_received||call.created_date)} ET</dd></div>
          <div><dt>Caller</dt><dd>{call.caller_name||'Not provided'}</dd></div>
        </dl>

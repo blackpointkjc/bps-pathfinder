@@ -1,3 +1,4 @@
+import {callZoneLabel} from '@/utils/districtLookup';
 import {assignedCadUnitIds} from '@/lib/cadWorkspaceModel';
 import UnitAssignmentPanel from './UnitAssignmentPanel';
 import {useEffect,useRef,useState} from 'react';
@@ -59,7 +60,7 @@ export default function CommandIncidentDetails({call,units,priority,reference,in
    {query.isError&&<p role="alert" className="tac-warning">Additional records could not be loaded. Showing available call information. Use refresh to retry.</p>}
    {data?.warnings?.length>0&&<p role="status" className="tac-warning">Some call records are unavailable: {data.warnings.join('; ')}</p>}
    {tab==='assign'&&unified&&canManage?<UnitAssignmentPanel call={call} calls={allCalls} units={units} allAssignments={recordedAssignments.map(a=>({...a,call_id:call.id}))} onUpdate={refresh}/>:tab==='comments'?<CadIncidentComments call={call}/>:tab==='details'?<>
-    <dl className="tac-detail-fields">{[['Received',call.time_received||call.created_date?formatEasternDateTime(call.time_received||call.created_date)+' ET':'Not recorded'],['District / zone',recorded(call.district||call.beat||call.zone||district)],['Cross street',recorded(call.cross_street)],['Source',recorded(call.source||call.source_channel)],['Caller',recorded(call.caller_name)],['Callback',recorded(call.caller_phone)]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <dl className="tac-detail-fields">{[['Received',call.time_received||call.created_date?formatEasternDateTime(call.time_received||call.created_date)+' ET':'Not recorded'],['District / zone',callZoneLabel(call)],['Cross street',recorded(call.cross_street)],['Source',recorded(call.source||call.source_channel)],['Caller',recorded(call.caller_name)],['Callback',recorded(call.caller_phone)]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <div className="tac-detail-block"><h3>Safety / hazards</h3><p className={call.hazards?'text-amber-200':''}>{recorded(call.hazards,'No hazards recorded.')}</p></div>
     <div className="tac-detail-block"><h3>Incident narrative</h3><p>{recorded(data?.narrative||call.description,query.isFetching?'Retrieving original narrative…':'No narrative recorded.')}</p></div>
     {canManage&&<div className="tac-detail-block cc-dispatch-inline"><h3>Assign new units</h3><CadRecommendationList call={call} units={units} onAssigned={refresh}/><button className="tac-detail-link" type="button" onClick={()=>setTab('assign')}>Manage all units <ArrowRight size={13}/></button></div>}

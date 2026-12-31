@@ -1,3 +1,4 @@
+import {callZoneLabel} from '@/utils/districtLookup';
 import useLiveMapWindow from '@/hooks/useLiveMapWindow';
 import MapToolDock from '@/components/map/MapToolDock';
 import MapCallPanel from '@/components/map/MapCallPanel';
@@ -2079,7 +2080,7 @@ function NavigationWorkspace({embedded=false,onWindowBack,onWindowMaximize,windo
                                     {unmappedCalls.map(call => (
                                         <div key={call.id} className="px-3 py-2 border-b border-[#0f1520] text-[10px] font-mono">
                                             <div className="text-white font-bold truncate">{call.incident}</div>
-                                            <div className="text-slate-500 truncate">{call.location}</div>
+                                            <div className="text-slate-500 truncate">{call.location} · {callZoneLabel(call)}</div>
                                         </div>
                                     ))}
                                 </div>
@@ -2127,7 +2128,7 @@ function NavigationWorkspace({embedded=false,onWindowBack,onWindowMaximize,windo
     if(mapFullscreen)return createPortal(mapContent,document.body);
     if(!embedded)return mapContent;
     const indexQuery=cadIndexQuery.trim().toLowerCase();
-    const indexCalls=mapWindowCalls.filter(c=>[c.incident,c.location,c.call_id,c.bps_reference].join(' ').toLowerCase().includes(indexQuery));
+    const indexCalls=mapWindowCalls.filter(c=>[c.incident,c.location,callZoneLabel(c),c.call_id,c.bps_reference].join(' ').toLowerCase().includes(indexQuery));
     const indexUnits=mapVisibleUnits.filter(u=>u.live_location_hidden!==true&&[u.unit_number,u.rank,u.last_name,u.status].join(' ').toLowerCase().includes(indexQuery));
     const focusPoint=(lat,lng)=>{if(!validPosition(lat,lng))return false;setMapCenter([Number(lat),Number(lng)]);setCadMapCamera({mode:'focus',points:[[Number(lat),Number(lng)]]});return true;};
     return <div className="cad-map-terminal">{cadIndexOpen&&!isNavigating&&<aside className="cad-map-index"><div className="tac-panel-bar"><span>{cadIndexMode==='calls' ? `Mapped calls (${indexCalls.length})` : `Mapped units (${indexUnits.length})`}</span><button onClick={()=>setCadIndexOpen(false)}>Close</button></div><div className="tac-segment"><button aria-pressed={cadIndexMode==='calls'} onClick={()=>setCadIndexMode('calls')}>Calls</button><button aria-pressed={cadIndexMode==='units'} onClick={()=>setCadIndexMode('units')}>Units</button></div><div className="cad-terminal-filter"><input value={cadIndexQuery} onChange={e=>setCadIndexQuery(e.target.value)} aria-label="Search map index" placeholder="Search map index"/></div><div className="cad-terminal-scroll">{cadIndexMode==='calls'?indexCalls.map(c=><button type="button" key={c.id} className="cad-history-strip" onClick={()=>{focusPoint(c.latitude,c.longitude);setSelectedCall(c);setShowCallSidebar(true);setShowActiveCalls(true);setCadIndexOpen(false);}}><small>{c.bps_reference||c.call_id||'CAD'}</small><strong>{c.incident}</strong><p>{c.location}</p></button>):indexUnits.map(u=><button type="button" key={u.id||u.email} className="cad-history-strip" disabled={!validPosition(u.latitude,u.longitude)} onClick={()=>{focusPoint(u.latitude,u.longitude);setCadIndexOpen(false);}}><small>UNIT {u.unit_number||'—'}</small><strong>{[u.rank,u.last_name].filter(Boolean).join(' ')||'Officer'}</strong><p>{u.status||'Unknown'} · {validPosition(u.latitude,u.longitude)?'Recorded location':'No mapped fix'}</p></button>)}{!(cadIndexMode==='calls'?indexCalls:indexUnits).length&&<p className="tac-empty">No matching map records</p>}</div></aside>}{mapContent}</div>;

@@ -1,3 +1,4 @@
+import {callZoneLabel} from '@/utils/districtLookup';
 import { useState, useEffect } from 'react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -184,7 +185,7 @@ export default function PriorCallsView({ currentUser: _currentUser, units }) {
                                                     </h3>
                                                     <div className="flex items-center gap-1 text-xs text-slate-400 mt-1">
                                                         <MapPin className="w-3 h-3" />
-                                                        <span className="truncate">{call.location}</span>
+                                                        <span className="truncate">{call.location} · {callZoneLabel(call)}</span>
                                                     </div>
                                                 </div>
                                                 <Badge className={`${getPriorityColor(call.priority)} text-white text-xs ml-2`}>
