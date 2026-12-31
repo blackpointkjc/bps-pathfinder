@@ -5,7 +5,6 @@ import './tactical-console.css';
 import CommandIncidentDetails from './CommandIncidentDetails';
 import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription } from '@/components/ui/dialog';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { lookupDistrict } from '@/utils/districtLookup';
 import { comparePersonnel } from '@/utils/rankPolicy';
 import { Radio, Search, Users, RefreshCw } from 'lucide-react';
 import { cadAgeLabel, cadServiceLevel } from '@/lib/cadOperationalStatus';
@@ -50,28 +49,7 @@ export default function LiveCommandWorkspace({calls=[],allCalls=[],units=[],load
   setRightPane('incident');setScreen('incident');setExpandedMap(false);
  },[selectedCall?.id]);
  const [unitFilter,setUnitFilter]=useState('all');
- const [districts,setDistricts]=useState({});
- const districtCache=useRef(new Map());
- useEffect(()=>{
-  const call=selectedCall;
-  if(!call||call.district||call.beat||call.zone||call.latitude==null||call.longitude==null)return;
-  const lat=Number(call.latitude),lng=Number(call.longitude);
-  if(!Number.isFinite(lat)||!Number.isFinite(lng)||(lat===0&&lng===0))return;
-  const key=`${lat.toFixed(5)},${lng.toFixed(5)}`;
-  if(districtCache.current.has(key))return;
-  let cancelled=false;
-  void lookupDistrict(lat,lng).then(value=>{if(!cancelled){districtCache.current.set(key,value||'District unavailable');setDistricts(old=>({...old,[key]:value||'District unavailable'}));}}).catch(()=>{if(!cancelled)setDistricts(old=>({...old,[key]:'District unavailable'}));});
-  return()=>{cancelled=true;};
- },[selectedCall?.id,selectedCall?.latitude,selectedCall?.longitude]);
- const callDistrict=call=>{
-  if(call.district||call.beat||call.zone)return call.district||call.beat||call.zone;
-  if(call.latitude==null||call.longitude==null)return 'District unavailable';
-  const lat=Number(call.latitude),lng=Number(call.longitude);
-  const key=`${lat.toFixed(5)},${lng.toFixed(5)}`;
-  return Number.isFinite(lat)&&Number.isFinite(lng)&&!(lat===0&&lng===0)
-   ? districts[key]||districtCache.current.get(key)||'Checking district…'
-   : call.district||call.beat||call.zone||'District unavailable';
- };
+ const callDistrict=callZoneLabel;
  const needsDispatch=call=>!(call.assigned_units||[]).length;
  const critical=allCalls.filter(c=>['critical','high'].includes(priorityOf(c)));
  const available=units.filter(u=>u.status==='Available'&&!u.connection_stale&&(u.presence_online===true||u.session_active===true));

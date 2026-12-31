@@ -1,3 +1,4 @@
+import {callZoneLabel} from '@/utils/districtLookup';
 import { getClientPortalUser } from '@/utils/clientPreview';
 import { useEffect, useMemo, useState } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -119,7 +120,7 @@ export default function ClientCallHistory() {
           bps_reference: alert.bps_reference || '',
           time_received: alert.callTime || alert.time_received || alert.created_date,
           created_date: alert.created_date,
-          location: alert.callLocation || alert.propertyName,
+          location: alert.callLocation || alert.propertyName, zone:alert.callZone||'', agency:alert.callAgency||'',
           incident: alert.callIncident || 'Call for Service',
           agency: agencyFromId,
           description: alert.description || '',
@@ -205,7 +206,7 @@ export default function ClientCallHistory() {
           return <div key={`${row._source}-${row.id}`} className="border border-slate-700 bg-slate-900 rounded-lg overflow-hidden">
             <button onClick={() => setExpanded(open ? null : row.id)} className="w-full text-left p-3 md:p-4 grid grid-cols-1 md:grid-cols-[150px_1fr_220px_90px_90px_32px] gap-2 md:items-center hover:bg-slate-800/70">
               <div><div className={`text-xs font-black ${official ? 'text-blue-300' : 'text-gold'}`}>{ref || 'REFERENCE PENDING'}</div><div className="text-[10px] text-slate-500">{fmt(row.time_received || row.created_date)}</div></div>
-              <div><div className="font-black text-sm">{row.incident || 'CALL FOR SERVICE'}</div><div className="text-xs text-slate-400 flex items-start gap-1 mt-1"><MapPin className="w-3 h-3 mt-0.5 shrink-0" />{row.location}</div></div>
+              <div><div className="font-black text-sm">{row.incident || 'CALL FOR SERVICE'}</div><div className="text-xs text-slate-400 flex items-start gap-1 mt-1"><MapPin className="w-3 h-3 mt-0.5 shrink-0" />{row.location} · {callZoneLabel(row)}</div></div>
               <div className="text-xs"><div className="text-slate-500">Property</div><div className="font-bold text-slate-200">{row.matchedSite?.site_name}</div>{row.propertyVerified && <div className="text-[9px] font-bold text-green-400 mt-1">✓ VERIFIED BY MONITORING QUEUE</div>}</div>
               <div className="text-xs"><span className="px-2 py-1 rounded border border-blue-700/50 bg-blue-900/30 text-blue-300">{row.agency || 'N/A'}</span></div>
               <div className="flex gap-2"><span title="Call notes" className="flex items-center gap-1 text-[10px] text-slate-300"><MessageSquare className="w-3 h-3" />{row.linkedNotes.length}</span><span title="Incident reports" className="flex items-center gap-1 text-[10px] text-slate-300"><FileText className="w-3 h-3" />{row.linkedReports.length}</span></div>

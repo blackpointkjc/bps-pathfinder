@@ -1249,7 +1249,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
     }));
   }
   const zoneByCall=new Map([...createdCalls,...recent.map(row=>{const existing=matchAgencyRecord(row,byExternal,byLegacy);return existing?{...existing,...row,id:existing.id}:null;}).filter(Boolean)].map(call=>[String(call.id),resolveCallZone(call)]));
-  await Promise.all((alerts||[]).filter(a=>zoneByCall.get(String(a.callId))&&a.callZone!==zoneByCall.get(String(a.callId))).slice(0,12).map(a=>base44.asServiceRole.entities.PropertyAlert.update(a.id,{callZone:zoneByCall.get(String(a.callId))}).catch(()=>null)));
+  sideEffects.push(Promise.all((alerts||[]).filter(a=>zoneByCall.get(String(a.callId))&&a.callZone!==zoneByCall.get(String(a.callId))).slice(0,12).map(a=>base44.asServiceRole.entities.PropertyAlert.update(a.id,{callZone:zoneByCall.get(String(a.callId))}).catch(()=>null))));
   for (const row of recent) {
     const previous = matchAgencyRecord(row,byExternal,byLegacy);
     if (!previous || previous.manual_dismissed === true || ["Cleared", "Cancelled"].includes(String(previous.status || ""))) continue;

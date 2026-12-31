@@ -1,3 +1,4 @@
+import {callZoneLabel} from '@/utils/districtLookup';
 import { useEffect, useState } from 'react';
 import { base44, clearBase44ReadCacheMatching } from '@/api/base44Client';
 
@@ -71,7 +72,7 @@ export default function AddressCallHistory({ address = '', propertyId = '', excl
         {data.calls.length > 0 && <ol className="mt-2 divide-y divide-slate-700" aria-label="Previous call details">
           {data.calls.map(call => <li key={call.id} className="py-2">
             <strong>{call.incident}</strong>
-            <p>{call.location}</p>
+            <p>{call.location} · {callZoneLabel(call)}</p>
             <p className="text-xs text-slate-300">{eastern.format(new Date(call.time))} ET{call.status && ` · ${call.status}`}{call.reference && ` · ${call.reference}`}</p>
           </li>)}
         </ol>}
