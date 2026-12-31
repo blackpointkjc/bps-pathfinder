@@ -8,7 +8,7 @@ import { Volume2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { announceVoiceAsync, cancelVoiceEvent, setVoiceRuntimeConfig } from '@/utils/voiceAnnouncer';
 
-import {buildCadVoiceTestScenario} from '../../../base44/shared/cadVoiceWording';
+import {buildCadVoiceTestScenario,spokenZone} from '../../../base44/shared/cadVoiceWording';
 import {runCadVoiceTestScenario} from '@/lib/cadVoiceTestRunner';
 
 const EVENT_TYPES = [
@@ -55,12 +55,12 @@ export default function CadAudioSettingsCard({ user }) {
   const testSession=useRef(null);
   useEffect(()=>()=>{const session=testSession.current;testSession.current=null;if(session){session.cancelled=true;if(session.eventId)cancelVoiceEvent(session.eventId);}},[]);
   const stopTest=()=>{const session=testSession.current;if(session){session.cancelled=true;if(session.eventId)cancelVoiceEvent(session.eventId);}};
-  const runTest=async()=>{
+  const runTest=async(beatOnly=false)=>{
     if(testSession.current&&!testSession.current.cancelled)return;
     if(Number(form.volume)<=0){toast.error('Raise the audio volume before testing.');return;}
-    const steps=buildCadVoiceTestScenario();
+    const steps=beatOnly?[{id:'beat-pronunciation',label:'Richmond beat pronunciation',message:['112 A','113 B','212 C'].map(beat=>'Zone '+spokenZone(beat)+'.').join(' ')}]:buildCadVoiceTestScenario();
     const session={id:String(Date.now()),cancelled:false,eventId:null};
-    testSession.current=session;setTesting(true);setTestResult('Running isolated test call…');
+    testSession.current=session;setTesting(true);setTestResult(beatOnly?'Testing beat pronunciation…':'Running isolated test call…');
     setTestSteps(steps.map(step=>({...step,state:'waiting'})));
     setVoiceRuntimeConfig({volume:form.volume,voiceProfile:form.voice_profile});
     const result=await runCadVoiceTestScenario(steps,{
@@ -78,7 +78,7 @@ export default function CadAudioSettingsCard({ user }) {
     });
     if(testSession.current!==session)return;
     testSession.current=null;setTesting(false);
-    setTestResult(result.passed?('Speech engine completed '+result.played+' announcements; '+result.silent+' feed-removal step correctly stayed silent. Confirm that you heard the audio.'):result.stopped?'Test stopped. No operational records were created.':'Speech did not complete at '+(steps.find(step=>step.id===result.failedStep)?.label||'a test step')+'. Check this device’s audio permissions, output and volume, then run again.');
+    setTestResult(result.passed?(beatOnly?'Beat pronunciation playback completed. Confirm that you heard the grouped radio numbers and phonetic letters.':('Speech engine completed '+result.played+' announcements; '+result.silent+' feed-removal step correctly stayed silent. Confirm that you heard the audio.')):result.stopped?'Test stopped. No operational records were created.':'Speech did not complete at '+(steps.find(step=>step.id===result.failedStep)?.label||'a test step')+'. Check this device’s audio permissions, output and volume, then run again.');
   };
 
   useEffect(() => {
@@ -173,9 +173,11 @@ export default function CadAudioSettingsCard({ user }) {
         </div>
         <div className="flex flex-wrap gap-3">
           <Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save CAD Audio Settings'}</Button>
-          <Button type="button" variant="outline" disabled={testing} onClick={runTest}><Volume2 className="mr-2 h-4 w-4" />{testing?'Test call running…':'Run test call'}</Button>
+          <Button type="button" variant="outline" disabled={testing} onClick={()=>runTest(false)}><Volume2 className="mr-2 h-4 w-4" />{testing?'Test call running…':'Run test call'}</Button>
+          <Button type="button" variant="outline" disabled={testing} onClick={()=>runTest(true)}><Volume2 className="mr-2 h-4 w-4" />Test beat pronunciation</Button>
           {testing&&<Button type="button" variant="outline" onClick={stopTest}>Stop test</Button>}
         </div>
+        <p className="text-xs text-slate-500">Richmond radio pronunciation: 112 B — {spokenZone("112 B")}; 212 C — {spokenZone("212 C")}.</p>
         <p className="text-xs text-slate-500">Test call TEST-0001 is an isolated simulation. It uses the production voice queue on this device; it does not create a live CAD call, assign officers, or send alerts.</p>
         {testSteps.length>0&&<section className="rounded-lg border border-slate-200 p-4" aria-label="Test call results"><p role="status" className="mb-3 text-sm font-semibold">{testResult}</p><div className="space-y-2">{testSteps.map(step=><div key={step.id} className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2"><div><p className="text-sm font-medium">{step.label}</p><p className="text-xs text-slate-500">{step.message||'No announcement expected'}</p></div><span className={'shrink-0 text-xs font-semibold '+(['completed','silent'].includes(step.state)?'text-emerald-700':step.state==='failed'?'text-red-700':'text-slate-500')}>{({waiting:'Waiting',playing:'Speaking',completed:'Completed',silent:'Silent — passed',failed:'Not completed'})[step.state]}</span></div>)}</div></section>}
       </CardContent>

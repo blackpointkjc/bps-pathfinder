@@ -137,7 +137,7 @@ self.addEventListener('fetch', (event) => {
   if (isNavigationRequest(request)) {
     event.respondWith((async () => {
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, url.searchParams.has('_pathfinder_refresh') ? {cache:'reload'} : {cache:'no-cache'});
         if (response && response.ok) {
           const cache = await caches.open(CACHE);
           // Every route is the same single-page shell, so keep one copy for deep links.

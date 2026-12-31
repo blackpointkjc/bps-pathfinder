@@ -56,7 +56,7 @@ export default function PublishedUpdateNotice() {
       setRefreshing(true);
       refreshUrl();
     };
-    const first = setTimeout(check, 12000);
+    const first = setTimeout(check, 0);
     const polling = setInterval(check, UPDATE_CHECK_MS);
     const applying = setInterval(apply, 3000);
     const onResume = () => { void check(); apply(); };
