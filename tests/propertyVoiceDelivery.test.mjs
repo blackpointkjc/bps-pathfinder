@@ -1,3 +1,4 @@
+import {resolveCallZone} from '../base44/shared/cadZone.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {propertyAlertIsCurrentlyFresh,parseCadUtcTime} from '../src/lib/propertyAlertFreshness.js';
@@ -12,7 +13,7 @@ const canHear=Function('lowerRoles','normalized',roles+';return canHearPropertyA
 assert.equal(canHear({role:'admin'}),true);assert.equal(canHear({additional_roles:['officer']}),true);assert.equal(canHear({additional_roles:['student']}),false);
 for(const scenario of ['normal','late-active','claim-retry','blocked-retry','history','closed-history']){
  const spoken=[],finalized=[];let claims=0,banners=[];
- const env={initialCallVoice,user:{role:'admin',email:'test@example.test'},canHearPropertyAlerts:canHear,isLiveAudioEvent:r=>parseCadUtcTime(r.created_date)>=opened,
+ const env={resolveCallZone,initialCallVoice,user:{role:'admin',email:'test@example.test'},canHearPropertyAlerts:canHear,isLiveAudioEvent:r=>parseCadUtcTime(r.created_date)>=opened,
  knownIds:{current:new Set()},announcedPropertySpeech:{current:new Set()},announcedPropertyCallStatuses:{current:new Map()},parseCadUtcTime,propertyAlertIsCurrentlyFresh,
  normalized:v=>String(v||'').toLowerCase(),HIDDEN_EXISTING_CALL_STATUSES:new Set(['cleared','cancelled']),callStatusKey:v=>v,
  LIVE_PROPERTY_ALERT_MAX_AGE_MS:180000,PROPERTY_RECOVERY_MAX_AGE_MS:3600000,audioSettings:{current:{enabled:true,volume:1,enabled_event_types:['property_alert']}},

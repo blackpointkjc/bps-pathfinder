@@ -87,8 +87,9 @@ export default function UnifiedCadGrid({calls=[],allCalls=[],units=[],loading,ro
     </span>
     <span className="cad-incident-response">
      <strong>{call.property_closed && !/^closed$/i.test(status) ? 'Closed · ' : ''}{status}</strong>
-     <span>{[property, call.agency, callZoneLabel(call)].filter(Boolean).join(' · ')}</span>
+     {(property || call.agency) && <span>{[property, call.agency].filter(Boolean).join(' · ')}</span>}
      {assignment ? <span>{assignment}</span> : unitLabels.length > 0 ? <span>{unitLabels.join(' · ')}</span> : null}
+     <span>Beat / zone: {callZoneLabel(call)}</span>
      {call.pathfinder_local_response && <span>Local response · Off GRAC</span>}
      {call.property_boundary_recovered && <span>Property boundary match</span>}
      {call.property_log && !call.property_record_available && <span>Source record unavailable</span>}
