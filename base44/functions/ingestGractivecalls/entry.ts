@@ -1,5 +1,6 @@
 // base44/functions/ingestGractivecalls/entry.ts
 import { waitUntil } from "base44:runtime";
+import {parseRichmondDirectHtml} from "../../shared/richmondDirect.js";
 import { createClientFromRequest } from "npm:@base44/sdk";
 var __portalAppIdentity = (user) => user && String(user.id) === "6a72bbee2842d6338cbae513" && String(user.rank).toLowerCase() === "support staff" ? { ...user, role: "user", additional_roles: ["support"], is_supervisor: false, dispatch_role: "", ps_role: "none" } : user;
 async function fetchCadSource(primaryUrl, fallbackUrl, accept) {
@@ -346,7 +347,8 @@ function legacyKey(record) {
   const incident = String(record?.incident || "").trim().toUpperCase().replace(/\s+/g, " ");
   const stamp=Date.parse(record?.time_received||"");
   const received=Number.isFinite(stamp)?new Date(stamp).toISOString():"";
-  const location=String(record?.location||"").trim().toUpperCase().replace(/\bNORTH\b/g,"N").replace(/\bSOUTH\b/g,"S").replace(/\bEAST\b/g,"E").replace(/\bWEST\b/g,"W").replace(/\bSTREET\b/g,"ST").replace(/\bAVENUE\b/g,"AVE").replace(/\bBOULEVARD\b/g,"BLVD").replace(/\bROAD\b/g,"RD").replace(/[^A-Z0-9]+/g," ").trim();
+  let location=String(record?.location||"").trim().toUpperCase().replace(/\bNORTH\b/g,"N").replace(/\bSOUTH\b/g,"S").replace(/\bEAST\b/g,"E").replace(/\bWEST\b/g,"W").replace(/\bSTREET\b/g,"ST").replace(/\bAVENUE\b/g,"AVE").replace(/\bBOULEVARD\b/g,"BLVD").replace(/\bROAD\b/g,"RD").replace(/[^A-Z0-9]+/g," ").trim();
+  if (["RPD","RFD"].includes(agency)) location=location.replace(/\b(?:BLK|BLOCK)\b/g," ").replace(/\s+/g," ").trim();
   if (!ALLOWED_AGENCIES.has(agency) || !incident || !received || !location) return "";
   return `${agency}|${received}|${incident}|${location}`;
 }
@@ -477,6 +479,40 @@ async function fetchLiveWebsiteCalls() {
   }
   return Object.assign(calls, { cacheAgeSeconds: result.cacheAgeSeconds });
 }
+async function fetchRichmondDirectCalls() {
+  const response=await fetch("https://apps.richmondgov.com/applications/activecalls/Home/ActiveCalls",{
+    cache:"no-store",headers:{Accept:"text/html","X-Requested-With":"XMLHttpRequest","User-Agent":"BPS-Pathfinder-CAD/4.5"},
+    signal:AbortSignal.timeout(4500)
+  });
+  if(!response.ok)throw new Error("Richmond source HTTP "+response.status);
+  const html=await response.text(), observedAt=new Date().toISOString();
+  return await Promise.all(parseRichmondDirectHtml(html).map(async row=>({
+    ...row,external_call_id:"rva-"+(await websiteCallId(row)).slice(4),
+    zone:"",status:normalizeStatus(row.status),agency_status:publishedAgencyStatus(row.status),
+    priority:normalizePriority(row.incident),source:AGENCY_SOURCE[row.agency],
+    description:row.incident+" at "+row.location+" [Richmond public feed]",
+    cad_number_source:"bps_internal",official_cad_verified:false,source_channel:"richmond_direct_live",
+    source_first_seen_at:observedAt,geo_approximate:/\b(?:BLK|BLOCK)\b/i.test(row.location)
+  })));
+}
+function mergeRichmondDirect(gracRows,directRows) {
+  const present=new Set(gracRows.map(legacyKey).filter(Boolean));
+  const result=[...gracRows];
+  for(const row of directRows){
+    const key=legacyKey(row);
+    if(!key||present.has(key))continue;
+    present.add(key);result.push(row);
+  }
+  return result;
+}
+function preserveGracIdentity(row,existing) {
+  // During a temporary GRAC gap, direct unit-level statuses cannot regress a
+  // known incident or overwrite its official identity, location, or beat.
+  if(row.source_channel==="richmond_direct_live"&&existing&&existing.source_channel!=="richmond_direct_live"){
+    for(const field of ["external_call_id","source_channel","location","incident","description","zone","status","agency_status","latitude","longitude","geo_confidence","geo_method","geo_approximate","agency_cad_number","cad_number_source","official_cad_verified"])row[field]=existing[field];
+  }
+  return row;
+}
 async function fetchLiveApiCalls() {
   const url=GRAC_API_URL+"?bpspf_live="+Date.now()+"-"+crypto.randomUUID();
   const result = await fetchCadSource(url, GRAC_API_URL, "application/json");
@@ -535,7 +571,7 @@ async function fastGeocodeWebsiteCall(call) {
     longitude: tomtom.longitude,
     geo_confidence: tomtom.geo_confidence,
     geo_method: "tomtom",
-    geo_approximate: tomtom.geo_approximate
+    geo_approximate: /\b(?:BLK|BLOCK)\b/i.test(call.location||"") || tomtom.geo_approximate
   };
   const photon = fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(address)}&limit=3&lang=en`, {
     headers: { Accept: "application/json", "User-Agent": "BPS-Pathfinder-CAD/4.2" },
@@ -1029,7 +1065,7 @@ async function acquireIngestionLease(base44, serverRun = false) {
   });
   await wait(500);
   const verified = (await base44.asServiceRole.entities.CadCounter.filter({ counter_key: "dispatch_call" }))?.[0];
-  return verified?.ingestion_lock_token === token ? { id: verified.id, token, previousSnapshot:counter.active_source_snapshot||[], previousCovered:counter.active_source_confirmed_agencies||[] } : null;
+  return verified?.ingestion_lock_token === token ? { id: verified.id, token, previousSnapshot:counter.active_source_snapshot||[], previousCovered:counter.active_source_confirmed_agencies||[], lastRichmondPoll:counter.last_richmond_direct_poll_at } : null;
 }
 async function recordSourcePoll(base44, lease, data) {
   if (!lease?.id) return;
@@ -1136,6 +1172,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
   }
   const archivedExternal = new Set((history || []).map((row) => externalKey(row)).filter(Boolean));
   const archivedLegacy = new Set((history || []).map((row) => legacyKey(row)).filter(Boolean));
+  const archivedDirectLegacy=new Set((history||[]).filter(row=>externalKey(row).startsWith("rva-")).map(legacyKey).filter(Boolean));
   const monitored = (locations || []).filter((row) => row.active !== false);
   const callPropertyKeys = new Set((alerts || []).map((row) => String(row.propertyId || "") + "|" + String(row.callId || "")));
   const alertKeys = new Set((alerts || []).map((row) => String(row.source_key || [
@@ -1151,7 +1188,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
     const external = externalKey(row), legacy = legacyKey(row), key = external || legacy;
     if (!key || seen.has(key)) return false;
     seen.add(key);
-    return !matchAgencyRecord(row,byExternal,byLegacy) && !archivedExternal.has(external) && (!external||!String(row.source_channel||'').includes('grac_api')?!archivedLegacy.has(legacy):true);
+    return !matchAgencyRecord(row,byExternal,byLegacy) && !archivedExternal.has(external) && !archivedDirectLegacy.has(legacy) && (!external||!String(row.source_channel||'').includes('grac_api')?!archivedLegacy.has(legacy):true);
   }).slice(0, 40);
   const numbers = await reserveCadNumbers(base44, newCalls.length);
   const sideEffects = [];
@@ -1203,13 +1240,14 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
   // rather than erasing its zone during a transient API outage.
   for(const row of recent){
     const existing=matchAgencyRecord(row,byExternal,byLegacy);
-    if(existing&&cleanMatchText(existing.location)===cleanMatchText(row.location)){
+    preserveGracIdentity(row,existing);
+    if(existing&&legacyKey(existing)===legacyKey(row)){
       row.zone=resolveCallZone({...existing,...row,latitude:row.latitude??existing.latitude,longitude:row.longitude??existing.longitude,zone:row.zone||existing.zone});
     }
   }
   const updateQueue = recent.filter((row) => {
     const existing = matchAgencyRecord(row,byExternal,byLegacy);
-    return existing && existing.manual_dismissed !== true && !existing.time_cleared && !existing.time_closed && ["incident", "location", "agency", "zone", "status", "priority", "time_received", "latitude", "longitude","description","agency_cad_number"].some((field) => row[field] !== void 0 && !(field === "priority" && existing.priority_override) && !(field==="agency_cad_number"&&!row[field]) && !sameLiveField(field, field==="status"?row.agency_status||row.status:row[field], field==="status"?existing.agency_status||existing.status:existing[field]));
+    return existing && existing.manual_dismissed !== true && !existing.time_cleared && !existing.time_closed && ["external_call_id","source_channel","incident", "location", "agency", "zone", "status", "priority", "time_received", "latitude", "longitude","description","agency_cad_number"].some((field) => row[field] !== void 0 && !(field === "priority" && existing.priority_override) && !(field==="agency_cad_number"&&!row[field]) && !sameLiveField(field, field==="status"?row.agency_status||row.status:row[field], field==="status"?existing.agency_status||existing.status:existing[field]));
   }).slice(0, 60);
   for (let offset = 0; offset < updateQueue.length; offset += 4) {
     await Promise.all(updateQueue.slice(offset, offset + 4).map(async (row) => {
@@ -1401,13 +1439,24 @@ async function handleGracIngestion(req) {
       });
     }
     try {
-      const [websiteResult, apiResult] = await Promise.allSettled([
+      const directDue=!lease.lastRichmondPoll||Date.now()-Date.parse(lease.lastRichmondPoll)>=45000;
+      const directAttemptAt=new Date().toISOString();
+      const [websiteResult, apiResult, directResult] = await Promise.allSettled([
         fetchNonEmptySource(fetchLiveWebsiteCalls, "GRAC website"),
-        fetchNonEmptySource(fetchLiveApiCalls, "GRAC API")
+        fetchNonEmptySource(fetchLiveApiCalls, "GRAC API"),
+        directDue?fetchRichmondDirectCalls():Promise.resolve([])
       ]);
       const websiteIncoming = websiteResult.status === "fulfilled" ? websiteResult.value : [];
       const apiIncoming = apiResult.status === "fulfilled" ? apiResult.value : [];
+      const directIncoming=directResult.status==="fulfilled"?directResult.value:[];
+      const directPatch=directDue?{
+        last_richmond_direct_poll_at:directAttemptAt,
+        last_richmond_direct_status:directIncoming.length?"success":"failed:"+String(directResult.reason?.message||"empty").slice(0,180),
+        last_richmond_direct_row_count:directIncoming.length,
+        ...(directIncoming.length?{last_richmond_direct_latest_received:directIncoming.reduce((max,row)=>row.time_received>max?row.time_received:max,"")}:{})
+      }:{};
       const sourceObservedAt = (/* @__PURE__ */ new Date()).toISOString();
+      if(directDue)console.info("Richmond direct source",JSON.stringify(directPatch));
       console.info("CAD source poll", JSON.stringify({
         observed_at: sourceObservedAt,
         website_rows: websiteIncoming.length,
@@ -1421,7 +1470,7 @@ async function handleGracIngestion(req) {
         const value = String(call?.time_received || "");
         return !latest || new Date(value).getTime() > new Date(latest).getTime() ? value : latest;
       }, "");
-      if (!websiteIncoming.length && !apiIncoming.length) {
+      if (!websiteIncoming.length && !apiIncoming.length && !directIncoming.length) {
         console.error("No GRAC live source available", {
           website: websiteResult.status === "rejected" ? websiteResult.reason?.message || String(websiteResult.reason) : "empty",
           api: apiResult.status === "rejected" ? apiResult.reason?.message || String(apiResult.reason) : "empty"
@@ -1430,6 +1479,7 @@ async function handleGracIngestion(req) {
         const apiFailure = apiResult.status === "rejected" ? apiResult.reason?.message || String(apiResult.reason) : "empty";
         await recordSourcePoll(base44, lease, {
           last_source_poll_at: sourceObservedAt,
+          ...directPatch,
           last_source_poll_status: `failed:web=${websiteFailure};api=${apiFailure}`.slice(0, 240),
           last_website_row_count: 0,
           last_api_row_count: 0,
@@ -1437,24 +1487,27 @@ async function handleGracIngestion(req) {
         });
         return Response.json({ success: false, error: "No usable active calls; existing data preserved" }, { status: 502 });
       }
-      let incoming = mergeLiveWebsiteAndApi(websiteIncoming, apiIncoming, websiteIncoming.cacheAgeSeconds || 0).map((call) => ({
+      let incoming = mergeRichmondDirect(mergeLiveWebsiteAndApi(websiteIncoming, apiIncoming, websiteIncoming.cacheAgeSeconds || 0),directIncoming).map((call) => ({
         ...persistableCall(call),
         source_first_seen_at: call.source_first_seen_at || sourceObservedAt
       }));
       const webAgencies=new Set(websiteIncoming.map(c=>String(c.agency||'').toUpperCase()));
       const confirmedAgencies=new Set(apiIncoming.map(c=>String(c.agency||'').toUpperCase()).filter(a=>webAgencies.has(a)));
+      // Only a fresh successful city check can confirm Richmond absence.
+      const directAgencies=new Set(directIncoming.map(row=>row.agency));
+      for(const agency of ["RPD","RFD"])if(!directAgencies.has(agency))confirmedAgencies.delete(agency);
       const incomingSnapshot=incoming.map(call=>({external_call_id:externalKey(call),agency:call.agency,incident:call.incident,location:call.location,status:call.status,time_received:call.time_received}));
       // If one source/agency is temporarily missing, keep the last known
       // identities for that agency rather than inferring closure.
       const snapshotById=new Map((lease.previousSnapshot||[]).filter(row=>!confirmedAgencies.has(String(row.agency||'').toUpperCase())).map(row=>[row.external_call_id,row]));
       for(const row of incomingSnapshot)if(row.external_call_id)snapshotById.set(row.external_call_id,row);
-      const snapshotPatch={active_source_snapshot_at:sourceObservedAt,active_source_snapshot:[...snapshotById.values()],active_source_confirmed_agencies:[...confirmedAgencies]};
+      const snapshotPatch={...directPatch,active_source_snapshot_at:sourceObservedAt,active_source_snapshot:[...snapshotById.values()],active_source_confirmed_agencies:[...confirmedAgencies]};
       if (scheduledRun || body?.live_sync === true || body?.fast_sync === true) {
         const result = await ingestFastPublishedCalls(base44, incoming,confirmedAgencies);
         await recordSourcePoll(base44, lease, {
           ...snapshotPatch,
           last_source_poll_at: sourceObservedAt,
-          last_source_poll_status: "success",
+          last_source_poll_status: websiteIncoming.length||apiIncoming.length?"success":"success:richmond_direct_only",
           last_source_success_at:sourceObservedAt,
           ...scheduledRun ? { last_server_poll_at: (/* @__PURE__ */ new Date()).toISOString(), last_server_poll_duration_ms: Date.now() - startedAt } : {},
           last_website_row_count: websiteIncoming.length,
@@ -1478,6 +1531,7 @@ async function handleGracIngestion(req) {
       for (const [key, records] of groups) {
         const canonical = chooseCanonical(records);
         const matchingIncoming = incomingByLegacy.get(legacyKey(canonical));
+        if(matchingIncoming)preserveGracIdentity(matchingIncoming,canonical);
         const upstreamId = sameAgencyIdentity(canonical,matchingIncoming) ? (matchingIncoming?.external_call_id || externalKey(canonical)) : externalKey(canonical);
         if (upstreamId && canonical.external_call_id !== upstreamId) {
           await base44.asServiceRole.entities.DispatchCall.update(canonical.id, { external_call_id: upstreamId });
@@ -1544,6 +1598,7 @@ async function handleGracIngestion(req) {
       }
       let created = 0, updated = 0, removed = 0;
       for (const callData of incoming) {
+        preserveGracIdentity(callData,matchAgencyRecord(callData,byExternal,byLegacy));
         const incomingExternal = externalKey(callData);
         const incomingLegacy = legacyKey(callData);
         const existing = matchAgencyRecord(callData,byExternal,byLegacy);

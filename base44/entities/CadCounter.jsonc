@@ -87,6 +87,24 @@
     },
     "last_server_poll_duration_ms": {
       "type": "number"
+    },
+    "last_richmond_direct_poll_at": {
+      "type": "string",
+      "description": "Most recent direct Richmond city poll attempt",
+      "format": "date-time"
+    },
+    "last_richmond_direct_status": {
+      "type": "string",
+      "description": "Result of direct Richmond city source check"
+    },
+    "last_richmond_direct_row_count": {
+      "type": "number",
+      "description": "Unique incidents on the city feed"
+    },
+    "last_richmond_direct_latest_received": {
+      "type": "string",
+      "description": "Latest direct Richmond call received timestamp",
+      "format": "date-time"
     }
   },
   "required": [
