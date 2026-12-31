@@ -15,7 +15,7 @@ test('isolated call exercises actual voice queue, speech completion, and silent 
  const steps=buildCadVoiceTestScenario();
  const result=await runCadVoiceTestScenario(steps,{play:step=>announceVoiceAsync('Test only. '+step.message,{eventId:'synthetic:'+step.id,force:true,managedRecovery:true,dedupeMs:0,priority:'low'}),onStep:(step,state)=>states.push([step.id,state])});
  assert.deepEqual(result,{played:10,silent:1,passed:true});
- assert.equal(spoken.length,10);assert.ok(spoken.some(s=>s==='Test only. '+CALL_NOTE_VOICE));assert.ok(!spoken.some(s=>/no longer listed|does not confirm Pathfinder clearance/i.test(s)));
+ assert.equal(spoken.length,10);assert.ok(spoken.some(s=>s.includes('Zone two one two Bravo')));assert.ok(spoken.some(s=>s==='Test only. '+CALL_NOTE_VOICE));assert.ok(!spoken.some(s=>/no longer listed|does not confirm Pathfinder clearance/i.test(s)));
  assert.ok(states.some(([id,state])=>id==='departure'&&state==='silent'));assert.ok(states.some(([id,state])=>id==='clear'&&state==='completed'));
 });
 test('test call does not report success when browser blocks voice',async()=>{const steps=buildCadVoiceTestScenario();const result=await runCadVoiceTestScenario(steps,{play:async()=>false});assert.equal(result.failed,true);assert.equal(result.played,0);assert.equal(result.failedStep,'new');});

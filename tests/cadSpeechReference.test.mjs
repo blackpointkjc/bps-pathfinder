@@ -16,3 +16,7 @@ test('legacy punctuation, reversed currency-like ordering and comma-separated re
  assert.equal(format('Unit 150. CAD #00125. 3200 North Rabza Blvd.'),'Unit 150. see ay dee number zero zero one two five. 3200 North Rabza Blvd.');
  assert.equal(format('CAD #R-12345.'),'see ay dee number R dash one two three four five.');
 });
+
+assert.equal(format('Zone 212 B. District 113C. Beat 111 A.'),'Zone two one two Bravo. District one one three Charlie. Beat one one one Alpha.');
+assert.equal(format('Zone changed to 212C. Location 212 Broad Street.'),'Zone changed to two one two Charlie. Location 212 Broad Street.');
+assert.equal(format('Zone two one two Bravo. Zone Fairfield. Zone Matoaca.'),'Zone two one two Bravo. Zone Fairfield. Zone Matoaca.');

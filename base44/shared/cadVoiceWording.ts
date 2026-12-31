@@ -1,6 +1,18 @@
 const clean=v=>String(v??'').replace(/\s+/g,' ').trim();
 const key=v=>clean(v).toLowerCase();
 const safe=v=>clean(v).slice(0,150);
+const beatDigits=['zero','one','two','three','four','five','six','seven','eight','nine'];
+const beatLetters=['Alpha','Bravo','Charlie','Delta','Echo','Foxtrot','Golf','Hotel','India','Juliet','Kilo','Lima','Mike','November','Oscar','Papa','Quebec','Romeo','Sierra','Tango','Uniform','Victor','Whiskey','X-ray','Yankee','Zulu'];
+// Speech only: preserve the original beat/zone in CAD records and visual displays.
+export function spokenZone(value){
+ const raw=safe(value);
+ const match=raw.match(/^(?:Richmond\s+Beat\s+)?(\d{3})(?:[\s-]*([A-Z]|Alpha|Bravo|Charlie))?$/i);
+ if(!match)return raw;
+ const suffix=match[2]||'';
+ const phonetic=suffix.length===1?beatLetters[suffix.toUpperCase().charCodeAt(0)-65]:beatLetters.find(word=>word.toLowerCase()===suffix.toLowerCase());
+ return [...match[1]].map(d=>beatDigits[Number(d)]).join(' ')+(phonetic?' '+phonetic:'');
+}
+
 const statusNames={new:'new',dispatched:'dispatched',enroute:'en route','en route':'en route','on scene':'on scene',onscene:'on scene',acknowledged:'acknowledged',cleared:'cleared',closed:'closed',cancelled:'cancelled',canceled:'cancelled',resolved:'resolved',completed:'completed','not listed':'no longer listed on the active-call feed'};
 export const CALL_NOTE_VOICE='Your call is updated. Review your mobile data terminal.';
 export const spokenStatus=v=>statusNames[key(v)]||safe(v);
@@ -10,7 +22,7 @@ export const cadReference=c=>safe(c?.agency_cad_number||c?.bps_reference||c?.cal
 const sentence=v=>clean(v).replace(/[.]+$/,'')+'.';
 const parts=items=>items.filter(Boolean).map(sentence).join(' ');
 export function initialCallVoice(c,property=''){
- return parts([property?'Active call for service at '+safe(property):['critical','high'].includes(key(c.priority))?'New priority call for service':'New call for service',safe(c.incident||c.incident_type)||'Incident not specified',c.location?'Location '+safe(c.location):'Location not available',c.priority?'Priority '+safe(c.priority):'',(c.agency_status||c.status)?'Current status: '+spokenStatus(c.agency_status||c.status):'',c.agency?'Responding agency: '+agencyName(c.agency):'',c.zone?'Zone '+safe(c.zone):'',cadReference(c)?'CAD number '+cadReference(c):'']);
+ return parts([property?'Active call for service at '+safe(property):['critical','high'].includes(key(c.priority))?'New priority call for service':'New call for service',safe(c.incident||c.incident_type)||'Incident not specified',c.location?'Location '+safe(c.location):'Location not available',c.priority?'Priority '+safe(c.priority):'',(c.agency_status||c.status)?'Current status: '+spokenStatus(c.agency_status||c.status):'',c.agency?'Responding agency: '+agencyName(c.agency):'',c.zone?'Zone '+spokenZone(c.zone):'',cadReference(c)?'CAD number '+cadReference(c):'']);
 }
 export function agencyCallVoiceUpdate(previous,saved){
  // A feed omission is bookkeeping, not a voice event.
@@ -22,7 +34,7 @@ export function agencyCallVoiceUpdate(previous,saved){
    changes.push('Agency status: '+spokenStatus(before||'unknown')+' → '+spokenStatus(after));
    phrases.push('Agency feed status changed to '+spokenStatus(after));
  }
- add('incident','Incident type');add('location','Location');add('priority','Priority');add('agency','Responding agency',agencyName);add('zone','Zone');add('cross_street','Cross street');add('landmark','Landmark');
+ add('incident','Incident type');add('location','Location');add('priority','Priority');add('agency','Responding agency',agencyName);add('zone','Zone',spokenZone);add('cross_street','Cross street');add('landmark','Landmark');
  if(saved.hazards!==undefined&&key(previous.hazards)!==key(saved.hazards)){changes.push('Safety information changed');phrases.push('Safety information updated. Review the call details on your mobile data terminal');}
  const duplicateDescription=c=>key(c.description)===key((c.incident||'')+' at '+(c.location||''));
  if(saved.description!==undefined&&key(previous.description)!==key(saved.description)&&!(duplicateDescription(previous)&&duplicateDescription(saved))){changes.push('Call notes changed');phrases.push(CALL_NOTE_VOICE);}
@@ -46,7 +58,7 @@ export function propertyUpdateRecipient(user){
 // A synthetic call through the actual production wording builders. No real CAD
 // call, assignment, alert, notification, source poll or receipt is created.
 export function buildCadVoiceTestScenario(){
- const call={id:'voice-test-only',call_id:'TEST-0001',incident:'Training service call',location:'Training location',priority:'medium',status:'New',agency_status:'New',agency:'RPD',zone:'Training',description:'Training service call at Training location'};
+ const call={id:'voice-test-only',call_id:'TEST-0001',incident:'Training service call',location:'Training location',priority:'medium',status:'New',agency_status:'New',agency:'RPD',zone:'212 B',description:'Training service call at Training location'};
  const assigned={...call,status:'Dispatched'},onScene={...assigned,agency_status:'On Scene'};
  const changed={...onScene,priority:'high',incident:'Training incident update',location:'Alternate training location',description:'Training incident update at Alternate training location'};
  const note={...changed,description:'Synthetic field note'};
