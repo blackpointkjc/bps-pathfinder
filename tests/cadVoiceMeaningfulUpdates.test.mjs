@@ -11,12 +11,15 @@ test('assignment and status messages are operationally specific',()=>{assert.mat
 
 test('note alone is exact, old logs cannot revive removed speech, synthetic scenario covers branches',()=>{assert.equal(agencyCallVoiceUpdate(call,{...call,description:'Confidential fixture note'}).message,CALL_NOTE_VOICE);assert.equal(normalizedCadUpdateVoice({event_type:'call_updated',triggering_action:'sharedCadTimeline.note'}),CALL_NOTE_VOICE);assert.equal(shouldSuppressCadVoiceLog({event_type:'call_updated',triggering_action:'ingestGractivecalls.call_updated',new_status:'Not listed'}),true);const scenario=buildCadVoiceTestScenario();assert.equal(scenario.find(x=>x.id==='note').message,CALL_NOTE_VOICE);assert.equal(scenario.find(x=>x.id==='departure').message,null);assert.equal(scenario.filter(x=>x.message).length,10);});
 
-test('Richmond beat numbers use individual digits and phonetic letters in new and updated call speech',()=>{
- assert.equal(spokenZone('212 B'),'two one two Bravo');
- assert.equal(spokenZone('212C'),'two one two Charlie');
- assert.equal(spokenZone('113 A'),'one one three Alpha');
+test('Richmond beat numbers use first digit, grouped last two digits and phonetic letters in new and updated call speech',()=>{
+ assert.equal(spokenZone('212 B'),'two twelve Bravo');
+ assert.equal(spokenZone('112 B'),'one twelve Bravo');
+ assert.equal(spokenZone('413C'),'four thirteen Charlie');
+ assert.equal(spokenZone('125A'),'one twenty five Alpha');
+ assert.equal(spokenZone('212C'),'two twelve Charlie');
+ assert.equal(spokenZone('113 A'),'one thirteen Alpha');
  assert.equal(spokenZone('Fairfield'),'Fairfield');
  assert.equal(spokenZone('Matoaca'),'Matoaca');
- assert.match(initialCallVoice({...call,zone:'212 B'}),/Zone two one two Bravo/);
- assert.match(agencyCallVoiceUpdate(call,{...call,zone:'212C'}).message,/Zone changed to two one two Charlie/);
+ assert.match(initialCallVoice({...call,zone:'212 B'}),/Zone two twelve Bravo/);
+ assert.match(agencyCallVoiceUpdate(call,{...call,zone:'212C'}).message,/Zone changed to two twelve Charlie/);
 });

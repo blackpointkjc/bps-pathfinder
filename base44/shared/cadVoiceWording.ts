@@ -2,6 +2,14 @@ const clean=v=>String(v??'').replace(/\s+/g,' ').trim();
 const key=v=>clean(v).toLowerCase();
 const safe=v=>clean(v).slice(0,150);
 const beatDigits=['zero','one','two','three','four','five','six','seven','eight','nine'];
+const beatTeens=['ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+const beatTens=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+const spokenBeatPair=pair=>{
+ const n=Number(pair);
+ if(n<10)return 'zero '+beatDigits[n];
+ if(n<20)return beatTeens[n-10];
+ return beatTens[Math.floor(n/10)]+(n%10?' '+beatDigits[n%10]:'');
+};
 const beatLetters=['Alpha','Bravo','Charlie','Delta','Echo','Foxtrot','Golf','Hotel','India','Juliet','Kilo','Lima','Mike','November','Oscar','Papa','Quebec','Romeo','Sierra','Tango','Uniform','Victor','Whiskey','X-ray','Yankee','Zulu'];
 // Speech only: preserve the original beat/zone in CAD records and visual displays.
 export function spokenZone(value){
@@ -10,7 +18,7 @@ export function spokenZone(value){
  if(!match)return raw;
  const suffix=match[2]||'';
  const phonetic=suffix.length===1?beatLetters[suffix.toUpperCase().charCodeAt(0)-65]:beatLetters.find(word=>word.toLowerCase()===suffix.toLowerCase());
- return [...match[1]].map(d=>beatDigits[Number(d)]).join(' ')+(phonetic?' '+phonetic:'');
+ return beatDigits[Number(match[1][0])]+' '+spokenBeatPair(match[1].slice(1))+(phonetic?' '+phonetic:'');
 }
 
 const statusNames={new:'new',dispatched:'dispatched',enroute:'en route','en route':'en route','on scene':'on scene',onscene:'on scene',acknowledged:'acknowledged',cleared:'cleared',closed:'closed',cancelled:'cancelled',canceled:'cancelled',resolved:'resolved',completed:'completed','not listed':'no longer listed on the active-call feed'};
