@@ -68,7 +68,7 @@ export default function OperationalReliabilityRunner({ user }) {
     const onVisible = () => {
       if (!document.hidden) {
         runDispatchMonitor();
-          }
+      }
     };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);

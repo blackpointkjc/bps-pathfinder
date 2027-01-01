@@ -239,8 +239,27 @@ Deno.serve(async (req) => {
         if (await emit('response', acceptedNotResponding, `Automatic dispatch response overdue. Unit ${unitLabels}. CAD number ${cad}.`)) responseEscalations += 1;
       }
     }
+    // Retire concluded automatic-dispatch notices without fabricating an
+    // acknowledgment or deleting assignment/audit records. Only the scheduled
+    // monitor performs this bounded housekeeping, never every browser refresh.
+    let retiredNotices=0;
+    if(scheduledJob){
+      try{
+        const recentNotices=await base44.asServiceRole.entities.Notification.filter({source_name:'Automatic Property Dispatch',type:{$in:['system_issue','call_assignment','call_unassignment']},is_dismissed:{$ne:true}},'-created_date',100);
+        const commandEmails=new Set(supervisors.map((u:any)=>lower(u.email)));
+        const retired=(recentNotices||[]).filter((n:any)=>{
+          const linked=callById.get(String(n.related_id||''));
+          return (linked&&terminalCall(linked))||(n.type==='system_issue'&&!commandEmails.has(lower(n.recipient_email)));
+        }).map((n:any)=>n.id);
+        if(retired.length){
+          const result=await base44.asServiceRole.entities.Notification.updateMany({id:{$in:retired},source_name:'Automatic Property Dispatch',is_dismissed:{$ne:true}},{$set:{is_dismissed:true,is_read:true,dismissed_at:new Date().toISOString()}});
+          retiredNotices=Number(result?.updated||0);
+        }
+      }catch(error:any){console.warn('Concluded dispatch notice cleanup deferred',error?.message||error);}
+    }
     return Response.json({
       success: true,
+      retired_notices:retiredNotices,
       checked: operationalEvaluations.length,
       acknowledgement_escalations: acknowledgementEscalations,
       response_escalations: responseEscalations,

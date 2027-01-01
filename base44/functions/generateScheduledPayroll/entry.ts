@@ -147,7 +147,6 @@ Deno.serve(async (req) => {
     const existingByKey = new Map((existingPayroll || []).map((item: any) => [payrollKey(item), item]));
     // Reconcile existing reports when underlying punches or reimbursements change.
     const forceAll = manualRun && body.force === true;
-    const eligiblePeriod = (candidate:any) => Boolean(candidate?.start_date && candidate?.end_date && candidate.start_date <= easternToday);
     const latestInputUpdate = (candidate:any, email:string) => {
       const sourceRows = (entries || []).filter((row:any) => String(row.officer_email || '').toLowerCase() === email && row.clock_in && dateOnly(row.clock_in) >= candidate.start_date && dateOnly(row.clock_in) <= candidate.end_date);
       const reimbursements = (expenseReports || []).filter((row:any) => String(row.officer_email || '').toLowerCase() === email && row.expense_date >= candidate.start_date && row.expense_date <= candidate.end_date);
