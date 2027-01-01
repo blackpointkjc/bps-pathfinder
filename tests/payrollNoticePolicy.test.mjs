@@ -7,6 +7,7 @@ const {commandDispatchNoticeRecipient}=await import('data:text/javascript;base64
 test('command alerts require explicit approved operational authority, not admin or CAD-view access',()=>{
  const officer={id:'o',email:'officer@example.test',portal_approved:true,role:'admin',rank:'Officer',additional_roles:['officer'],dispatch_role:false};
  assert.equal(commandDispatchNoticeRecipient(officer),false);
+ assert.equal(commandDispatchNoticeRecipient({...officer,is_supervisor:true}),false);
  assert.equal(commandDispatchNoticeRecipient({...officer,additional_roles:['officer','cad_access']}),false);
  assert.equal(commandDispatchNoticeRecipient({...officer,additional_roles:['supervisor']}),true);
  assert.equal(commandDispatchNoticeRecipient({...officer,dispatch_role:true}),true);
