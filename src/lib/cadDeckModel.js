@@ -4,7 +4,7 @@ const key=call=>String(call?.id||'');
 const stamp=call=>Date.parse(call?.time_received||call?.created_date||'')||0;
 export function buildCadDeck(calls=[],history=[],propertyIds=new Set(),units=[],priority=()=> 'medium'){
  const live=withoutClosedPropertyCalls(calls,history).filter(row=>row?.id&&isOpenIncident(row));
- const historical=recentPropertyRows(history);
+ const historical=recentPropertyRows(history).filter(row=>!isOpenIncident(row)||live.some(call=>key(call)===key(row)));
  const knownProperty=new Set([...propertyIds,...historical.map(key)]);
  const propertyLive=live.filter(c=>isVerifiedPropertyCall(c,knownProperty));
  const propertyMap=new Map([...historical,...propertyLive].map(c=>[key(c),c]));

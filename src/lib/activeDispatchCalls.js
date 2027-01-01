@@ -3,7 +3,7 @@ import { callTimestamp, isVisibleActiveCall } from '../../base44/functions/_shar
 import { base44,getBase44RequestHealth } from '@/api/base44Client';
 import { withRequestTimeout } from '@/lib/requestTimeout';
 
-const CACHE_KEY = 'bps-cad-active-calls-v8';
+const CACHE_KEY = 'bps-cad-active-calls-v9';
 const terminalStatuses=new Set(['cleared','cancelled','canceled','closed','completed','resolved']);
 const closedEvents=new Map();
 const eventsDuringRead = new Map();
@@ -43,6 +43,8 @@ let requestBackoffUntil = 0;
 let lastGoodRows=null;
 const BACKEND_FEED_LIMIT = 500;
 const SEMANTIC_DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
+const isPublicAlias=id=>/^(web-|rva-)/.test(String(id||''));
+const normalizedLocation=call=>normalizedText(call?.location).replace(/\b(?:blk|block)\b/g,' ').replace(/\s+/g,' ').trim();
 function normalizedText(value) {
   return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -90,17 +92,17 @@ export function dedupeOperationalCalls(rows = []) {
   const result = [];
   for (const call of candidates) {
     const incident = normalizedText(call?.incident);
-    const location = normalizedText(call?.location);
+    const location = normalizedLocation(call);
     const stamp = callTimestamp(call);
     const duplicateIndex = result.findIndex(existing =>
       incident
       && !(existing.id!==call.id && ([existing.source,call.source].some(source=>['CAD clone','dispatch_manual','field_initiated'].includes(source))))
       && normalizedText(existing?.agency) === normalizedText(call?.agency)
       && !(existing?.agency_cad_number && call?.agency_cad_number && existing.agency_cad_number !== call.agency_cad_number)
-      && !(existing?.external_call_id && call?.external_call_id && existing.external_call_id !== call.external_call_id)
+      && !(existing?.external_call_id && call?.external_call_id && existing.external_call_id !== call.external_call_id && (!(isPublicAlias(existing.external_call_id)||isPublicAlias(call.external_call_id)) || callTimestamp(existing)!==stamp))
       && location
       && normalizedText(existing?.incident) === incident
-      && normalizedText(existing?.location) === location
+      && normalizedLocation(existing) === location
       && Math.abs(callTimestamp(existing) - stamp) <= SEMANTIC_DUPLICATE_WINDOW_MS
     );
     if (duplicateIndex >= 0) {

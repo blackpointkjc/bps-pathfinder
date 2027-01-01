@@ -32,7 +32,7 @@ async function fetchCadSource(primaryUrl, fallbackUrl, accept) {
 var lower = (value) => String(value || "").trim().toLowerCase();
 var isClosedCall = (call) => !call || call.manual_dismissed === true || !!call.time_cleared || !!call.time_closed || ["cleared", "cancelled", "canceled", "closed", "resolved", "completed"].includes(lower(call.status));
 async function hasOutstandingOfficerAssignment(entities, call, cachedAssignments = null) {
-  if ((call?.assigned_units || []).some((id) => String(id).trim())) return true;
+  if ([...(call?.assigned_units || []),...(call?.pathfinder_assignment_unit_ids||[])].some((id) => String(id).trim())) return true;
   if (cachedAssignments) return cachedAssignments.some((row) => String(row.call_id) === String(call.id) && !["cleared", "cancelled", "canceled"].includes(lower(row.status)));
   try {
     const rows = await entities.CallAssignment.filter({ call_id: String(call.id) }, "-assigned_at", 1e3);
@@ -1068,7 +1068,7 @@ async function acquireIngestionLease(base44, serverRun = false) {
   });
   await wait(500);
   const verified = (await base44.asServiceRole.entities.CadCounter.filter({ counter_key: "dispatch_call" }))?.[0];
-  return verified?.ingestion_lock_token === token ? { id: verified.id, token, previousSnapshot:counter.active_source_snapshot||[], previousCovered:counter.active_source_confirmed_agencies||[], lastRichmondPoll:counter.last_richmond_direct_poll_at } : null;
+  return verified?.ingestion_lock_token === token ? { id: verified.id, token, previousSnapshot:counter.active_source_snapshot||[], previousCovered:counter.active_source_confirmed_agencies||[], previousSnapshotAt:counter.active_source_snapshot_at, lastRichmondPoll:counter.last_richmond_direct_poll_at } : null;
 }
 async function recordSourcePoll(base44, lease, data) {
   if (!lease?.id) return;
@@ -1309,10 +1309,24 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
     }
   }
   const liveKeys = new Set(incoming.flatMap((row) => [externalKey(row), legacyKey(row)]).filter(Boolean));
-  const disappeared = (saved || []).filter((row) => {
-    const receivedAt = new Date(row.time_received || row.created_date || 0).getTime();
-    return receivedAt >= now - 3 * 60 * 6e4 && receivedAt <= now && !["Cleared", "Cancelled"].includes(String(row.status || "")) && row.manual_dismissed !== true && canCloseMissingAgencyCall(row,confirmedAgencies) && !liveKeys.has(externalKey(row)) && !liveKeys.has(legacyKey(row));
-  }).slice(0, 20);
+  const isMissing=row=>isFreshLivePropertyCall(row)&&canCloseMissingAgencyCall(row,confirmedAgencies)&&!liveKeys.has(externalKey(row))&&!liveKeys.has(legacyKey(row));
+  const disappeared = (saved || []).filter(row=>isMissing(row)).slice(0,20);
+  // The fast ingest read is limited to three hours, but absence reconciliation
+  // must cover old unresolved records too. Prioritize property-linked rows,
+  // then repair the remaining historical backlog in bounded batches.
+  if(confirmedAgencies.size){
+    try{
+      const oldQuery={source:{$in:["richmond","henrico","chesterfield"]},agency:{$in:[...confirmedAgencies]},status:{$nin:["Cleared","Cancelled","Canceled","Closed","Completed","Resolved","cleared","cancelled","canceled","closed","completed","resolved"]},manual_dismissed:{$ne:true},time_received:{$lt:nowCutoff},time_closed:{$eq:null},time_cleared:{$eq:null}};
+      const activeAssignedIds=new Set(cachedAssignments.filter(a=>!a.cleared_at&&!["cleared","cancelled","canceled","closed","completed","resolved"].includes(lower(a.status))).map(a=>String(a.call_id)));
+      const propertyIds=[...new Set(alerts.map(a=>String(a.callId||"")).filter(id=>/^[a-f0-9]{24}$/i.test(id)&&!activeAssignedIds.has(id)))];
+      const [propertyOld,backlogOld]=await Promise.all([
+        propertyIds.length?base44.asServiceRole.entities.DispatchCall.filter({...oldQuery,id:{$in:propertyIds.slice(0,300)}},'-time_received',60):Promise.resolve([]),
+        base44.asServiceRole.entities.DispatchCall.filter({...oldQuery,"assigned_units.0":{$exists:false}},'-time_received',100)
+      ]);
+      const repair=[...new Map([...propertyOld,...backlogOld].map(row=>[String(row.id),row])).values()].filter(row=>isMissing(row)&&!activeAssignedIds.has(String(row.id))&&!(row.assigned_units||[]).some(Boolean)&&!disappeared.some(c=>c.id===row.id)).slice(0,12);
+      disappeared.push(...repair);
+    }catch(error){console.warn("Historical agency queue repair deferred",error?.message||error);}
+  }
   const closeCandidates=disappeared.filter(row=>!(row.assigned_units||[]).some(id=>String(id).trim())&&!cachedAssignments.some(a=>String(a.call_id)===String(row.id)&&!a.cleared_at&&!["cleared","cancelled","canceled","closed","completed","resolved"].includes(lower(a.status))));
   const closeIds=closeCandidates.map(row=>String(row.id));
   const [cachedSessions,cachedUnits]=closeIds.length?await Promise.all([
@@ -1322,7 +1336,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
   const closedIdsFromSource = /* @__PURE__ */ new Set();
   for (let offset = 0; offset < disappeared.length; offset += 4) {
     await Promise.all(disappeared.slice(offset, offset + 4).map(async (row) => {
-      if (await hasOutstandingOfficerAssignment(base44.asServiceRole.entities, row, cachedAssignments)) {
+      if (cachedSessions.some(item=>String(item.current_call_id)===String(row.id))||cachedUnits.some(item=>(item.assigned_call_ids||[]).map(String).includes(String(row.id)))||await hasOutstandingOfficerAssignment(base44.asServiceRole.entities, row, cachedAssignments)) {
         if(row.agency_status!=="Not listed"){
           try{await base44.asServiceRole.entities.DispatchCall.update(row.id,{agency_status:"Not listed"});
           }catch(error){console.warn("Assigned agency feed departure update deferred",error?.message);}
@@ -1334,8 +1348,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
           status: "Cleared", agency_status:"Not listed",
           time_closed: row.time_closed || (/* @__PURE__ */ new Date()).toISOString()
         });
-        const hasMirror = cachedSessions.some((item) => String(item.current_call_id) === String(row.id)) || cachedUnits.some((item) => (item.assigned_call_ids || []).map(String).includes(String(row.id)));
-        if (hasMirror) await releaseClosedCall(base44.asServiceRole.entities, { ...row, status: "Cleared" });
+
         closedIdsFromSource.add(String(row.id));
       } catch (error) {
         console.warn("Fast CAD close failed", error?.message || error);
@@ -1499,10 +1512,10 @@ async function handleGracIngestion(req) {
       // Only a fresh successful city check can confirm Richmond absence.
       const directAgencies=new Set(directIncoming.map(row=>row.agency));
       for(const agency of ["RPD","RFD"])if(!directAgencies.has(agency))confirmedAgencies.delete(agency);
-      const incomingSnapshot=incoming.map(call=>({external_call_id:externalKey(call),agency:call.agency,incident:call.incident,location:call.location,status:call.status,time_received:call.time_received}));
+      const incomingSnapshot=incoming.map(call=>({external_call_id:externalKey(call),agency:call.agency,incident:call.incident,location:call.location,status:call.status,time_received:call.time_received,observed_at:sourceObservedAt}));
       // If one source/agency is temporarily missing, keep the last known
       // identities for that agency rather than inferring closure.
-      const snapshotById=new Map((lease.previousSnapshot||[]).filter(row=>!confirmedAgencies.has(String(row.agency||'').toUpperCase())).map(row=>[row.external_call_id,row]));
+      const snapshotById=new Map((lease.previousSnapshot||[]).map(row=>({...row,observed_at:row.observed_at||lease.previousSnapshotAt})).filter(row=>!confirmedAgencies.has(String(row.agency||'').toUpperCase())&&Date.now()-Date.parse(row.observed_at||'')<=5*60000).map(row=>[row.external_call_id,row]));
       for(const row of incomingSnapshot)if(row.external_call_id)snapshotById.set(row.external_call_id,row);
       const snapshotPatch={...directPatch,active_source_snapshot_at:sourceObservedAt,active_source_snapshot:[...snapshotById.values()],active_source_confirmed_agencies:[...confirmedAgencies]};
       if (scheduledRun || body?.live_sync === true || body?.fast_sync === true) {

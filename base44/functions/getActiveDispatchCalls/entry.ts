@@ -34,7 +34,7 @@ function isVisibleActiveCall(call:any, now = Date.now()) {
   if(imported&&call.pathfinder_source_absent===true&&!locallyAssigned)return false;
   // Public requests remain visible until a real disposition, even if
   // waiting on a dispatcher or eligible unit for more than an hour.
-  const retained = call.pathfinder_source_active===true || call.pathfinder_property_alert===true || (Array.isArray(call.pathfinder_assignment_unit_ids)&&call.pathfinder_assignment_unit_ids.length>0) || ['public_helpme','dispatch_manual','field_initiated','CAD clone'].includes(call.source) || (call.agency==='BPS' && call.cad_number_source==='bps_internal' && !call.external_call_id) || (!imported && Array.isArray(call.assigned_units) && call.assigned_units.some((id:unknown)=>String(id||'').trim()));
+  const retained = call.pathfinder_source_active===true || (!imported && call.pathfinder_property_alert===true) || (Array.isArray(call.pathfinder_assignment_unit_ids)&&call.pathfinder_assignment_unit_ids.length>0) || ['public_helpme','dispatch_manual','field_initiated','CAD clone'].includes(call.source) || (call.agency==='BPS' && call.cad_number_source==='bps_internal' && !call.external_call_id) || (!imported && Array.isArray(call.assigned_units) && call.assigned_units.some((id:unknown)=>String(id||'').trim()));
   return stamp > 0 && stamp <= now + 120000 && (retained || now - stamp <= ACTIVE_WINDOW_MS);
 }
 // All authorized viewers share bounded server reads within this worker.
@@ -129,14 +129,14 @@ Deno.serve(async (req) => {
           }
           const retainedIds=[...new Set([...propertyIds,...assignmentUnits.keys()])].filter(validRecordId);
           const counter=counters?.[0];
-          const snapshot=Array.isArray(counter?.active_source_snapshot)?counter.active_source_snapshot:
+          const snapshot=Array.isArray(counter?.active_source_snapshot)?counter.active_source_snapshot.filter((row:any)=>!row.observed_at||Date.now()-callTimestamp({time_received:row.observed_at})<=5*60000):
             counters===null ? previousRows.filter(row=>row.pathfinder_source_active&&row.pathfinder_source_key)
               .map(row=>({...row,external_call_id:row.pathfinder_source_key})) : [];
           const sourceIds=new Set<string>(snapshot.map((r:any)=>String(r.external_call_id||'')).filter(Boolean));
           const agencyOf=(r:any)=>String(r?.agency||'').trim().toUpperCase();
           const covered=new Set<string>(Array.isArray(counter?.active_source_confirmed_agencies)?counter.active_source_confirmed_agencies.map((x:any)=>String(x).toUpperCase()):counter?.last_website_row_count>0&&counter?.last_api_row_count>0?snapshot.map(agencyOf).filter(Boolean):[]);
           const snapshotAt=callTimestamp({time_received:counter?.active_source_snapshot_at||counter?.last_source_poll_at});
-          const identity=(r:any)=>{const at=callTimestamp(r),incident=String(r?.incident||'').trim().toUpperCase().replace(/\s+/g,' '),location=String(r?.location||'').trim().toUpperCase().replace(/\bNORTH\b/g,'N').replace(/\bSOUTH\b/g,'S').replace(/\bEAST\b/g,'E').replace(/\bWEST\b/g,'W').replace(/\bSTREET\b/g,'ST').replace(/\bAVENUE\b/g,'AVE').replace(/\bBOULEVARD\b/g,'BLVD').replace(/\bROAD\b/g,'RD').replace(/[^A-Z0-9]+/g,' ').trim();return at&&agencyOf(r)&&incident&&location?[agencyOf(r),at,incident,location].join('|'):'';};
+          const identity=(r:any)=>{const at=callTimestamp(r),incident=String(r?.incident||'').trim().toUpperCase().replace(/\s+/g,' '),location=String(r?.location||'').trim().toUpperCase().replace(/\bNORTH\b/g,'N').replace(/\bSOUTH\b/g,'S').replace(/\bEAST\b/g,'E').replace(/\bWEST\b/g,'W').replace(/\bSTREET\b/g,'ST').replace(/\bAVENUE\b/g,'AVE').replace(/\bBOULEVARD\b/g,'BLVD').replace(/\bROAD\b/g,'RD').replace(/[^A-Z0-9]+/g,' ').replace(/\b(?:BLK|BLOCK)\b/g,' ').replace(/\s+/g,' ').trim();return at&&agencyOf(r)&&incident&&location?[agencyOf(r),at,incident,location].join('|'):'';};
           const snapshotByIdentity=new Map<string,any[]>();
           for(const r of snapshot){const k=identity(r);if(k){if(!snapshotByIdentity.has(k))snapshotByIdentity.set(k,[]);snapshotByIdentity.get(k)!.push(r);}}
           const matchSource=(row:any)=>{
@@ -145,7 +145,7 @@ Deno.serve(async (req) => {
             const candidates=snapshotByIdentity.get(identity(row))||[];
             // Permit a unique website/API alias, not two distinct verified API incidents.
             const match=candidates.length===1?candidates[0]:null;
-            if(match&&(!key||key.startsWith('web-')||String(match.external_call_id||'').startsWith('web-')))return String(match.external_call_id);
+            if(match&&(!key||/^(web-|rva-)/.test(key)||/^(web-|rva-)/.test(String(match.external_call_id||''))))return String(match.external_call_id);
             return '';
           };
           const sourceRows:any[]=[];

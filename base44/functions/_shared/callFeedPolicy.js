@@ -27,7 +27,7 @@ export function isVisibleActiveCall(call, now = Date.now()) {
   // An old property alert or assigned_units mirror is not evidence that GRAC
   // still has this incident. A genuine outstanding local assignment is separate.
   if(imported&&call.pathfinder_source_absent===true&&!locallyAssigned)return false;
-  const retained = call.pathfinder_source_active===true || call.pathfinder_property_alert===true || (Array.isArray(call.pathfinder_assignment_unit_ids)&&call.pathfinder_assignment_unit_ids.length>0) || ['public_helpme','dispatch_manual','field_initiated','CAD clone'].includes(call.source) || (call.agency==='BPS' && call.cad_number_source==='bps_internal' && !call.external_call_id) || (!imported && Array.isArray(call.assigned_units) && call.assigned_units.some(id=>String(id||'').trim()));
+  const retained = call.pathfinder_source_active===true || (!imported && call.pathfinder_property_alert===true) || (Array.isArray(call.pathfinder_assignment_unit_ids)&&call.pathfinder_assignment_unit_ids.length>0) || ['public_helpme','dispatch_manual','field_initiated','CAD clone'].includes(call.source) || (call.agency==='BPS' && call.cad_number_source==='bps_internal' && !call.external_call_id) || (!imported && Array.isArray(call.assigned_units) && call.assigned_units.some(id=>String(id||'').trim()));
   return stamp > 0 && stamp <= now + 120000 && (retained || now - stamp <= ACTIVE_WINDOW_MS);
 }
 
