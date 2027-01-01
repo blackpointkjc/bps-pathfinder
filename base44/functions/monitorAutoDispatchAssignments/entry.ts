@@ -1,3 +1,4 @@
+import {commandDispatchNoticeRecipient} from '../../shared/operationalNoticePolicy.ts';
 import {isScheduledPlatformJob} from './scheduledPlatformJob.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
@@ -15,8 +16,8 @@ async function __portalLoginIsCurrent(request,sdk,user){
 const __limitFullAccess = (user:any) => user && String(user.id)!=='6ae7d733d4b1a647cd3e6f38' ? {...user,additional_roles:(user.additional_roles||[]).filter((role:any)=>String(role).toLowerCase()!=='full_access')} : user;
 
 const lower = (value: unknown) => String(value || '').trim().toLowerCase();
-const activeAssignment = (status: unknown) => !['cleared', 'cancelled'].includes(lower(status));
-const terminalCall = (call: any) => ['cleared', 'cancelled', 'canceled', 'closed', 'completed', 'resolved'].includes(lower(call?.status)) || call?.manual_dismissed === true;
+const activeAssignment = (status: unknown) => !['cleared','cancelled','canceled','closed','completed','resolved','unassigned'].includes(lower(status));
+const terminalCall = (call: any) => ['cleared', 'cancelled', 'canceled', 'closed', 'completed', 'resolved'].includes(lower(call?.status)) || call?.manual_dismissed === true || Boolean(call?.time_closed||call?.time_cleared);
 const officerName = (officer: any) => {
   const rank = String(officer?.rank || '').trim();
   const last = String(officer?.last_name || '').trim() || String(officer?.full_name || '').trim().split(/\s+/).pop() || '';
@@ -68,17 +69,13 @@ Deno.serve(async (req) => {
     for(const call of calls.filter((c:any)=>c.source==='public_helpme'&&['new','pending'].includes(String(c.status||'').toLowerCase())&&Date.parse(c.time_received||c.created_date)>Date.now()-15*60*1000).slice(0,10)){await base44.asServiceRole.functions.invoke('geofenceDispatchAssignment',{call_id:call.id,public_fallback:true}).catch(()=>null);}
     const locations = await base44.asServiceRole.entities.Location.list('-updated_date', 500);
     const users = await base44.asServiceRole.entities.User.list('-updated_date', 500);
-    const notifications = await base44.asServiceRole.entities.Notification.list('-created_date', 1000);
     const welfareChecks = await base44.asServiceRole.entities.OfficerWelfareCheck.list('-requested_at', 1000).catch(() => []);
     const alertById = new Map((alerts || []).map((item: any) => [String(item.id), item]));
     const callById = new Map((calls || []).map((item: any) => [String(item.id), item]));
     const locationById = new Map((locations || []).map((item: any) => [String(item.id), item]));
     const userById = new Map((users || []).map((item: any) => [String(item.id), item]));
     const activeCallIds = new Set((calls || []).filter((item: any) => !terminalCall(item)).map((item: any) => String(item.id)));
-    const supervisors = (users || []).filter((item: any) => {
-      const itemRoles = new Set((item.additional_roles || []).map(lower));
-      return item.email && (item.role === 'admin' || itemRoles.has('supervisor') || itemRoles.has('full_access'));
-    });
+    const supervisors=(users||[]).filter(commandDispatchNoticeRecipient);
 
     let acknowledgementEscalations = 0;
     let responseEscalations = 0;
@@ -89,7 +86,7 @@ Deno.serve(async (req) => {
     // A still-pending check remains the single durable alert and is never duplicated.
     for (const assignment of assignments || []) {
       const callId = String(assignment.call_id || '');
-      if (!callId || !activeCallIds.has(callId) || !activeAssignment(assignment.status)) continue;
+      if (!callId || !activeCallIds.has(callId) || !activeAssignment(assignment.status)||assignment.cleared_at) continue;
       const officer: any = userById.get(String(assignment.unit_id));
       if (!officer?.email) continue;
       if(officer.current_call_id&&String(officer.current_call_id)!==callId)continue;
@@ -164,7 +161,7 @@ Deno.serve(async (req) => {
       if (!alert || !call || !property) continue;
       const ackSeconds = Math.max(30, Number(property.auto_dispatch_acknowledgement_seconds || 120));
       const responseSeconds = Math.max(ackSeconds, Number(property.auto_dispatch_escalation_seconds || 300));
-      const linkedAssignments = (assignments || []).filter((item: any) => item.call_id === callId && activeAssignment(item.status));
+      const linkedAssignments = (assignments || []).filter((item: any) => item.call_id === callId && activeAssignment(item.status)&&!item.cleared_at);
       const pending = linkedAssignments.filter((item: any) => {
         const officer:any=userById.get(String(item.unit_id));
         if(officer?.current_call_id&&String(officer.current_call_id)!==callId)return false;
@@ -204,7 +201,7 @@ Deno.serve(async (req) => {
         });
         for (const recipient of supervisors) {
           const title = kind === 'acknowledgement' ? `Automatic dispatch not acknowledged · ${cad}` : `Automatic dispatch response overdue · ${cad}`;
-          const exists = (notifications || []).some((item: any) => lower(item.recipient_email) === lower(recipient.email) && item.related_id === callId && item.title === title);
+          const exists=(await base44.asServiceRole.entities.Notification.filter({recipient_email:lower(recipient.email),related_id:callId,title},'-created_date',1)).length>0;
           if (!exists) await base44.asServiceRole.entities.Notification.create({
             recipient_email: lower(recipient.email),
             type: 'system_issue',
@@ -213,7 +210,8 @@ Deno.serve(async (req) => {
             is_read: false,
             related_id: callId,
             priority: 'critical',
-            requires_acknowledgment: true,
+            requires_acknowledgment: false,
+            event_key:eventKey+':'+lower(recipient.email),
             source_name: 'Automatic Property Dispatch',
           });
         }

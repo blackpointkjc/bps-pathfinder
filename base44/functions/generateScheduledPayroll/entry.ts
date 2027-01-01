@@ -93,6 +93,10 @@ Deno.serve(async (req) => {
     if(!scheduledJob&&!hasAccountingAccess(requestingUser)) return Response.json({error:'Accounting access required'},{status:403});
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     const manualRun = body.force === true || Boolean(body.period_id) || ['run_now', 'preview'].includes(String(body.action || '').toLowerCase());
+    // Previously opened browser versions may still run a four-hour catch-up.
+    // Only the platform scheduler or an explicit authorized Accounting action may do work.
+    if(!scheduledJob&&!manualRun)return Response.json({success:true,skipped:true,reason:'Payroll runs on the server schedule or by explicit Accounting request'});
+
     if (manualRun) {
       const caller = await base44.auth.me().then(__portalAppIdentity).catch(() => null);
       if (!caller) return Response.json({ error: 'Unauthorized' }, { status: 401 });
@@ -114,9 +118,8 @@ Deno.serve(async (req) => {
     const endedDate = yesterday.toISOString().slice(0, 10);
 
     // Scheduled payroll becomes eligible at 8:00 AM Eastern on the day after
-    // the configured period ends. Hourly runs after 8 AM safely catch up a
-    // missed execution; authorized manual runs are available at any time after
-    // the period end date.
+    // the configured period ends. A daily server check catches missed runs;
+    // browser refreshes do not generate payroll.
     if (!manualRun && easternHour < 8) {
       return Response.json({ success: true, skipped: true, reason: 'Scheduled payroll begins at 8:00 AM Eastern' });
     }
@@ -125,6 +128,12 @@ Deno.serve(async (req) => {
     // Read sequentially rather than issuing six large entity reads at once. The
     // prior Promise.all burst could be throttled and surfaced to the page as a 500.
     const periods = await base44.asServiceRole.entities.PayrollPeriod.list('start_date', 1000);
+    const latestEnded=[...(periods||[])].filter((p:any)=>p.start_date&&p.end_date&&p.end_date<=endedDate).sort((a:any,b:any)=>String(b.end_date).localeCompare(String(a.end_date)))[0];
+    const selected=body.period_id?(periods||[]).find((p:any)=>p.id===body.period_id):latestEnded;
+    if(!selected)return Response.json({success:true,skipped:true,reason:'No eligible payroll period selected or ended'});
+    if(scheduledJob&&selected.automatic_generation_completed_at)return Response.json({success:true,skipped:true,reason:'Latest ended payroll period already generated',period_id:selected.id});
+    if(selected.end_date>easternToday)return Response.json({success:false,error:'Payroll period has not ended'},{status:400});
+
     const users = await base44.asServiceRole.entities.User.list(undefined, 2000);
     const existingPayroll = await base44.asServiceRole.entities.PayrollEntry.list('-created_date', 5000);
     const configs = await base44.asServiceRole.entities.PayrollConfig.list(undefined, 20);
@@ -146,7 +155,7 @@ Deno.serve(async (req) => {
       return Math.max(0,...[...sourceRows,...reimbursements,...pto].map((row:any)=>Date.parse(row.updated_date || row.created_date || '') || 0));
     };
     const isStale = (candidate:any, current:any) => Boolean(current && latestInputUpdate(candidate,String(current.officer_email || '').toLowerCase()) > (Date.parse(current.last_recalculated_at || current.updated_date || current.created_date || '') || 0) + 1000);
-    const hasStaleReports = (candidate:any) => (existingPayroll || []).some((row:any) => row.pay_period_start === candidate.start_date && row.pay_period_end === candidate.end_date && isStale(candidate,row));
+    const hasStaleReports = (candidate:any) => (existingPayroll || []).some((row:any) => row.pay_period_start === candidate.start_date && row.pay_period_end === candidate.end_date && !['paid','exported','approved'].includes(String(row.status||'').toLowerCase()) && isStale(candidate,row));
 
     const hasMissingEligibleOfficer = (candidate: any) => {
       const eligibleEmails = new Set<string>();
@@ -171,15 +180,11 @@ Deno.serve(async (req) => {
       }
       return [...eligibleEmails].some(email => !existingKeys.has(`${email}|${candidate.start_date}|${candidate.end_date}`));
     };
-    const period = body.period_id
-      ? (periods || []).find((item: any) => item.id === body.period_id)
-      : [...(periods || [])]
-          .filter((item: any) => eligiblePeriod(item) && (item.end_date <= endedDate || hasStaleReports(item)))
-          .sort((a: any, b: any) => String(b.end_date).localeCompare(String(a.end_date)))
-          .find((item:any) => hasMissingEligibleOfficer(item) || hasStaleReports(item));
-    if (!period) return Response.json({ success: true, skipped: true, reason: `No incomplete payroll period ended on or before ${endedDate}` });
-    if (body.period_id && !forceAll && !hasMissingEligibleOfficer(period) && !hasStaleReports(period)) {
-      return Response.json({ success: true, skipped: true, period_id: period.id, period_name: period.period_name, reason: 'Every eligible officer already has a payroll record for this period' });
+    const period=selected;
+    // Scheduled runs process only the latest ended period, once. Finalized
+    // reports needing corrections remain available for audited manual review.
+    if (!scheduledJob && !forceAll && !hasMissingEligibleOfficer(period) && !hasStaleReports(period)) {
+      return Response.json({ success: true, skipped: true, period_id: period.id, period_name: period.period_name, reason: 'Every eligible officer already has a current payroll record for this period' });
     }
 
     const config = configs?.[0] || {};
@@ -231,7 +236,7 @@ Deno.serve(async (req) => {
       const existingForKey = existingByKey.get(key);
       if (existingForKey && !forceAll && !isStale(period,existingForKey)) { duplicates += 1; continue; }
       if (existingForKey && ['paid','exported','approved'].includes(String(existingForKey.status || '').toLowerCase())) {
-        skippedNoRate.push(`${email}: finalized payroll changed and needs an audited adjustment; original payment preserved`);
+        if(isStale(period,existingForKey))skippedNoRate.push(`${email}: finalized payroll changed and needs an audited adjustment; original payment preserved`);
         continue;
       }
       const officer = data.officer;
@@ -329,26 +334,25 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (period.end_date <= endedDate && period.status !== 'closed') await base44.asServiceRole.entities.PayrollPeriod.update(period.id, { status: 'closed' });
+    if (period.end_date <= endedDate && (period.status !== 'closed'||scheduledJob)) await base44.asServiceRole.entities.PayrollPeriod.update(period.id, { status: 'closed', ...(scheduledJob?{automatic_generation_completed_at:new Date().toISOString()}:{}) });
     const next = (periods || []).filter((item: any) => item.start_date > period.end_date).sort((a: any, b: any) => a.start_date.localeCompare(b.start_date))[0];
     if (period.end_date <= endedDate && next && next.start_date <= easternToday && next.status !== 'current') await base44.asServiceRole.entities.PayrollPeriod.update(next.id, { status: 'current' });
 
-    const accountingUsers = (users || []).filter((user: any) => {
-      const roles = (user.additional_roles || []).map((role: unknown) => String(role).toLowerCase());
-      return hasAccountingAccess(user);
-    });
-    if (created > 0 || updated > 0 || skippedNoRate.length > 0) for (const user of accountingUsers) {
-      if (!user.email) continue;
-      await base44.asServiceRole.entities.Notification.create({
-        recipient_email: user.email,
-        recipient_name: user.full_name || `${user.first_name || ''} ${user.last_name || ''}`.trim(),
-        type: 'payroll',
-        priority: 'high',
-        title: `Payroll ${updated > 0 ? 'recalculated' : 'ready'}: ${period.period_name}`,
-        message: `${created} payroll report record(s) created and ${updated} recalculated for ${period.start_date} through ${period.end_date}. Open Payroll to review the current approved hours and amounts.`, 
-        action_url: '/AccountingCenter?section=payroll',
-        read: false,
-      });
+    // Manual runs already return their result to the Accounting page. A
+    // scheduled no-op or finalized-payroll warning is not a "Payroll ready" notice.
+    if(scheduledJob&&(created>0||updated>0))for(const user of (users||[]).filter(hasAccountingAccess)){
+      if(!user.email)continue;
+      const recipient_email=String(user.email).trim().toLowerCase();
+      const event_key='payroll:scheduled:'+period.id+':'+recipient_email;
+      try{
+        if((await base44.asServiceRole.entities.Notification.filter({event_key},'-created_date',1)).length)continue;
+        await base44.asServiceRole.entities.Notification.create({
+          recipient_email,type:'payroll',priority:'normal',
+          title:`Payroll ${updated > 0 ? 'recalculated' : 'ready'}: ${period.period_name}`,
+          message:`${created} payroll report record(s) created and ${updated} recalculated for ${period.start_date} through ${period.end_date}. Open Payroll to review the current approved hours and amounts.`,
+          related_id:period.id,event_key,source_name:'Accounting Payroll',is_read:false,requires_acknowledgment:false
+        });
+      }catch(error){console.warn('Payroll notice could not be delivered',error?.message||error);}
     }
 
     return Response.json({ success: true, period_id: period.id, period_name: period.period_name, created, updated, duplicates, adjustment_required: scheduledJob?skippedNoRate.length:skippedNoRate });

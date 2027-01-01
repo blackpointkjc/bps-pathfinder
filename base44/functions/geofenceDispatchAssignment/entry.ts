@@ -1,3 +1,4 @@
+import {commandDispatchNoticeRecipient} from '../../shared/operationalNoticePolicy.ts';
 import {isDispatchDuty} from "../../shared/dispatchDuty.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
@@ -656,11 +657,7 @@ Deno.serve(async (req) => {
           audio_enabled: true,
           sensitive: false,
         });
-        const operationalRecipients = (users || []).filter((recipient: any) => {
-          const recipientRoles = new Set((recipient.additional_roles || []).map(lower));
-          return recipient.email && (recipient.role === 'admin' || recipient.role === 'dispatch' || Boolean(recipient.dispatch_role)
-            || recipientRoles.has('supervisor') || recipientRoles.has('full_access') || recipientRoles.has('cad_access'));
-        });
+        const operationalRecipients=(users||[]).filter(commandDispatchNoticeRecipient);
         for (const recipient of operationalRecipients) {
           const notificationTitle = totalStaffedUnits === 0
             ? `No eligible unit available · ${cadNumber}`
@@ -677,8 +674,9 @@ Deno.serve(async (req) => {
             message: shortageMessage,
             is_read: false,
             related_id: callId,
-            priority: 'critical',
-            requires_acknowledgment: true,
+            priority: ['critical','high'].includes(lower(call.priority))?'critical':'normal',
+            requires_acknowledgment: false,
+            event_key:shortageEventKey+':'+lower(recipient.email),
             source_name: 'Automatic Property Dispatch',
           });
         }

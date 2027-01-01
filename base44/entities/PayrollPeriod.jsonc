@@ -38,6 +38,11 @@
       ],
       "default": "upcoming",
       "description": "Status of the payroll period"
+    },
+    "automatic_generation_completed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Successful scheduled generation or verified no-op for this period. Later adjustments require explicit accounting review."
     }
   },
   "required": [
