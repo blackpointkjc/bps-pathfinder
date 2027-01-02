@@ -2,7 +2,7 @@
 // Match a precise civic address or its exact block-form feed representation.
 function normalizeAddress(value, propertyAddress) {
   let text = String(value || '').toUpperCase().trim()
-    .replace(/[.,]/g, ' ').replace(/\s+/g, ' ');
+    .replace(/^RICH:\s*/, '').replace(/^(\d+)\s*-\s*/, '$1 ').replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim();
   if (/\bRICHMOND\b/i.test(String(propertyAddress || ''))) {
     text = text.replace(/\s+RICHMOND(?:\s+(?:VA|VIRGINIA))?(?:\s+\d{5}(?:-\d{4})?)?$/, '');
   }

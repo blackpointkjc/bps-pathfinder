@@ -2,6 +2,7 @@
 import { createClientFromRequest as createClientFromRequest2 } from "npm:@base44/sdk";
 
 // base44/functions/ingestGractivecalls/entry.ts
+import {cadGeocodeOverride} from "../../shared/cadGeocodeOverride.js";
 import {matchesPropertyMonitoringAddress} from "../../shared/propertyMonitoringAddress.js";
 import { waitUntil } from "base44:runtime";
 import {parseRichmondDirectHtml} from "../../shared/richmondDirect.js";
@@ -515,6 +516,7 @@ function preserveGracIdentity(row,existing) {
   if(row.source_channel==="richmond_direct_live"&&existing&&existing.source_channel!=="richmond_direct_live"){
     for(const field of ["external_call_id","source_channel","location","incident","description","zone","status","agency_status","latitude","longitude","geo_confidence","geo_method","geo_approximate","agency_cad_number","cad_number_source","official_cad_verified"])row[field]=existing[field];
   }
+  Object.assign(row, cadGeocodeOverride(row) || {});
   return row;
 }
 async function fetchLiveApiCalls() {
@@ -564,6 +566,8 @@ function mergeLiveWebsiteAndApi(websiteCalls, apiCalls, _websiteCacheAgeSeconds 
   return [...byKey.values()];
 }
 async function fastGeocodeWebsiteCall(call) {
+  const corrected = cadGeocodeOverride(call);
+  if (corrected) return {...call,...corrected};
   if (call?.latitude != null && call?.longitude != null && Number.isFinite(Number(call.latitude)) && Number.isFinite(Number(call.longitude)) && (Number(call.latitude) !== 0 || Number(call.longitude) !== 0)) return call;
   const agency = String(call?.agency || "").toUpperCase();
   const area = ["HPD", "HFD"].includes(agency) ? "Henrico County, VA" : ["CCPD", "CCFD"].includes(agency) ? "Chesterfield County, VA" : "Richmond, VA";
@@ -612,6 +616,7 @@ async function geocodeFreshWebsiteOnlyCalls(calls) {
 }
 function persistableCall(call) {
   if (!call) return {};
+  call = {...call,...(cadGeocodeOverride(call) || {})};
   const required = normalizePriority(call.incident);
   const rank = { low: 0, medium: 1, high: 2, critical: 3 };
   const current = String(call.priority || "low").toLowerCase();
@@ -1252,7 +1257,7 @@ async function ingestFastPublishedCalls(base44, incoming, confirmedAgencies=new 
   }
   const updateQueue = recent.filter((row) => {
     const existing = matchAgencyRecord(row,byExternal,byLegacy);
-    return existing && existing.manual_dismissed !== true && !existing.time_cleared && !existing.time_closed && ["external_call_id","incident", "location", "agency", "zone", "status", "priority", "time_received", "latitude", "longitude","description","agency_cad_number"].some((field) => row[field] !== void 0 && !(field === "priority" && existing.priority_override) && !(field==="agency_cad_number"&&!row[field]) && !sameLiveField(field, field==="status"?row.agency_status||row.status:row[field], field==="status"?existing.agency_status||existing.status:existing[field]));
+    return existing && existing.manual_dismissed !== true && !existing.time_cleared && !existing.time_closed && ["external_call_id","incident", "location", "agency", "zone", "status", "priority", "time_received", "latitude", "longitude","geo_method","geo_confidence","geo_approximate","description","agency_cad_number"].some((field) => row[field] !== void 0 && !(field === "priority" && existing.priority_override) && !(field==="agency_cad_number"&&!row[field]) && !sameLiveField(field, field==="status"?row.agency_status||row.status:row[field], field==="status"?existing.agency_status||existing.status:existing[field]));
   }).slice(0, 60);
   for (let offset = 0; offset < updateQueue.length; offset += 4) {
     await Promise.all(updateQueue.slice(offset, offset + 4).map(async (row) => {

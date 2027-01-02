@@ -1,3 +1,4 @@
+import {cadGeocodeOverride} from "../../shared/cadGeocodeOverride.js";
 import {matchesPropertyMonitoringAddress} from "../../shared/propertyMonitoringAddress.js";
 import {initialCallVoice} from '../../shared/cadVoiceWording.ts';
 import {isDispatchDuty,dispatchDutyConflict} from "../../shared/dispatchDuty.ts";
@@ -157,10 +158,11 @@ Deno.serve(async (req) => {
       const address = String(data.location || '').trim();
       const query = /\b(VA|Virginia|Richmond|Henrico|Chesterfield)\b/i.test(address)
         ? address : `${address}, ${region}`;
-      const geocoded = await tomtomGeocode(query).catch(() => null);
+      const correction = cadGeocodeOverride({...data,location:query});
+      const geocoded = correction || await tomtomGeocode(query).catch(() => null);
       if (geocoded) verifiedLocationData = {
         latitude: geocoded.latitude, longitude: geocoded.longitude,
-        geo_method: 'tomtom', geo_confidence: geocoded.geo_confidence,
+        geo_method: correction?.geo_method || 'tomtom', geo_confidence: geocoded.geo_confidence,
         geo_approximate: geocoded.geo_approximate,
       };
     }

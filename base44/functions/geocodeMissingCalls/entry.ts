@@ -1,3 +1,4 @@
+import {cadGeocodeOverride} from "../../shared/cadGeocodeOverride.js";
 import {isScheduledPlatformJob} from './scheduledPlatformJob.ts';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { createClientFromRequest } from 'npm:@base44/sdk';
@@ -130,6 +131,8 @@ function cityForJurisdiction(jurisdiction) {
 async function smartGeocode(location, agency) {
     const jurisdiction = getJurisdiction(agency, location);
     const city = cityForJurisdiction(jurisdiction);
+    const correction = cadGeocodeOverride({location,agency,source:jurisdiction});
+    if (correction) return correction;
     const parsed = parseLocation(location);
     // Map actual CAD addresses with TomTom first; retain Census/Photon
     // for records TomTom cannot locate. No center-of-jurisdiction pin guessing.

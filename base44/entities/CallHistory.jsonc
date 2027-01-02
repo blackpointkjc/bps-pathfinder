@@ -50,6 +50,9 @@
       "type": "number",
       "description": "Longitude coordinate"
     },
+    "geo_method": { "type": "string", "description": "Retained dispatch geocoding method" },
+    "geo_confidence": { "type": "string", "description": "Retained dispatch geocoding confidence" },
+    "geo_approximate": { "type": "boolean", "description": "True for address-range, road or other approximate coordinates" },
     "ai_summary": {
       "type": "string",
       "description": "AI-generated summary"
