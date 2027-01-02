@@ -311,9 +311,15 @@ try{
  records.PropertyAlert.push(makeAlert(newPropertyId,.2,{callStatus:'Cleared',lifecycle_status:'resolved'}));
  const ordinary=await history({action:'recent_property_incidents',cached:true});
  assert.ok(!ordinary.data.calls.some(c=>c.id===newPropertyId));
+ const tooEarly=await history({action:'recent_property_incidents',cached:true,refresh:true});
+ assert.equal(tooEarly.status,200);
+ assert.ok(!tooEarly.data.calls.some(c=>c.id===newPropertyId),'manual clicks within 30 seconds reuse the snapshot');
+ Date.now=()=>manualAt+31000;
+ const stillCached=await history({action:'recent_property_incidents',cached:true});
+ assert.ok(!stillCached.data.calls.some(c=>c.id===newPropertyId),'ordinary reads reuse the 60-second cache');
  const refreshed=await history({action:'recent_property_incidents',cached:true,refresh:true});
  assert.equal(refreshed.status,200);
- assert.ok(refreshed.data.calls.some(c=>c.id===newPropertyId),'manual refresh bypasses the ordinary 15-second cache');
+ assert.ok(refreshed.data.calls.some(c=>c.id===newPropertyId),'manual refresh can recover before the ordinary 60-second cache expires');
  const beforeRepeat=reads.length;
  await history({action:'recent_property_incidents',cached:true,refresh:true});
  assert.equal(reads.slice(beforeRepeat).filter(r=>r.entity!=='PortalAuthSession').length,0,'rapid repeated clicks reuse the shared result');

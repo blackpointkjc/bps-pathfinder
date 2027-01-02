@@ -155,7 +155,7 @@ async function propertyAlertSnapshot(db:any,now=Date.now()){
  const ids=[...rows.keys()];
  const safeBatch=async(entity:any,field:string)=>{
   try{const result=await entity.filter({[field]:{$in:ids}},'-created_date',500);return Array.isArray(result)?result:[];}
-  catch(error){console.warn('Property alert enrichment unavailable for '+field,error);return [];}
+  catch(error){if(isFeedRateLimit(error))throw error;console.warn('Property alert enrichment unavailable for '+field,error);return [];}
  };
  const [liveRows,archiveRows,assignmentRows]=await Promise.all([
   safeBatch(db.DispatchCall,'id'),
@@ -167,10 +167,10 @@ async function propertyAlertSnapshot(db:any,now=Date.now()){
  const relevantAssignments=assignmentRows.filter((a:any)=>rows.has(String(a.call_id)));
  const unitIds=[...new Set(relevantAssignments.map((a:any)=>String(a.unit_id||'')).filter(Boolean))];
  let units:any[]=[];
- if(unitIds.length)try{units=await db.Unit.filter({id:{$in:unitIds}},'-last_update_at',500);}catch(error){console.warn('Property alert unit lookup unavailable',error);}
+ if(unitIds.length)try{units=await db.Unit.filter({id:{$in:unitIds}},'-last_update_at',500);}catch(error){if(isFeedRateLimit(error))throw error;console.warn('Property alert unit lookup unavailable',error);}
  const userIds=[...new Set(units.map((u:any)=>String(u.user_id||'')).filter(Boolean))];
  let people:any[]=[];
- if(userIds.length)try{people=await db.User.filter({id:{$in:userIds}},'-updated_date',500);}catch(error){console.warn('Property alert officer lookup unavailable',error);}
+ if(userIds.length)try{people=await db.User.filter({id:{$in:userIds}},'-updated_date',500);}catch(error){if(isFeedRateLimit(error))throw error;console.warn('Property alert officer lookup unavailable',error);}
  const unitById=new Map(units.map((u:any)=>[String(u.id),u]));
  const personById=new Map(people.map((p:any)=>[String(p.id),p]));
  for(const [id,row] of rows){
