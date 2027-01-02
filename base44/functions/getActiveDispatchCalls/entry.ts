@@ -92,7 +92,7 @@ Deno.serve(async (req) => {
     const cacheKey = (req.headers.get('Base44-App-Id') || '') + ':' + (req.headers.get('X-Data-Env') || 'prod');
     let cached = readCache.get(cacheKey);
     if (!cached || (Date.now() - cached.at >= 25000 && Date.now()>=(retryAfterByKey.get(cacheKey)||0))) {
-      if(!cached&&Date.now()<(retryAfterByKey.get(cacheKey)||0))return Response.json({error:"CAD feed recovery pending",retry_after_ms:(retryAfterByKey.get(cacheKey)||0)-Date.now()},{status:503});
+      if(!cached&&Date.now()<(retryAfterByKey.get(cacheKey)||0))return Response.json({error:"CAD feed recovery pending",retry_after_ms:(retryAfterByKey.get(cacheKey)||0)-Date.now()},{status:503,headers:{"Retry-After":String(Math.max(1,Math.ceil(((retryAfterByKey.get(cacheKey)||0)-Date.now())/1000)))}});
       if (!cached?.pending) {
         cached = { at:cached?.at||0, rows:cached?.rows||[], source:cached?.source, warnings:cached?.warnings, stale:cached?.stale, pending:(async () => {
           // Keep unresolved verified property calls and active assignments in

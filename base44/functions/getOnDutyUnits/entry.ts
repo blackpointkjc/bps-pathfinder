@@ -200,7 +200,7 @@ Deno.serve(async (req) => {
       const openByEmail = new Map<string, any>();
       let fallbackLocations: any[] = [];
       if (needsFallback) {
-        const openEntries = await readWithRetry(() => base44.asServiceRole.entities.TimeEntry.filter({
+        const openEntries = await rosterRead(scope,'shifts',20000,()=>base44.asServiceRole.entities.TimeEntry.filter({
           archived: { $ne: true },
           $or: [{ clock_out: null }, { clock_out: '' }, { clock_out: { $exists: false } }],
         }, '-clock_in', 500), 'open time entries for location fallback');
@@ -208,7 +208,7 @@ Deno.serve(async (req) => {
           const email = lower(entry?.officer_email);
           if (email && !openByEmail.has(email)) openByEmail.set(email, entry);
         }
-        fallbackLocations = await readWithRetry(
+        fallbackLocations = await rosterRead(scope,'site-positions',60000,
           () => base44.asServiceRole.entities.Location.list('site_name', 1000),
           'configured site positions',
         );
