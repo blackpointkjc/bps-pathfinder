@@ -1,3 +1,4 @@
+import {matchesPropertyMonitoringAddress} from "../../shared/propertyMonitoringAddress.js";
 import {initialCallVoice} from '../../shared/cadVoiceWording.ts';
 import {isDispatchDuty,dispatchDutyConflict} from "../../shared/dispatchDuty.ts";
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
@@ -41,13 +42,14 @@ function pointInPolygon(lat: number, lng: number, polygon: any[]) {
 }
 
 function callIsInsideProperty(call: any, location: any) {
+  if (matchesPropertyMonitoringAddress(call, location)) return 0;
   const lat = Number(call?.latitude);
   const lng = Number(call?.longitude);
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return null;
 
   // Manual CAD calls follow the exact same rule as imported calls: only the
-  // custom Property Monitoring polygon saved on the Location page can create a
-  // PropertyAlert. No address, radius, or alternate geofence fallback is allowed.
+  // custom Property Monitoring polygon or an explicitly configured CAD address
+  // can create a PropertyAlert. No general address or radius fallback is added.
   const polygon = Array.isArray(location.property_monitoring_polygon)
     ? location.property_monitoring_polygon
     : [];
@@ -223,7 +225,7 @@ Deno.serve(async (req) => {
         source_key: sourceKey,
         distanceMeters: Number(distance || 0),
         acknowledged: false,
-        description: `Call is inside the ${location.site_name || 'monitored'} property boundary.`,
+        description: matchesPropertyMonitoringAddress(createdCall, location) ? `Configured property address match for ${location.site_name || 'monitored property'}.` : `Call is inside the ${location.site_name || 'monitored'} property boundary.`,
       });
     });
 

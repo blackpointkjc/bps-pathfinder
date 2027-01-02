@@ -228,6 +228,11 @@
       },
       "description": "Property monitoring polygon vertices"
     },
+    "property_monitoring_addresses": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Additional exact street addresses treated as CAD property calls independent of coordinates; does not affect officer geofencing."
+    },
     "property_monitoring_description": {
       "type": "string",
       "maxLength": 1000,

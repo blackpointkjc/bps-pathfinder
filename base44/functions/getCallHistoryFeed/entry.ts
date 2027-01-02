@@ -1,3 +1,4 @@
+import {matchesPropertyMonitoringAddress} from "../../shared/propertyMonitoringAddress.js";
 import {resolveCallZone} from '../../shared/cadZone.js';
 const __portalAppIdentity=(user)=>user&&String(user.id)==='6a72bbee2842d6338cbae513'&&String(user.rank).toLowerCase()==='support staff'?{...user,role:'user',additional_roles:['support'],is_supervisor:false,dispatch_role:'',ps_role:'none'}:user;
 import { addressHistoryPattern } from './addressHistoryMatch.js';
@@ -100,6 +101,7 @@ function sameStreetBlock(callLocation, propertyAddress) {
 function propertyMatch(call, location) {
   const emergencyFour = /\bOFFICER\b|(?:^|[^A-Z0-9])D\.?\s*O\.?\s*A\.?(?=$|[^A-Z0-9])/i.test(String(call?.incident || ""));
   if (location?.active === false || !emergencyFour && location?.property_monitoring_enabled !== true) return null;
+  if (matchesPropertyMonitoringAddress(call, location)) return { relation: "address_override", distanceMeters: 0 };
   const lat = Number(call?.latitude);
   const lng = Number(call?.longitude);
   const hasCoordinates = call?.latitude!=null&&call?.longitude!=null&&String(call.latitude).trim()!==""&&String(call.longitude).trim()!==""&&Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180&&!(lat===0&&lng===0);

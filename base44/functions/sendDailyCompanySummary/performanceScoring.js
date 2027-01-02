@@ -1,3 +1,4 @@
+import {matchesPropertyMonitoringAddress} from "../../shared/propertyMonitoringAddress.js";
 const normalizeRank = value => {
   const key=String(value||'').trim().toLowerCase().replace(/\./g,'').replace(/\s+/g,' ');
   if(['lieutenant colonel','lt colonel','lt col'].includes(key))return 'Lt Colonel';
@@ -527,6 +528,7 @@ function callMatchesProperty(call, site, locations = []) {
   if (call?.property_site && siteKey(call.property_site) === siteKey(site)) return true;
   const property = propertyForSite(site, locations);
   if (!property) return false;
+  if (matchesPropertyMonitoringAddress(call, property)) return true;
   const lat = Number(call?.latitude);
   const lng = Number(call?.longitude);
   if (Number.isFinite(lat) && Number.isFinite(lng)) {

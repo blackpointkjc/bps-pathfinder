@@ -1,3 +1,4 @@
+import {matchesPropertyMonitoringAddress} from "../../shared/propertyMonitoringAddress.js";
 // base44/functions/scheduledGracSync/entry.ts
 import { createClientFromRequest as createClientFromRequest2 } from "npm:@base44/sdk";
 
@@ -680,6 +681,7 @@ function sameStreetBlock(callLocation, propertyAddress) {
 function propertyMatch(call, location) {
   const emergencyFour = /\bOFFICER\b|(?:^|[^A-Z0-9])D\.?\s*O\.?\s*A\.?(?=$|[^A-Z0-9])/i.test(String(call?.incident || ""));
   if (location?.active === false || !emergencyFour && location?.property_monitoring_enabled !== true) return null;
+  if (matchesPropertyMonitoringAddress(call, location)) return { relation: "address_override", distanceMeters: 0 };
   const lat = Number(call?.latitude);
   const lng = Number(call?.longitude);
   const hasCoordinates = call?.latitude!=null&&call?.longitude!=null&&String(call.latitude).trim()!==""&&String(call.longitude).trim()!==""&&Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180&&!(lat===0&&lng===0);
@@ -738,7 +740,7 @@ async function createImmediatePropertyAlerts(base44, call, monitored, existingCa
       source_key: key,
       distanceMeters: Number(match.distanceMeters || 0),
       acknowledged: false,
-      description: match.relation === "inside" ? `Call is inside the ${location.site_name || "monitored"} property boundary.` : `Call is within ${Math.round(Number(match.distanceMeters || 0) / 0.3048)} feet of the ${location.site_name || "monitored"} property boundary.`
+      description: match.relation === "address_override" ? `Configured property address match for ${location.site_name || "monitored property"}.` : match.relation === "inside" ? `Call is inside the ${location.site_name || "monitored"} property boundary.` : `Call is within ${Math.round(Number(match.distanceMeters || 0) / 0.3048)} feet of the ${location.site_name || "monitored"} property boundary.`
     });
     if (!isTimelyPropertyDetection(call)) {
       existingKeys.add(key);
@@ -848,7 +850,7 @@ async function reconcilePropertyAlerts(base44) {
         distanceMeters: Number(match.distanceMeters || 0),
         acknowledged: true,
         lifecycle_status: "resolved",
-        description: match.relation === "inside" ? `Historical property call was inside the ${location.site_name || "monitored"} property boundary.` : `Historical property call was within ${Math.round(Number(match.distanceMeters || 0) / 0.3048)} feet of the ${location.site_name || "monitored"} property boundary.`
+        description: match.relation === "address_override" ? `Configured property address match for ${location.site_name || "monitored property"}.` : match.relation === "inside" ? `Historical property call was inside the ${location.site_name || "monitored"} property boundary.` : `Historical property call was within ${Math.round(Number(match.distanceMeters || 0) / 0.3048)} feet of the ${location.site_name || "monitored"} property boundary.`
       });
       existingKeys.add(key);
       existingCallPropertyKeys.add(callPropertyKey);
@@ -877,7 +879,7 @@ async function reconcilePropertyAlerts(base44) {
         source_key: key,
         distanceMeters: Number(match.distanceMeters || 0),
         acknowledged: false,
-        description: match.relation === "inside" ? `Call is inside the ${location.site_name || "monitored"} property boundary.` : `Call is within ${Math.round(Number(match.distanceMeters || 0) / 0.3048)} feet of the ${location.site_name || "monitored"} property boundary.`
+        description: match.relation === "address_override" ? `Configured property address match for ${location.site_name || "monitored property"}.` : match.relation === "inside" ? `Call is inside the ${location.site_name || "monitored"} property boundary.` : `Call is within ${Math.round(Number(match.distanceMeters || 0) / 0.3048)} feet of the ${location.site_name || "monitored"} property boundary.`
       });
       if (!isTimelyPropertyDetection(call)) {
         existingKeys.add(key);

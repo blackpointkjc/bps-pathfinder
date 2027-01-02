@@ -165,7 +165,7 @@ export default function PropertyAlertsBanner() {
                                     </div>
                                     <p className="text-slate-300 text-xs font-mono">{alert.callIncident} at {alert.callLocation}</p><p className="text-slate-400 text-xs">Beat / zone: {callZoneLabel(alert)}</p>
                                     <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-mono text-slate-500">
-                                        <span>{alert.distanceMeters}m from property</span>
+                                        <span>{String(alert.description || '').startsWith('Configured property address match') ? 'Configured property address' : `${alert.distanceMeters}m from property`}</span>
                                         <span className="flex items-center gap-1"><Clock3 className="h-3 w-3" />{formatEasternTime(alert._callTime || alert.callTime || alert.time_received || alert.created_date)} ET</span>
                                     </div>
                                     <AddressCallHistory propertyId={alert.propertyId} address={alert.callLocation} excludeCallId={alert.callId} />

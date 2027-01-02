@@ -168,6 +168,7 @@ export default function AdminLocations({ embedded = false }) {
     property_monitoring_boundary_type: 'circle',
     property_monitoring_radius_meters: 500,
     property_monitoring_description: '',
+    property_monitoring_addresses: [],
     auto_dispatch_enabled: false,
     auto_dispatch_mode: 'shadow',
     auto_dispatch_response_radius_miles: 5,
@@ -355,6 +356,7 @@ export default function AdminLocations({ embedded = false }) {
       property_monitoring_boundary_type: 'circle',
       property_monitoring_radius_meters: 500,
       property_monitoring_description: '',
+    property_monitoring_addresses: [],
       auto_dispatch_enabled: false,
       auto_dispatch_mode: 'shadow',
       auto_dispatch_response_radius_miles: 5,
@@ -450,6 +452,7 @@ export default function AdminLocations({ embedded = false }) {
       property_monitoring_boundary_type: location.property_monitoring_boundary_type || 'circle',
       property_monitoring_radius_meters: location.property_monitoring_radius_meters ?? location.geofence_radius_meters ?? 500,
       property_monitoring_description: location.property_monitoring_description || '',
+      property_monitoring_addresses: location.property_monitoring_addresses || [],
       auto_dispatch_enabled: location.auto_dispatch_enabled === true,
       auto_dispatch_mode: location.auto_dispatch_mode || 'shadow',
       auto_dispatch_response_radius_miles: location.auto_dispatch_response_radius_miles || 5,
@@ -553,6 +556,7 @@ export default function AdminLocations({ embedded = false }) {
       ...formData,
       geofence_polygon: sharedBoundary,
       property_monitoring_polygon: sharedBoundary,
+      property_monitoring_addresses: [...new Set((formData.property_monitoring_addresses || []).map(a => String(a).trim()).filter(Boolean))],
       property_monitoring_boundary_type: sharedBoundary.length >= 3 ? 'polygon' : 'circle',
       address: formData.is_special_event && !String(formData.address || '').trim() ? 'Special Event / Variable Location' : String(formData.address || '').trim(),
       latitude: formData.latitude !== null && formData.latitude !== '' ? parseFloat(formData.latitude) : null,
@@ -1264,6 +1268,11 @@ export default function AdminLocations({ embedded = false }) {
                     <div>
                       <Label className="text-slate-300">Shared Fallback Radius</Label>
                       <div className="mt-1 rounded-lg border border-slate-700 bg-[#0e2138] px-3 py-2 text-sm text-white">{formData.geofence_radius_meters || 100} meters · used only when no polygon is drawn</div>
+                    </div>
+                    <div className="md:col-span-2">
+                      <Label className="text-slate-300">Additional CAD Property Addresses</Label>
+                      <Textarea value={(formData.property_monitoring_addresses || []).join('\n')} onChange={(e) => setFormData({...formData, property_monitoring_addresses: e.target.value.split('\n')})} placeholder="One exact street address per line" className="mt-1" />
+                      <p className="mt-1 text-xs text-slate-400">Treat calls at these addresses as property calls, even when their coordinates fall outside the monitoring boundary. Officer geofencing is unchanged.</p>
                     </div>
                     <div className="md:col-span-2">
                       <Label className="text-slate-300">Monitoring Notes</Label>

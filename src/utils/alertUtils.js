@@ -1,3 +1,4 @@
+import {matchesPropertyMonitoringAddress} from "../../base44/shared/propertyMonitoringAddress.js";
 // Calculate distance between two lat/lng coordinates in meters
 export const calculateDistance = (lat1, lon1, lat2, lon2) => {
   const R = 6371e3;
@@ -43,9 +44,11 @@ const pointToSegmentMeters = (lat, lng, a, b) => {
 };
 
 export const evaluatePropertyMatch = (call, property, nearbyFeet = 328.084) => {
+  if (!property?.enabled) return null;
+  if (matchesPropertyMonitoringAddress(call, property)) return { property, relation: "address_override", distanceMeters: 0, distanceFeet: 0 };
   const lat = Number(call?.latitude);
   const lng = Number(call?.longitude);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || !property?.enabled) return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   // The tolerance applies only to polygon edges. Circle mode already has an
   // explicit configured radius and should not be expanded a second time.
   const nearbyMeters = property.boundary_type === 'polygon' ? nearbyFeet * 0.3048 : 0;
@@ -97,11 +100,13 @@ export const locationToMonitoredProperty = (location) => {
     location_id: location.id,
     name: location.site_name,
     address: location.address,
+    active: location.active,
+    property_monitoring_addresses: location.property_monitoring_addresses || [],
     latitude,
     longitude,
     enabled: location.active !== false
       && location.property_monitoring_enabled === true
-      && (boundaryType === 'polygon' ? hasPolygon : hasCircle),
+      && ((boundaryType === 'polygon' ? hasPolygon : hasCircle) || (Array.isArray(location.property_monitoring_addresses) && location.property_monitoring_addresses.some(a => String(a || '').trim()))),
     boundary_type: boundaryType,
     radiusMeters: boundaryType === 'circle' ? radiusMeters : 0,
     polygon: boundaryType === 'polygon' ? polygon : [],
@@ -115,7 +120,7 @@ export const findPropertyMatch = (call, monitoredProperties, nearbyFeet = 0) => 
   const matches = (monitoredProperties || [])
     .map(property => evaluatePropertyMatch(call, property, nearbyFeet))
     .filter(Boolean)
-    .sort((a, b) => a.distanceMeters - b.distanceMeters);
+    .sort((a, b) => Number(b.relation === "address_override") - Number(a.relation === "address_override") || a.distanceMeters - b.distanceMeters);
   return matches[0] || null;
 };
 

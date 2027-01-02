@@ -763,7 +763,7 @@ function StaffWorkspaceLayout({ children, currentPageName }) {
         const stableCallId = call.external_call_id || call.agency_cad_number || call.bps_reference || call.call_id || call.id || record.source_key;
         const propertyId = location?.id || record.propertyId;
         const key = `${propertyId}|${stableCallId}`;
-        const relation = String(record.description || '').toLowerCase().includes('inside') ? 'inside' : 'nearby';
+        const relation = String(record.description || '').startsWith('Configured property address match') ? 'address_override' : String(record.description || '').toLowerCase().includes('inside') ? 'inside' : 'nearby';
         setPropertyAlert({
           alertId: record.id,
           call,
@@ -951,9 +951,9 @@ function StaffWorkspaceLayout({ children, currentPageName }) {
             </div>
           </div>
           <div className="space-y-4 p-5">
-            <div className={`rounded-lg border p-4 ${propertyAlert.relation === 'inside' ? 'border-red-500/50 bg-red-950/30' : 'border-amber-500/50 bg-amber-950/25'}`}>
-              <div className={`text-sm font-black uppercase tracking-wider ${propertyAlert.relation === 'inside' ? 'text-red-300' : 'text-amber-300'}`}>
-                {propertyAlert.relation === 'inside' ? 'Call inside property boundary' : `Call ${propertyAlert.distanceFeet} feet from property boundary`}
+            <div className={`rounded-lg border p-4 ${propertyAlert.relation !== 'nearby' ? 'border-red-500/50 bg-red-950/30' : 'border-amber-500/50 bg-amber-950/25'}`}>
+              <div className={`text-sm font-black uppercase tracking-wider ${propertyAlert.relation !== 'nearby' ? 'text-red-300' : 'text-amber-300'}`}>
+                {propertyAlert.relation === 'address_override' ? 'Configured property address' : propertyAlert.relation === 'inside' ? 'Call inside property boundary' : `Call ${propertyAlert.distanceFeet} feet from property boundary`}
               </div>
               <div className="mt-2 text-2xl font-black text-white">{cleanIncident(propertyAlert.call)}</div>
               <div className="mt-1 flex items-start gap-2 text-sm text-slate-300"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-blue-300" />{propertyAlert.call.location}</div>

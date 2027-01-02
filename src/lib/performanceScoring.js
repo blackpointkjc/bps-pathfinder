@@ -1,3 +1,4 @@
+import {matchesPropertyMonitoringAddress} from "../../base44/shared/propertyMonitoringAddress.js";
 import { normalizeRank } from '@/utils/rankPolicy';
 
 const EASTERN_TIME_ZONE = 'America/New_York';
@@ -521,6 +522,7 @@ function callMatchesProperty(call, site, locations = []) {
   if (call?.property_site && siteKey(call.property_site) === siteKey(site)) return true;
   const property = propertyForSite(site, locations);
   if (!property) return false;
+  if (matchesPropertyMonitoringAddress(call, property)) return true;
   const lat = Number(call?.latitude);
   const lng = Number(call?.longitude);
   if (Number.isFinite(lat) && Number.isFinite(lng)) {
