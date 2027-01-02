@@ -356,7 +356,7 @@ export default function AdminLocations({ embedded = false }) {
       property_monitoring_boundary_type: 'circle',
       property_monitoring_radius_meters: 500,
       property_monitoring_description: '',
-    property_monitoring_addresses: [],
+      property_monitoring_addresses: [],
       auto_dispatch_enabled: false,
       auto_dispatch_mode: 'shadow',
       auto_dispatch_response_radius_miles: 5,
