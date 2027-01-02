@@ -1,3 +1,4 @@
+import {cadGeocodeOverride} from '../base44/shared/cadGeocodeOverride.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -23,7 +24,7 @@ const source=await readFile('base44/functions/ingestGractivecalls/entry.ts','utf
 const identity=source.slice(source.indexOf('function externalKey(record)'),source.indexOf('function normalizeCall(row)'));
 const helpers=source.slice(source.indexOf('function mergeRichmondDirect('),source.indexOf('async function fetchLiveApiCalls()'));
 const street=source.slice(source.indexOf('function normalizedStreet('),source.indexOf('function propertyMatch('));
-const ctx={Date,Map,Set,String,Number,Math,ALLOWED_AGENCIES:new Set(['RPD','RFD','HPD'])};
+const ctx={cadGeocodeOverride,Date,Map,Set,String,Number,Math,ALLOWED_AGENCIES:new Set(['RPD','RFD','HPD'])};
 vm.createContext(ctx);vm.runInContext(identity+'\n'+helpers+'\n'+street,ctx);
 test('one Richmond call across formats; preserves GRAC ID and enriches existing direct incident',()=>{
  const direct={...parseRichmondDirectHtml(fixture([row()]),now)[0],external_call_id:'rva-test',source_channel:'richmond_direct_live'};
