@@ -14,7 +14,7 @@ async function __portalLoginIsCurrent(request,sdk,user){
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))).map(v=>v.toString(16).padStart(2,'0')).join('');
   const rows=await sdk.asServiceRole.entities.PortalAuthSession.filter({token_hash:hash},'-created_date',1),session=rows[0];
   return !!session&&session.user_id===user.id&&!session.revoked&&Date.parse(session.started_at)>=Date.parse(__portalReauthAfter)&&Date.now()-Date.parse(session.last_activity_at)<13*60*60*1000;
- }catch{return false;}
+ }catch(error){if(isRateLimitError(error))throw error;return false;}
 }
 
 function finiteNumber(value: unknown, fallback = 0) {
@@ -77,10 +77,10 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
     // Pending account identities cannot call operational service-role endpoints.
-    const __portalCaller = await base44.auth.me().then(__portalAppIdentity).catch(()=>null);
+    const __portalCaller = await base44.auth.me().then(__portalAppIdentity).catch(error=>{if(isRateLimitError(error))throw error;return null;});
     if(__portalCaller&&!__portalCaller.is_service&&!await __portalLoginIsCurrent(req,base44,__portalCaller))return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
     // A service token must prove service-only access via the ordinary caller client; an empty list is not authentication.
-    const __portalService = !__portalCaller && Boolean(req.headers.get('Authorization')) && await (async()=>{try{const proof=await base44.entities.PortalAuthSession.list('-created_date',1);return Array.isArray(proof)&&proof.length===1&&Boolean(proof[0]?.id);}catch{return false;}})();
+    const __portalService = !__portalCaller && Boolean(req.headers.get('Authorization')) && await (async()=>{try{const proof=await base44.entities.PortalAuthSession.list('-created_date',1);return Array.isArray(proof)&&proof.length===1&&Boolean(proof[0]?.id);}catch(error){if(isRateLimitError(error))throw error;return false;}})();
     if ((!__portalCaller && !__portalService) || (__portalCaller && ((__portalCaller.additional_roles||[]).includes('visitor') || __portalCaller.disabled || __portalCaller.termination_date || String(__portalCaller.employment_status||'').toLowerCase()==='terminated' || (!__portalCaller.is_service && __portalCaller.role!=='admin' && !(__portalCaller.additional_roles||[]).length && !['investigator','reviewer'].includes(__portalCaller.ps_role))))) return Response.json({error:'Approved portal access required'},{status:403});
     base44.auth.me = async () => __portalCaller;
 
@@ -500,6 +500,6 @@ Deno.serve(async (req) => {
     });
   } catch (error: any) {
     console.error('Error logging location:', error);
-    return Response.json({ error: error?.message || 'Unable to update live location' }, { status: 500 });
+    return Response.json({ error: error?.message || 'Unable to update live location' }, { status: isRateLimitError(error)?429:500,headers:isRateLimitError(error)?{'Retry-After':String(Math.max(1,Math.ceil(rateLimitWaitMillis(error)/1000)))}:{} });
   }
 });

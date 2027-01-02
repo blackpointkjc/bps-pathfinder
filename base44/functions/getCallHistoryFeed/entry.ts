@@ -21,6 +21,8 @@ const lower = (value: unknown) => String(value || '').trim().toLowerCase();
 const validCad = (value:any) => {const text=String(value||'').trim();return !!text&&!/^[a-f0-9]{24}$/i.test(text)&&!/^property-alert-|^web-|^https?:|^[a-f0-9]{48,}$/i.test(text)&&/^(?:BPS-\d{6}-\d{1,8}|CAD[- ]|[A-Z]{0,6}[- ]?\d{3,})/i.test(text);};
 const cadRef = (row:any) => [row?.agency_cad_number,row?.bps_reference,row?.cadNumber,row?.call_number,row?.call_id].find(validCad)||'';
 
+const isFeedRateLimit=(error:any)=>Number(error?.status||error?.response?.status)===429||/rate limit|too many requests|\b429\b/i.test(String(error?.message||error));
+const feedRetryMs=(error:any)=>Math.max(5000,Number(error?.response?.headers?.get?.('retry-after')||error?.response?.headers?.['retry-after']||String(error?.message||'').match(/retry after\s+(\d+(?:\.\d+)?)s/i)?.[1]||8)*1000);
 const wait = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds));
 
 async function readWithRetry<T>(label: string, loader: () => Promise<T>, fallback: T, maxAttempts = 1): Promise<{ data: T; error: string }> {
@@ -29,6 +31,7 @@ async function readWithRetry<T>(label: string, loader: () => Promise<T>, fallbac
     try {
       return { data: await loader(), error: '' };
     } catch (error) {
+      if(isFeedRateLimit(error))throw error;
       lastError = error;
       if (attempt < maxAttempts - 1) await wait(250 * (attempt + 1));
     }
@@ -135,8 +138,8 @@ const PROPERTY_WINDOW_MS=12*60*60*1000;
 async function propertyAlertSnapshot(db:any,now=Date.now()){
  const rows=new Map<string,any>();
  const range={$gte:new Date(now-PROPERTY_WINDOW_MS-60000).toISOString().slice(0,19),$lte:new Date(now+60000).toISOString().slice(0,19)};
- for(let skip=0;skip<2000;skip+=200){
-  const page=await db.PropertyAlert.filter({callTime:range},'-callTime',200,skip);
+ for(let skip=0;skip<2000;skip+=500){
+  const page=await db.PropertyAlert.filter({callTime:range},'-callTime',500,skip);
   if(!Array.isArray(page))throw Error('Invalid property alert response');
   for(const a of page){
    if(!a.callId||!a.propertyId||a.propertyId==='public-helpme'||a.is_test===true||lower(a.lifecycle_status)==='test')continue;
@@ -146,7 +149,7 @@ async function propertyAlertSnapshot(db:any,now=Date.now()){
    if(prior){prior.property_names=[...new Set([...prior.property_names,a.propertyName].filter(Boolean))];continue;}
    rows.set(id,{id,incident:a.callIncident||'Call for service',location:a.callLocation||'',agency:a.callAgency||'',zone:resolveCallZone(a),call_id:cadRef(a),time_received:new Date(at).toISOString(),priority:a.callPriority||'medium',status:'Record unavailable',property_names:[a.propertyName].filter(Boolean),property_log:true,property_read_only:true,property_record_available:false,assigned_units:[],property_assignments:[]});
   }
-  if(page.length<200)break;
+  if(page.length<500)break;
  }
  if(!rows.size)return [];
  const ids=[...rows.keys()];
@@ -202,16 +205,16 @@ async function propertyAlertSnapshot(db:any,now=Date.now()){
  }
  return [...rows.values()].sort((a,b)=>Date.parse(b.time_received)-Date.parse(a.time_received));
 }
-const propertyHistoryCache=new Map<string,{at:number,rows:any[],pending?:Promise<any[]>}>();
+const propertyHistoryCache=new Map<string,{at:number,rows:any[],retryAt?:number,warning?:string,pending?:Promise<any[]>}>();
 const terminalPropertyStatus=(status:any)=>['cleared','cancelled','canceled','closed','completed','resolved'].includes(lower(status));
 async function recentPropertyIncidents(db:any,now=Date.now()){
 
  const pages=async(entity:any,query:any,sort:string)=>{
    const all:any[]=[];
-   for(let skip=0;skip<10000;skip+=200){
-     const page=await entity.filter(query,sort,200,skip);
+   for(let skip=0;skip<10000;skip+=500){
+     const page=await entity.filter(query,sort,500,skip);
      if(!Array.isArray(page))throw Error('Invalid property log response');
-     all.push(...page);if(page.length<200)return all;
+     all.push(...page);if(page.length<500)return all;
    }
    throw Error('Property incident log exceeded its safe retrieval limit');
  };
@@ -232,7 +235,7 @@ async function recentPropertyIncidents(db:any,now=Date.now()){
  for(const a of alerts){if(!a.callId||!a.propertyId||a.propertyId==='public-helpme'||a.is_test===true||lower(a.lifecycle_status)==='test')continue;add(String(a.callId),a);}
  const batch=async(entity:any,field:string,ids:string[],sort:string)=>{
    if(field==='id')ids=ids.filter(id=>/^[a-f0-9]{24}$/i.test(String(id||'')));
-   const all:any[]=[];for(let i=0;i<ids.length;i+=100)all.push(...await pages(entity,{[field]:{$in:ids.slice(i,i+100)}},sort));return all;
+   const all:any[]=[];for(let i=0;i<ids.length;i+=500)all.push(...await pages(entity,{[field]:{$in:ids.slice(i,i+500)}},sort));return all;
  };
  const explicitArchiveIds=[...new Set(links.filter(l=>lower(l.status)!=='detached').map(l=>String(l.archive_id||'')).filter(Boolean))];
  const explicitIds=[...new Set([...grouped.keys(),...links.filter(l=>lower(l.status)!=='detached').map(l=>String(l.call_id||'')).filter(Boolean)])];
@@ -307,7 +310,7 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
     // Pending account identities cannot call operational service-role endpoints.
-    const __portalCaller = await base44.auth.me().then(__portalAppIdentity).then(__limitFullAccess).catch(()=>null);
+    const __portalCaller = await base44.auth.me().then(__portalAppIdentity).then(__limitFullAccess).catch(error=>{if(isFeedRateLimit(error))throw error;return null;});
     if(__portalCaller&&!__portalCaller.is_service&&!await __portalLoginIsCurrent(req,base44,__portalCaller))return Response.json({error:'Your Pathfinder session ended. Please sign in again.',code:'SESSION_REAUTH_REQUIRED'},{status:401});
     // A service token must prove service-only access via the ordinary caller client; an empty list is not authentication.
     const __portalService = !__portalCaller && Boolean(req.headers.get('Authorization')) && await (async()=>{try{const proof=await base44.entities.PortalAuthSession.list('-created_date',1);return Array.isArray(proof)&&proof.length===1&&Boolean(proof[0]?.id);}catch{return false;}})();
@@ -327,21 +330,27 @@ Deno.serve(async (req) => {
       // Explicit cached mode is used by the command board. Existing admin
       // historical queries and their access checks are unchanged.
       if(input.cached!==true)return Response.json({success:true,calls:await recentPropertyIncidents(base44.asServiceRole.entities),window_hours:12,fetched_at:new Date().toISOString()});
-      if(!entry||Date.now()-entry.at>=(input.refresh===true?3000:15000)){
+      if(entry?.retryAt&&Date.now()<entry.retryAt){
+        if(!entry.at)return Response.json({error:'Property incident log refresh deferred',retry_after_ms:entry.retryAt-Date.now()},{status:429,headers:{'Retry-After':String(Math.ceil((entry.retryAt-Date.now())/1000))}});
+        return Response.json({success:true,calls:entry.rows,window_hours:12,fetched_at:new Date(entry.at).toISOString(),warning:entry.warning||'Historical property log delayed; showing last confirmed records'});
+      }
+      if(!entry||Date.now()-entry.at>=(input.refresh===true?30000:60000)){
         if(!entry?.pending){entry={at:entry?.at||0,rows:entry?.rows||[],pending:recentPropertyIncidents(base44.asServiceRole.entities)};propertyHistoryCache.set(cacheKey,entry);}
-        try{const rows=await entry.pending!;entry.rows=rows;entry.at=Date.now();entry.pending=undefined;}
-        catch(error){entry.pending=undefined;if(!entry.at){
+        try{const rows=await entry.pending!;entry.rows=rows;entry.at=Date.now();entry.pending=undefined;entry.retryAt=undefined;entry.warning=undefined;}
+        catch(error){entry.pending=undefined;entry.retryAt=Date.now()+Math.max(30000,isFeedRateLimit(error)?feedRetryMs(error):0);entry.warning='Historical property log delayed; showing last confirmed records';
+        if(isFeedRateLimit(error)&&!entry.at)throw error;
+        if(!entry.at){
           // A transient failure in the enriched path must not present an empty
           // but healthy property log as a hard error. The persisted alerts are
           // authoritative for the window, so an empty result is still a valid
           // answer and the next scheduled refresh retries the enrichment.
           let rows:any[]=[];
           try{rows=await propertyAlertSnapshot(base44.asServiceRole.entities);}
-          catch(snapshotError){console.warn('Property alert snapshot failed',snapshotError);return Response.json({error:'Property incident log unavailable'},{status:503});}
-          return Response.json({success:true,calls:rows,window_hours:12,fetched_at:new Date().toISOString(),warning:'Property alerts recovered from saved records; any unavailable status is marked per call'});
+          catch(snapshotError){if(isFeedRateLimit(snapshotError))throw snapshotError;console.warn('Property alert snapshot failed',snapshotError);return Response.json({error:'Property incident log unavailable'},{status:503});}
+          entry.rows=rows;entry.at=Date.now();entry.warning='Property alerts recovered from saved records; any unavailable status is marked per call';return Response.json({success:true,calls:rows,window_hours:12,fetched_at:new Date(entry.at).toISOString(),warning:entry.warning});
         }return Response.json({success:true,calls:entry.rows,window_hours:12,fetched_at:new Date(entry.at).toISOString(),warning:'Historical property log delayed; showing last confirmed records'});}
       }
-      return Response.json({success:true,calls:entry.rows,window_hours:12,fetched_at:new Date(entry.at).toISOString()});}
+      return Response.json({success:true,calls:entry.rows,window_hours:12,fetched_at:new Date(entry.at).toISOString(),warning:entry.warning||''});}
     if(user.role!=='admin'&&input.action!=='call_details')return Response.json({error:'Administrator access required for full CAD history'},{status:403});
     // Fetch optional linked reports and assignments only for an expanded call.
     // The history table itself no longer needs six expensive enrichment reads.
@@ -369,10 +378,10 @@ Deno.serve(async (req) => {
       const filter={call_id:{$in:ids}};
       const readPages=async(entity:any,sort:string)=>{
         const out:any[]=[];
-        for(let skip=0;skip<2000;skip+=200){
+        for(let skip=0;skip<2000;skip+=500){
           const page=await entity.filter(filter,sort,200,skip);
           if(!Array.isArray(page))throw Error('Invalid record response');
-          out.push(...page);if(page.length<200)return out;
+          out.push(...page);if(page.length<500)return out;
         }
         throw Error('Activity exceeds 2000 records; contact administrator for full export');
       };
@@ -683,6 +692,6 @@ Deno.serve(async (req) => {
     });
   } catch (error:any) {
     console.error('getCallHistoryFeed failed:', error);
-    return Response.json({ error: error?.message || 'Unable to load call history' }, { status: Number(error?.status||error?.response?.status)===429||/rate limit|too many requests/i.test(String(error?.message))?429:500 });
+    return Response.json({ error: error?.message || 'Unable to load call history' }, { status:isFeedRateLimit(error)?429:500,headers:isFeedRateLimit(error)?{'Retry-After':String(Math.ceil(feedRetryMs(error)/1000))}:{} });
   }
 });

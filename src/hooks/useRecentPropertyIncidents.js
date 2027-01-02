@@ -10,7 +10,7 @@ export default function useRecentPropertyIncidents(userId,enabled=true){
    const payload=response?.data||response;
    if(!payload?.success||!Array.isArray(payload.calls))throw Error(payload?.error||'Property incident log unavailable');
    return {rows:payload.calls,warning:payload.warning||"",fetchedAt:payload.fetched_at||null};
- },staleTime:30000,refetchInterval:60000,refetchIntervalInBackground:false,refetchOnWindowFocus:false,retry:2,retryDelay:attempt=>attempt===0?5000:15000});
+ },staleTime:60000,refetchInterval:90000,refetchIntervalInBackground:false,refetchOnWindowFocus:false,retry:(count,error)=>count<1&&!/429|rate limit|too many requests/i.test(String(error?.message||error))&&Number(error?.response?.status||error?.status)!==429,retryDelay:15000});
  const refresh=async()=>{
    if(!userId||query.isFetching)return;
    manual.current=true;
@@ -21,7 +21,7 @@ export default function useRecentPropertyIncidents(userId,enabled=true){
  useEffect(()=>{
    if(!userId||!enabled)return;
    let timer,lastEventRead=0;
-   const schedule=()=>{if(timer)return;timer=setTimeout(()=>{timer=null;if(getBase44RequestHealth().criticalRetryAt){schedule();return;}lastEventRead=Date.now();void refetch({cancelRefetch:false});},Math.max(15000,45000-(Date.now()-lastEventRead)));};
+   const schedule=()=>{if(timer)return;timer=setTimeout(()=>{timer=null;if(getBase44RequestHealth().criticalRetryAt){schedule();return;}lastEventRead=Date.now();void refetch({cancelRefetch:false});},Math.max(20000,60000-(Date.now()-lastEventRead)));};
    let unsubscribe;try{unsubscribe=base44.entities.PropertyAlert.subscribe(schedule);}catch{}
    window.addEventListener('bps-operational-resume',schedule);
    return()=>{clearTimeout(timer);unsubscribe?.();window.removeEventListener('bps-operational-resume',schedule);};

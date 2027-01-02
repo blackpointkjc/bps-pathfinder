@@ -173,7 +173,7 @@ Deno.serve(async (req) => {
     if (input?.location_only === true) {
       const adminMap = input?.include_last_known === true;
       if (adminMap && me.role !== 'admin') return Response.json({ error: 'Administrator access required' }, { status: 403 });
-      const sessionRows = await rosterRead(scope,'sessions',8000,
+      const sessionRows = await rosterRead(scope,'sessions',10000,
         () => base44.asServiceRole.entities.ActiveOfficer.list('-last_update',1000),'active officer sessions');
       const activeOfficers=sessionRows.map(row=>({...row}));
       const sessionHealthyCutoff = Date.now() - 15 * 60 * 1000;
@@ -349,12 +349,12 @@ Deno.serve(async (req) => {
 
     // Fetch independent roster inputs together; completed shifts are not needed.
     const [timeEntries, sessionRows, users, recentAssignments] = await Promise.all([
-      rosterRead(scope,'shifts',12000,() => base44.asServiceRole.entities.TimeEntry.filter({
+      rosterRead(scope,'shifts',20000,() => base44.asServiceRole.entities.TimeEntry.filter({
         archived: { $ne: true }, $or: [{ clock_out: null }, { clock_out: '' }, { clock_out: { $exists: false } }],
       }, '-clock_in', 500), 'open time entries'),
-      rosterRead(scope,'sessions',8000,()=>base44.asServiceRole.entities.ActiveOfficer.list('-last_update',1000),'active officer sessions'),
-      rosterRead(scope,'directory',15000,()=>base44.asServiceRole.entities.User.list('-updated_date',500),'officer directory'),
-      readWithRetry(() => base44.asServiceRole.entities.CallAssignment.list('-assigned_at', 220), 'recent CAD assignments'),
+      rosterRead(scope,'sessions',10000,()=>base44.asServiceRole.entities.ActiveOfficer.list('-last_update',1000),'active officer sessions'),
+      rosterRead(scope,'directory',30000,()=>base44.asServiceRole.entities.User.list('-updated_date',500),'officer directory'),
+      rosterRead(scope,'assignments',12000,()=>base44.asServiceRole.entities.CallAssignment.list('-assigned_at',220),'recent CAD assignments'),
     ]);
 
     const activeOfficers=sessionRows.map(row=>({...row}));
@@ -385,7 +385,7 @@ Deno.serve(async (req) => {
         && !hasValidCoordinates(entry?.clock_in_latitude, entry?.clock_in_longitude);
     });
     const operationalLocations = needsSiteFallback
-      ? await readWithRetry(() => base44.asServiceRole.entities.Location.list('site_name', 1000), 'configured site positions')
+      ? await rosterRead(scope,'site-positions',60000,()=>base44.asServiceRole.entities.Location.list('site_name',1000),'configured site positions')
       : [];
     const operationalSiteFor = (value: unknown) => {
       const raw = lower(value);

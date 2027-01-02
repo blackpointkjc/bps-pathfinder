@@ -303,7 +303,7 @@ export default function BackgroundLocationTracker({ user }) {
         // External NMEA/USB is a live tactical source: publish it at near-live
         // cadence instead of holding a good fix for 30-60 seconds. Moving browser
         // GPS stays conservative to avoid unnecessary backend pressure.
-        const livePushIntervalMs = moving ? 5000 : 15000;
+        const livePushIntervalMs = moving ? 10000 : 20000;
         const historyDue = now - lastHistoryAttemptRef.current >= (moving || fix.source === 'external_serial' ? 30000 : 60000);
         // Keep high-frequency serial/browser fixes locally for navigation;
         // cloud GPS persists every 5 seconds while moving and every

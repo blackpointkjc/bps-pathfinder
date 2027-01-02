@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs';
 const read=f=>readFileSync(f,'utf8');
 test('live location cadence is faster than movement history without bypassing throttling',()=>{
  const tracker=read('src/components/BackgroundLocationTracker.jsx'),hub=read('src/lib/officerLocationHub.js');
- assert.match(tracker,/livePushIntervalMs = moving \? 5000 : 15000/);
- assert.match(hub,/GPS_PUBLISH_MIN_MS = 5 \* 1000/);
+ assert.match(tracker,/livePushIntervalMs = moving \? 10000 : 20000/);
+ assert.match(hub,/GPS_PUBLISH_MIN_MS = 10 \* 1000/);
  assert.match(tracker,/record_history: historyDue/);
  assert.match(tracker,/uploadInFlightRef.current \|\| now < rateLimitBackoffUntilRef.current/);
  assert.match(hub,/api_rate_limit_cooldown/);
