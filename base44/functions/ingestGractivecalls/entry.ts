@@ -1,5 +1,5 @@
-import {matchesPropertyMonitoringAddress} from "../../shared/propertyMonitoringAddress.js";
 // base44/functions/ingestGractivecalls/entry.ts
+import {matchesPropertyMonitoringAddress} from "../../shared/propertyMonitoringAddress.js";
 import { waitUntil } from "base44:runtime";
 import {parseRichmondDirectHtml} from "../../shared/richmondDirect.js";
 import { createClientFromRequest } from "npm:@base44/sdk";
