@@ -1,4 +1,5 @@
 import { isBackgroundApiRead } from '@/lib/apiConnectionPressure';
+import {entityListCost,liveBudgetEntries,budgetUsed,entityBudgetWait,ENTITY_BUDGET_LIMITS} from '@/lib/entityReadBudget';
 import {runSecureSessionRequest} from '@/lib/secureSessionRequest';
 import {cadQueueTimeout, cadReadAction,isCriticalCadRead,retryDeadline} from '@/lib/cadRequestPolicy';
 import {isIaRead,iaReadCacheMs} from '@/lib/iaRequestPolicy';
@@ -31,6 +32,21 @@ const READ_START_GAP_MS = 350;
 const ENTITY_LIST_START_GAP_MS = 1000;
 const ENTITY_LIST_PACE_KEY = 'bps:entity-list-next-start';
 const entityListWaitMs = () => { try { return Math.max(0, Number(localStorage.getItem(ENTITY_LIST_PACE_KEY) || 0) - Date.now()); } catch { return 0; } };
+// A sliding one-minute ledger covers raw entity lists *and* backend functions
+// that themselves issue multiple entity lists. Shared across tabs on this origin.
+const ENTITY_BUDGET_KEY='bps:entity-list-budget-v1:'+String(appId||'');
+let localBudgetEntries=[];
+const readBudgetEntries=()=>{
+ try{return liveBudgetEntries(JSON.parse(localStorage.getItem(ENTITY_BUDGET_KEY)||'[]'));}
+ catch{return liveBudgetEntries(localBudgetEntries);}
+};
+const recordBudgetSpend=meta=>{
+ const cost=entityListCost(meta);if(!cost)return;
+ localBudgetEntries=[...readBudgetEntries(),[Date.now(),cost]];
+ try{localStorage.setItem(ENTITY_BUDGET_KEY,JSON.stringify(localBudgetEntries));}catch{}
+};
+const budgetTier=(meta,priority)=>isCriticalCadRead(meta)||(meta?.kind==='entity'&&['OfficerDistress','PropertyAlert','DispatchCall','ActiveOfficer'].includes(meta.name))||(meta?.kind==='function'&&['manageLiveLocationPrivacy','getMyDispatchQueue','logLocation','ingestGractivecalls'].includes(meta.name))?'operational':isBackgroundApiRead(priority)?'background':'foreground';
+const budgetWaitMs=(meta,priority)=>entityBudgetWait(readBudgetEntries(),entityListCost(meta),budgetTier(meta,priority));
 let nextReadStartAt = 0;
 const READ_CACHE_MS = 12_000;
 const readCacheTtl = meta => {
@@ -48,7 +64,7 @@ const readCacheTtl = meta => {
   if (meta?.kind === 'entity' && meta?.name === 'BOLOAlert') return 2 * 60_000;
   if (meta?.kind === 'entity' && meta?.name === 'Schedule') return 60_000;
   if (meta?.kind === 'function' && meta?.name === 'getOnDutyUnits') return 12_000;
-  if (meta?.kind === 'function' && meta?.name === 'getActiveDispatchCalls') return 18_000;
+  if (meta?.kind === 'function' && meta?.name === 'getActiveDispatchCalls') return 25_000;
   if (meta?.kind === 'function' && meta?.name === 'getSupervisorWelfareBoard') return 60_000;
   if (meta?.kind === 'function' && meta?.name === 'getWorkforceSnapshot') return 60_000;
   if (meta?.kind === 'function' && meta?.name === 'getRoleWorkQueue') return 60_000;
@@ -64,7 +80,7 @@ const readCacheTtl = meta => {
   if (meta?.kind === 'function' && meta?.name === 'getCompanyAnalyticsData') return 2 * 60_000;
   if (meta?.kind === 'function' && ['getAppDirectory','getOfficerDirectory','getSupervisorScopedTasks'].includes(meta?.name)) return 5 * 60_000;
   if (meta?.kind === 'function' && meta?.name === 'getWelcomeBriefingData') return 90_000;
-  if (meta?.kind === 'function' && meta?.name === 'getCallHistoryFeed') return meta.action==='recent_property_incidents'?20_000:60_000;
+  if (meta?.kind === 'function' && meta?.name === 'getCallHistoryFeed') return meta.action==='recent_property_incidents'?60_000:60_000;
   if(meta?.kind==='function'&&meta.name==='sharedCadTimeline')return 15000;
   if (meta?.kind === 'function' && meta?.name === 'getDispatchCallLinkFeed') return 2 * 60_000;
   if (meta?.kind === 'function' && meta?.name === 'manageBolo' && meta?.action === 'list') return 2 * 60_000;
@@ -77,7 +93,7 @@ const CRITICAL_RATE_LIMIT_RECOVERY_MS = 8_000;
 // A provider Retry-After can ask for minutes. Honouring it verbatim froze every
 // screen behind one "syncing" state (live calls included) until it expired, which
 // is exactly how an officer experiences a dead app. Bound the wait and retry.
-const MAX_CRITICAL_COOLDOWN_MS = 20_000;
+const MAX_CRITICAL_COOLDOWN_MS = 120_000;
 const MAX_BACKGROUND_COOLDOWN_MS = 45_000;
 const READ_QUEUE_TIMEOUT_MS = 120_000;
 const RATE_LIMIT_KEY = 'bps:base44-rate-limit-until';
@@ -239,7 +255,7 @@ const noteRateLimit = error => {
   recentRateLimitAt=Date.now();
   const headers=error?.response?.headers;
   const header=headers?.get?.('retry-after')??headers?.['retry-after'];
-  const retryAt=Math.min(retryDeadline(recentRateLimitAt,header,errorText(error),CRITICAL_RATE_LIMIT_RECOVERY_MS),recentRateLimitAt+MAX_CRITICAL_COOLDOWN_MS);
+  const retryAt=Math.min(retryDeadline(recentRateLimitAt,header,errorText(error),CRITICAL_RATE_LIMIT_RECOVERY_MS)+250+Math.floor(Math.random()*500),recentRateLimitAt+MAX_CRITICAL_COOLDOWN_MS);
   readRecoveryUntil=Math.max(readRecoveryUntil,retryAt);
   // Share the actual provider retry deadline separately from the longer
   // background cooldown. Don't infer a fake retry time from a 60s banner.
@@ -265,10 +281,10 @@ function pumpReads() {
   const criticalRecovery = Math.max(0,readRecoveryUntil-Date.now(),sharedCriticalRetryAt()-Date.now());
   const waitFor = job => Math.max(0, (job.readyAt || 0) - Date.now(),
     job.meta?.kind === 'entity' && ['list','filter'].includes(job.meta?.method) ? entityListWaitMs() : 0,
-    // Live CAD (active calls, officer queue, on-duty units) is never held behind a
-    // provider cooldown: it is the one read an officer cannot work without, it is
-    // bounded by its own queue deadline, and the backend serializes its own work.
-    job.meta?.kind === 'auth' || isCriticalCadRead(job.meta) ? 0 : criticalRecovery,
+    // Live CAD keeps queue priority and reserved headroom; it must still honor
+    // a real provider retry deadline instead of exhausting the next window.
+    job.meta?.kind === 'auth' ? 0 : criticalRecovery,
+    budgetWaitMs(job.meta,job.priority),
     // Routine panels must not restart during provider throttling. Keep the
     // scarce recovery allowance for authenticated CAD, property alerts and
     // whichever foreground operation the officer is actively performing.
@@ -312,6 +328,7 @@ function pumpReads() {
     }
     nextReadStartAt = Date.now() + READ_START_GAP_MS;
     const job = readQueue.shift();
+    recordBudgetSpend(job.meta);
     if (job.meta?.kind === 'entity' && ['list','filter'].includes(job.meta?.method)) {
       try { localStorage.setItem(ENTITY_LIST_PACE_KEY, String(Date.now() + ENTITY_LIST_START_GAP_MS)); } catch {}
     }
@@ -443,7 +460,7 @@ function queuedRead(key, task, meta = {}) {
     // minutes. Background/administrative reads retain their full allowance.
     const foregroundTimeout = meta?.kind === 'function' && ['getActiveDispatchCalls', 'getOnDutyUnits', 'getRoadSpeedLimit', 'routeNavigation', 'getMyDispatchQueue'].includes(meta?.name)
       ? (meta?.name === 'routeNavigation' ? 16_000 : ['getActiveDispatchCalls','getMyDispatchQueue'].includes(meta?.name)?15_000:35_000) : READ_QUEUE_TIMEOUT_MS;
-    const queueDeadline = Math.max(readRecoveryUntil, sharedCriticalRetryAt());
+    const queueDeadline = Math.max(readRecoveryUntil, sharedCriticalRetryAt(),Date.now()+budgetWaitMs(meta,job.priority));
     job.totalQueueTimeoutMs = cadQueueTimeout(foregroundTimeout, Date.now(), queueDeadline, isCriticalCadRead(meta));
     armQueueTimeout(job.totalQueueTimeoutMs);
     const insertAt = readQueue.findIndex(queued => Number(queued.priority || 0) < job.priority);
@@ -545,6 +562,9 @@ function protectedWrite(key, task, meta = {}) {
     recordRequestTrace({ label: requestLabel(meta), kind: meta.kind || 'write', mode: 'write', outcome: 'deduped_inflight', duration_ms: 0 });
     return writeInflight.get(key);
   }
+  // An explicit write is never held behind the advisory budget. Count its
+  // estimated reads so subsequent background work yields instead.
+  recordBudgetSpend(meta);
   activeWrites += 1;
   const startedAt = Date.now();
   const request = Promise.resolve()
@@ -721,6 +741,7 @@ const secureSessionInflight=new Map();
 function secureSessionRead(key,task,meta){
  if(secureSessionInflight.has(key))return secureSessionInflight.get(key);
  const started=Date.now();
+ recordBudgetSpend(meta);
  const request=runSecureSessionRequest(()=>withRequestTimeout(Promise.resolve().then(task),18000,'Secure session network request'))
   .then(value=>{recordRequestTrace({label:requestLabel(meta),mode:'security',outcome:'success',duration_ms:Date.now()-started});return value;})
   .catch(error=>{noteRateLimit(error);recordRequestTrace({label:requestLabel(meta),mode:'security',outcome:'error',duration_ms:Date.now()-started,error:errorText(error).slice(0,700)});throw error;})
@@ -754,10 +775,10 @@ const functions = new Proxy(rawBase44.functions, {
       // backend has throttled this browser, suppress additional GPS/heartbeat
       // writes for the shared cooldown instead of producing a chain of 429s.
       if (functionName === 'logLocation'
-          && payload?.end_session !== true
+          && !meta.locationTransition
           && payload?.force_publish !== true
-          && Math.max(readRecoveryUntil,sharedCriticalRetryAt()) > Date.now()) {
-        const retryAfter = Math.max(readRecoveryUntil,sharedCriticalRetryAt());
+          && Math.max(Math.max(readRecoveryUntil,sharedCriticalRetryAt())-Date.now(),budgetWaitMs(meta,100)) > 0) {
+        const retryAfter = Math.max(readRecoveryUntil,sharedCriticalRetryAt(),Date.now()+budgetWaitMs(meta,100));
         recordRequestTrace({
           label: requestLabel(meta),
           kind: 'function',
@@ -822,6 +843,8 @@ export function getBase44RequestHealth() {
   const critical=readQueue.filter(job=>isCriticalCadRead(job.meta));
   const criticalRetryAt=Math.max(readRecoveryUntil,sharedCriticalRetryAt());
   return {
+    estimatedEntityListsLastMinute:budgetUsed(readBudgetEntries()),
+    entityListBudget:ENTITY_BUDGET_LIMITS.operational,
     criticalQueuedReads:critical.length,
     oldestCriticalQueuedReadMs:critical.length?Math.max(0,Date.now()-Math.min(...critical.map(job=>job.queuedAt))):0,
     criticalRetryAt:criticalRetryAt>Date.now()?new Date(criticalRetryAt).toISOString():null,

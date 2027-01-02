@@ -208,11 +208,12 @@ async function propertyAlertSnapshot(db:any,now=Date.now()){
 const propertyHistoryCache=new Map<string,{at:number,rows:any[],retryAt?:number,warning?:string,pending?:Promise<any[]>}>();
 const terminalPropertyStatus=(status:any)=>['cleared','cancelled','canceled','closed','completed','resolved'].includes(lower(status));
 async function recentPropertyIncidents(db:any,now=Date.now()){
-
+ let listThrottle:any=null;
  const pages=async(entity:any,query:any,sort:string)=>{
    const all:any[]=[];
    for(let skip=0;skip<10000;skip+=500){
-     const page=await entity.filter(query,sort,500,skip);
+     if(listThrottle)throw listThrottle;
+     const page=await entity.filter(query,sort,500,skip).catch((error:any)=>{if(isFeedRateLimit(error))listThrottle=error;throw error;});
      if(!Array.isArray(page))throw Error('Invalid property log response');
      all.push(...page);if(page.length<500)return all;
    }
